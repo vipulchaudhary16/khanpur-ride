@@ -1,0 +1,1009 @@
+"""Lays out the village and writes site/data/village.json.
+
+Real: the highway, the village road and the village position (roads.json, from the government's
+PMGSY GeoSadak map, Government Open Data License - India); the Tharad-Nagla road, both canals, the
+expressway and the talav (osm.json, (c) OpenStreetMap contributors, ODbL).
+By eye, from Vipul's description and screenshots: lanes, landmarks, the wider water, thickets.
+Guessed: single houses, fields, trees and "My house".
+
+Distances are metres from the village point: x = east, y = north.
+Houses, fields and trees are placed by seeded random numbers, so moving a landmark or a lane
+also reshuffles the guessed houses and fields. To move one single building and keep
+everything else, change its x and y in site/data/village.json instead.
+Either way, run ground.py afterwards.
+"""
+
+import json, math, os, numpy as np, base64
+from shapely.geometry import Polygon, LineString, Point, box, MultiPolygon
+from shapely.ops import unary_union
+from shapely import affinity
+from shapely.prepared import prep
+
+rng = np.random.default_rng(2026)
+HERE = os.path.dirname(os.path.abspath(__file__))
+D = json.load(open(os.path.join(HERE, 'roads.json'), encoding='utf-8'))
+cx, cy = 71.609422, 24.370367
+kx = 111320 * math.cos(math.radians(24.36))
+ky = 110800
+T = lambda p: ((p[0] - cx) * kx, (p[1] - cy) * ky)
+EXT = (-1700, -1250, 1700, 2150)
+BX = box(*EXT)
+
+
+def real(name, cat=None):
+    o = []
+    for c, n, k, L in D['roads']:
+        if name in n and (cat is None or c == cat):
+            o += [[T(p) for p in l] for l in L]
+    return o
+
+
+def simp(l, t=1.5):
+    return list(LineString(l).simplify(t).coords)
+
+
+def smooth(p, step=5.0, raises=None, it=3):
+    """round the corners, then resample evenly; third value = height above the ground"""
+    p = [(*q, 0.0) if len(q) == 2 else tuple(q) for q in p]
+    q = np.array(p, float)
+    for _ in range(it):
+        a = q[:-1] * 0.75 + q[1:] * 0.25
+        b = q[:-1] * 0.25 + q[1:] * 0.75
+        m = np.empty((2 * len(a), 3))
+        m[0::2] = a
+        m[1::2] = b
+        q = np.vstack([q[:1], m, q[-1:]])
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(q[:, :2], axis=0).T))]
+    n = max(int(s[-1] / step), 2)
+    t = np.linspace(0, s[-1], n + 1)
+    return np.stack([np.interp(t, s, q[:, i]) for i in range(3)], 1)
+
+
+R = []
+
+
+def road(id, kind, w, pts, en='', gu='', step=5.0):
+    R.append(dict(id=id, k=kind, w=w, p=smooth(pts, step), en=en, gu=gu))
+    return R[-1]
+
+
+O = json.load(open(os.path.join(HERE, 'osm.json'), encoding='utf-8'))
+osm = lambda k: [T(p) for p in O[k]]
+
+
+def raised(r, at, half, h, ramp):
+    """lift road r to h metres over a bridge; `at` = a point on the bridge"""
+    l = LineString(r['p'][:, :2])
+    s0 = l.project(Point(at))
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(r['p'][:, :2], axis=0).T))]
+    t = np.clip(1 - (np.abs(s - s0) - half) / ramp, 0, 1)
+    r['p'][:, 2] = np.maximum(r['p'][:, 2], h * t * t * (3 - 2 * t))
+    r.setdefault('br', []).append([round(float(s0 - half), 1), round(float(s0 + half), 1)])
+
+
+# real roads: highway and village road from GeoSadak, the road between them from OpenStreetMap
+nh = max(real('Sanchor Tharad'), key=lambda l: LineString(l).intersection(BX).length)
+L = LineString(simp(nh)).intersection(BX.buffer(60))
+nh = list((max(L.geoms, key=lambda g: g.length) if L.geom_type != 'LineString' else L).coords)
+nh = nh if nh[0][0] < nh[-1][0] else nh[::-1]
+NHL = LineString(nh)
+md = osm('main')
+md = md if md[0][1] > md[-1][1] else md[::-1]
+md = [NHL.interpolate(NHL.project(Point(md[0]))).coords[0]] + [q for q in md[1:] if q[1] > EXT[1] - 60]
+ap = simp(max(real('Khanpur Approach'), key=len), 0.5)
+ap = ap if ap[0][0] > ap[-1][0] else ap[::-1]
+ap[0] = LineString(md).interpolate(LineString(md).project(Point(ap[0]))).coords[0]
+road('nh', 'hwy', 17.0, nh, 'National Highway 68', 'નેશનલ હાઇવે ૬૮', 8)
+road('main', 'rural', 5.8, md, 'Tharad–Nagla road', 'થરાદ–નાગલા રોડ')
+road('app', 'village', 4.6, ap, 'Khanpur village road', 'ખાનપુર ગામ રોડ', 4)
+R[-1]['sand'] = 320.0  # from the first houses on, sand covers the tar
+C0 = tuple(ap[-1])
+
+# canals, real lines from OpenStreetMap; hw = half the width between the two bank tops
+CANALS = [
+    dict(id='main', hw=27.0, p=smooth([p for p in osm('canal') if -1700 < p[1] < 2600], 12)[:, :2]),
+    dict(id='branch', hw=7.0, p=smooth([(966, -755)] + osm('branch')[1:], 10)[:, :2]),
+]
+CANALS[0]['p'] = CANALS[0]['p'][(CANALS[0]['p'][:, 1] > -1330) & (CANALS[0]['p'][:, 1] < 2250)]
+CANALS[1]['p'] = CANALS[1]['p'][CANALS[1]['p'][:, 1] > -1330]
+CL = [LineString(c['p']) for c in CANALS]
+cross = lambda r, l: LineString(r['p'][:, :2]).intersection(l).centroid
+BY = {r['id']: r for r in R}
+cb = cross(BY['nh'], CL[0])
+raised(BY['nh'], cb, 31, 3.4, 90)
+# the highway is divided: a strip of earth down the middle, open where the Khanpur road turns off
+nl = LineString(BY['nh']['p'][:, :2])
+sj = nl.project(Point(md[0]))
+BY['nh']['med'] = [[0.0, round(sj - 17, 1)], [round(sj + 17, 1), round(nl.length, 1)]]
+cb2 = cross(BY['main'], CL[1])
+raised(BY['main'], cb2, 11, 3.2, 45)
+ex = osm('expressway_a')
+ex = ex if ex[0][0] < ex[-1][0] else ex[::-1]
+road('exp', 'hwy', 22.0, [p for p in ex if -400 < p[0] < 2000], 'Expressway', 'એક્સપ્રેસવે', 10)
+R[-1]['p'][:, 2] = 6.6
+BY['exp'] = R[-1]
+raised(R[-1], cross(R[-1], LineString(BY['main']['p'][:, :2])), 17, 6.6, 1)
+raised(R[-1], cross(R[-1], CL[0]), 36, 6.6, 1)
+
+# Lanes, placed by eye from Vipul's description and screenshots, rounded to a few metres.
+# They are close to the real ones, not surveyed.
+road(
+    'west',
+    'dirt',
+    4.4,
+    [C0, (-281, -5), (-357, -74), (-400, -110), (-444, -156), (-503, -206), (-588, -245), (-641, -294), (-717, -392), (-760, -520)],
+    'Bhajanpuri road',
+    'ભજનપુરી રોડ',
+    4,
+)
+road(
+    'bazaar',
+    'dirt',
+    5.0,
+    [(-95, 160), (-98, 140), (-97, 118), (-93, 90), (-88, 62), (-78, 37), (-76, 9), (-80, -19), (-82, -48), (-85, -76), (-101, -107), (-112, -130), (-135, -143), (-165, -147)],
+    'Main street',
+    'મુખ્ય શેરી',
+    4,
+)
+road(
+    'south',
+    'dirt',
+    3.8,
+    [(-210, 60), (-211, 18), (-214, -35), (-217, -73), (-201, -112), (-175, -131), (-165, -146), (-137, -164), (-120, -189), (-106, -223), (-54, -288), (-32, -294)],
+    'South street',
+    'દક્ષિણ શેરી',
+    4,
+)
+road('southtrk', 'dirt', 3.6, [(-32, -294), (60, -325), (164, -350), (240, -342), (274, -335)], 'Field track', 'ખેતરનો રસ્તો')
+road('gali', 'lane', 3.4, [(-93, 90), (-110, 73), (-150, 70), (-187, 72), (-203, 67)], 'School street', 'શાળા શેરી', 4)
+road('in1', 'lane', 3.2, [(-217, -73), (-170, -70), (-121, -72), (-104, -77), (-87, -78.5)], '', '', 4)
+road('in2', 'lane', 3.2, [(-163, 71), (-167, 43), (-150, 18), (-128, -2), (-79, -14)], '', '', 4)
+road(
+    'east',
+    'dirt',
+    3.6,
+    [(-76, 0), (-46, -7), (-12, -14), (8, -11), (30, -2), (67, 6), (114, 2), (142, -10), (140, -35), (135, -60), (123, -107), (117, -129)],
+    'East street',
+    'પૂર્વ શેરી',
+    4,
+)
+road('mid', 'lane', 3.4, [(0, -13), (0, -60), (1, -101), (-10, -117), (-12, -142), (-17, -175), (-25, -230), (-32, -294)], '', '', 4)
+road('patel', 'dirt', 3.8, [(280, -140), (220, -141), (163, -139), (117, -129), (67, -123), (1, -101)], 'Patelvas road', 'પટેલવાસ રોડ', 4)
+road('north', 'lane', 3.4, [(-93, 92), (-43, 97), (-24, 118), (-23, 150), (10, 167), (17, 190), (22, 224)], '', '', 4)
+road('sw', 'dirt', 3.2, [(-205, -105), (-230, -112), (-256, -131), (-274, -152), (-286, -166)], '', '', 4)
+road(
+    'pondtrk',
+    'dirt',
+    3.6,
+    [(-357, -74), (-328, -112), (-296, -153), (-284, -176), (-290, -203), (-306, -251), (-314, -326), (-293, -364), (-206, -394), (-102, -375), (-54, -288)],
+    'Pond track',
+    'તળાવનો રસ્તો',
+)
+# earth banks through the water: raised a little so that they stay dry
+road(
+    'naklang',
+    'dirt',
+    3.6,
+    [(-183, 111, 0), (-192, 130, 0.3), (-194, 150, 0.6), (-192, 180, 0.6), (-178, 205, 0.6), (-168, 245, 0.6), (-171, 274, 0.6), (-187, 302, 0.6), (-211, 322, 0.6), (-231, 326, 0.6), (-256, 318, 0.6), (-274, 311, 0.4)]
+    + [(-285, 316, 0.1), (-298, 312, 0), (-303, 301, 0), (-296, 290, 0), (-284, 291, 0), (-277, 301, 0.2), (-273, 309, 0.4)],
+    'Road through the pond',
+    'નકળંગ ધામ રસ્તો',
+    4,
+)
+# paved path through the pink gate to the Shiv temple, with room to turn round in front of it
+road(
+    'shiv',
+    'cc',
+    2.4,
+    [(-124.2, 141.2), (-126.3, 150), (-129, 158.8), (-133.5, 172), (-138.4, 184), (-139, 190), (-142.5, 194.5), (-148, 194), (-150.5, 189.5), (-148.5, 184.8), (-144, 183), (-139.6, 182.4)],
+    'Path to the Shiv temple',
+    'શિવ મંદિર રસ્તો',
+    3,
+)
+road(
+    'bund',
+    'dirt',
+    3.4,
+    [(-2, 212, 0), (-9, 271, 0.6), (-18, 314, 0.6), (-24, 349, 0.6), (-44, 534, 0.6), (-59, 595, 0.5), (-5, 612, 0.1), (8, 740, 0)],
+    'Pond bank',
+    'તળાવની પાળ',
+)
+road(
+    'farm',
+    'dirt',
+    3.6,
+    [(-357, -74), (-400, -46), (-447, -15), (-488, 24), (-541, 32), (-588, 48), (-717, 98), (-848, 136), (-933, 143), (-1160, 150)],
+    'Farm track',
+    'ખેતરનો રસ્તો',
+)
+road('bapu', 'dirt', 3.8, [(-403, -113), (-430, -114), (-450, -118), (-466, -121)], 'Bhajanpuri', 'ભજનપુરી', 4)
+RL = {r['id']: LineString(r['p'][:, :2]) for r in R}
+HW = dict(hwy=9.5, rural=5.6, village=3.6, cc=3.0, lane=2.5, dirt=3.0)
+hw_ = lambda r: {'exp': 14.5, 'nh': 13.0}.get(r['id']) or HW[r['k']]
+allroad = unary_union([RL[r['id']].buffer(hw_(r)) for r in R])
+dryroad = unary_union([RL[r['id']].buffer(HW[r['k']] + 4.2) for r in R])
+
+
+def blob(c, rx, ry, n=40, j=0.10, rot=0):
+    ph = rng.random(4) * 6.28
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    r = 1 + j * (np.sin(2 * a + ph[0]) + 0.6 * np.sin(3 * a + ph[1]) + 0.4 * np.sin(5 * a + ph[2]))
+    return affinity.rotate(Polygon(np.stack([c[0] + rx * r * np.cos(a), c[1] + ry * r * np.sin(a)], 1)), rot)
+
+
+# Water. The village talav follows OpenStreetMap's outline; the big water round it, which shrinks
+# in summer, and the second pond are placed by eye.
+def wet(pts, r=9):
+    g = Polygon(pts).buffer(r).buffer(-2 * r).buffer(r).difference(dryroad)
+    return max(g.geoms, key=lambda q: q.area) if g.geom_type == 'MultiPolygon' else g
+
+
+ISLE = Polygon([(-371, 292), (-347, 328), (-300, 335), (-268, 316), (-272, 296), (-328, 246), (-352, 262)]).buffer(6)
+TALAV = wet(
+    [(-225, 312), (-250, 306), (-272, 288), (-305, 256), (-335, 224), (-360, 190), (-378, 150), (-398, 112), (-410, 80), (-411, 25), (-426, -12), (-398, -30), (-372, -48), (-350, -60), (-318, -36), (-285, -8), (-262, 14), (-250, 44), (-240, 66), (-218, 96), (-206, 116), (-204, 150), (-203, 182), (-190, 212), (-180, 245), (-184, 272), (-200, 298)]
+)
+OUTER = wet(
+    [(-385, 285), (-372, 250), (-392, 200), (-418, 150), (-450, 124), (-560, 118), (-636, 145), (-565, 262), (-467, 446), (-414, 504), (-290, 588), (-160, 592), (-70, 582), (-56, 530), (-38, 440), (-34, 349), (-28, 314), (-20, 275), (-68, 262), (-106, 258), (-122, 246), (-143, 271), (-160, 302), (-187, 332), (-225, 338), (-259, 330), (-300, 344), (-350, 338)]
+).difference(ISLE)
+OUTER = max(OUTER.geoms, key=lambda q: q.area) if OUTER.geom_type == 'MultiPolygon' else OUTER
+TALAV = TALAV.difference(ISLE)
+SMALL = wet([(4, 290), (0, 345), (30, 350), (72, 338), (106, 318), (118, 296), (110, 280), (92, 268), (76, 262), (66, 284), (36, 278)], 5)
+ROADSIDE = wet([(300, 300), (304, 322), (326, 332), (352, 318), (360, 282), (350, 244), (318, 236), (300, 256)], 6)
+SECOND = wet([(-412, -160), (-393, -155), (-365, -180), (-322, -196), (-315, -212), (-327, -240), (-368, -251), (-424, -231), (-414, -190)], 7)
+WATERS = [('talav', TALAV), ('outer', OUTER), ('small', SMALL), ('second', SECOND), ('roadside', ROADSIDE)]
+WALL = unary_union([w for _, w in WATERS])
+SAND = Polygon([(428, 869), (276, 808), (32, 707), (20, 610), (-24, 560), (-26, 504), (63, 494), (225, 605), (306, 737)]).buffer(12).buffer(-6)
+core = (
+    unary_union([RL[i] for i in ('app', 'bazaar', 'south', 'gali', 'in1', 'in2', 'east', 'mid', 'north')])
+    .intersection(box(-236, -200, 60, 226))
+    .buffer(40)
+    .buffer(-6)
+)
+core = Polygon(max(core.geoms, key=lambda g: g.area).exterior) if core.geom_type != 'Polygon' else Polygon(core.exterior)
+core = core.difference(WALL.buffer(9))
+core = max(core.geoms, key=lambda g: g.area) if core.geom_type != 'Polygon' else core
+canalz = unary_union([l.buffer(c['hw'] + 14) for l, c in zip(CL, CANALS)])
+# thickets of baval (thorny acacia): both sides of the village road, the pond's banks and south of the village
+apx = RL['app']
+sub = lambda l, a, b: LineString([l.interpolate(t) for t in np.linspace(a, b, 40)])
+THK = [
+    sub(apx, 6, 300).buffer(40, cap_style=2),
+    Polygon([(-372, 246), (-392, 196), (-420, 146), (-446, 116), (-448, 30), (-436, 0), (-418, 0), (-416, 90), (-384, 158), (-340, 236)]),
+    Polygon([(-86, 146), (-48, 172), (-34, 150), (-36, 108), (-84, 102)]),
+    Polygon([(-262, -6), (-222, 34), (-222, -96), (-262, -118), (-318, -112), (-338, -84)]),
+    Polygon([(-92, -232), (-20, -178), (60, -150), (150, -156), (258, -170), (258, -322), (150, -334), (40, -312), (-40, -282)]),
+    Polygon([(40, 14), (110, 14), (150, 0), (176, 40), (150, 96), (96, 120), (40, 60)]),
+    Polygon([(-420, -260), (-326, -262), (-324, -330), (-400, -318)]),
+    sub(RL['west'], 210, 560).buffer(22, cap_style=2),
+]
+# ---- buildings --------------------------------------------------------
+B = []
+OCC = []
+PL = []
+
+
+def rect(x, y, w, d, ry):
+    return affinity.translate(affinity.rotate(box(-w / 2, -d / 2, w / 2, d / 2), math.degrees(ry), origin=(0, 0)), x, y)
+
+
+def face(fx, fy):
+    return math.atan2(fx, -fy)  # three.js rotation.y whose +z front looks along (fx,fy)
+
+
+def foot(x, y, w, d, ry, pad=0):  # local x -> (cos,  sin) in map axes because z=-y
+    c, s = math.cos(ry), math.sin(ry)
+    ux = (c, s)
+    uf = (s, -c)
+    q = [
+        (
+            x + ux[0] * a * (w / 2 + pad) + uf[0] * b * (d / 2 + pad),
+            y + ux[1] * a * (w / 2 + pad) + uf[1] * b * (d / 2 + pad),
+        )
+        for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    ]
+    return Polygon(q)
+
+
+def put(t, x, y, ry, w, d, pad=0.6, force=False, **k):
+    f = foot(x, y, w, d, ry, pad)
+    if not force and (any(f.intersects(o) for o in OCC) or f.intersects(allroad) or f.intersects(WALL.buffer(7))):
+        return False
+    OCC.append(f)
+    B.append(
+        dict(
+            t=t,
+            x=round(x, 2),
+            y=round(y, 2),
+            r=round(ry, 4),
+            w=round(w, 2),
+            d=round(d, 2),
+            s=int(rng.integers(1, 99999)),
+            **k
+        )
+    )
+    return True
+
+
+def place(id, en, gu, x, y):
+    PL.append(dict(id=id, en=en, gu=gu, x=round(x, 1), y=round(y, 1)))
+
+
+def at(rid, x, y, side, setback, w, d, t, **k):
+    """put a building beside road rid nearest to (x,y); side +1 = left of travel"""
+    l = RL[rid]
+    s = l.project(Point(x, y))
+    p = l.interpolate(s)
+    q = l.interpolate(min(s + 1, l.length))
+    o = l.interpolate(max(s - 1, 0))
+    tx, ty = q.x - o.x, q.y - o.y
+    n = math.hypot(tx, ty)
+    nx, ny = -ty / n * side, tx / n * side
+    h = HW[[r['k'] for r in R if r['id'] == rid][0]]
+    X, Y = p.x + nx * (h + setback + d / 2), p.y + ny * (h + setback + d / 2)
+    ry = face(-nx, -ny)
+    ok = put(t, X, Y, ry, w, d, force=True, **k)
+    return X, Y, ry
+
+
+# landmarks
+# on the Tharad-Nagla road, in the order you meet them from the highway (travel is southwards: +1 = east side)
+place('canal', 'Narmada canal', 'નર્મદા કેનાલ', cb.x, cb.y)
+x, y, r = at('main', 290, 422, -1, 4.0, 11, 13, 'mandir', sg='shenal', c=1)
+place('shenal', 'Shenal Mataji temple', 'શેણલ માતાજી મંદિર', x, y)
+x, y, r = at('main', 291, 344, -1, 5.5, 9.5, 4.6, 'shelter')
+x, y, r = at('main', 291, 334.5, -1, 4.5, 5.4, 5.2, 'parlour')
+place('parlour', 'Pan parlour and prasad shop', 'પાન પાર્લર અને પ્રસાદ', x, y)
+# on the village road (travel is westwards: +1 = south side)
+x, y, r = at('app', 103, 265, 1, 13.0, 17, 13, 'goga')
+place('goga', 'Goga Maharaj temple', 'ગોગા મહારાજ મંદિર', x, y)
+x, y, r = at('app', 53, 240, -1, 14.0, 6.4, 5.6, 'sikotar')
+place('sikotar', 'Sikotar Maa temple', 'સિકોતર માં મંદિર', x, y)
+at('app', -36, 194, -1, 4.0, 10.5, 11.5, 'tall')
+at('app', -52, 185, -1, 5.5, 10.0, 11.0, 'tall')
+# the open square at the entry, from Vipul's photos and top view: Hanuman's temple with the big tree
+# beside it and the school behind; on the north edge a tiled block and the pink gate of the Shiv temple,
+# whose path runs north-west to the temple; the water tank stands further west
+BAN = (-127, 131)
+OCC.append(Point(BAN).buffer(9))
+OCC.append(box(-138, 78, -84, 150))
+SHIV = Polygon([(-147, 141), (-104, 151), (-104, 164), (-118, 190), (-134, 222), (-172, 222), (-172, 186), (-150, 160)])
+OCC.append(SHIV)
+place('chowk', 'Village square', 'ગામનો ચોક', -106, 108)
+put('mandir', -108.5, 127, 0.0, 7.4, 13, force=True, c=0)
+place('hanuman', 'Hanuman temple', 'હનુમાનજી મંદિર', -108.5, 127)
+put('toran', -129, 158.8, face(0.3, -1), 7.4, 1.8, force=True)
+put('tile', -112, 154.6, 0.0, 4.6, 4.0, force=True)
+put('mandir', -150.5, 209.5, face(0.28, -1), 10, 13, force=True, c=3, sg='shiv')
+put('hall', -164, 203, face(0.5, -1), 9.5, 6.5, force=True)
+put('niche', -157.5, 196.5, face(0.6, -1), 4.6, 1.2, force=True)
+put('stall', -121, 112, face(1, 0), 4.2, 3.0, force=True)
+put('mast', -62.5, 49, 0.0, 3.0, 3.0, force=True)
+at('app', -196, 79, -1, 1.8, 5.2, 3.2, 'stall')
+at('app', -203, 73, -1, 1.8, 4.6, 3.2, 'stall')
+at('main', 330, 1404, -1, 7.0, 12.0, 6.5, 'dhaba')  # tea stall where the road leaves the highway
+place('shiv', 'Shiv temple', 'શિવ મંદિર', -150.5, 209.5)
+put('pucca', -99, 181, 0.1, 9.5, 9, force=True)
+put('tank', -184, 138, 0.0, 6, 6, force=True)
+place('tank', 'Water tank', 'પાણીની ટાંકી', -184, 138)
+x, y, r = at('bazaar', -89, 73, 1, 3.8, 13.5, 11, 'dairy')
+place('dairy', 'Milk dairy', 'દૂધ ડેરી', x, y)
+put('school', -145, 95, face(1, 0), 38, 40, force=True, gate=11)  # gate = metres north of the middle of its front
+place('school', 'Primary school', 'ખાનપુર પ્રાથમિક શાળા', -145, 95)
+put('purano', -119.9, 91.3, face(0.91, -0.41), 11, 5.6, force=True)  # old yellow building outside the school wall
+put('kutir', -121.4, 81.8, face(0.62, -0.78), 5.2, 4.2, force=True)
+put('genset', -84.8, 86.6, face(-1, -0.15), 7, 6.4, force=True)
+put('panchayat', -105.6, 64.6, face(0.5, 0.86), 12.4, 11, force=True)  # looks on to the corner
+place('panch', 'Gram panchayat', 'ગ્રામ પંચાયત', -105.6, 64.6)
+at('gali', -122.5, 72, 1, 1.8, 13, 8, 'garage')
+x, y, r = at('gali', -182, 72, 1, 2.0, 9, 8, 'anganwadi')
+place('anganwadi', 'Anganwadi', 'આંગણવાડી', x, y)
+x, y, r = at('bazaar', -77, 18, -1, 3.6, 12, 7.4, 'vijay')
+place('vijay', 'Vijay Kariyana Store', 'વિજય કરિયાણા સ્ટોર', x, y)
+x, y, r = at('bazaar', -80, -24, -1, 1.6, 9.4, 9.0, 'dehri', sg='sachiyar')
+place('sachiyar', 'Sachiyar Mataji temple', 'સચિયાર માતાજી મંદિર', x, y)
+# the rest of the main street, southwards: hut by the corner, hall, canopy, house with the painted tea wall, cream house
+put('huti', -68.5, -17.5, face(-1, 0.12), 4.4, 4.0, force=True, red=1)
+put('huti', -55, -33, face(-0.7, 0.7), 4.4, 4.0, force=True)
+at('bazaar', -82, -53.5, 1, 1.2, 12.0, 6.4, 'mandap')
+at('bazaar', -86, -70.5, 1, 4.6, 4.2, 4.2, 'chabutro')
+at('bazaar', -83, -56, -1, 0.9, 14.0, 6.4, 'chai')
+at('bazaar', -86, -71.5, -1, 1.3, 10.0, 11.0, 'haveli')
+put('blockghar', -101.5, 49, face(1, 0.3), 7.4, 10.5, force=True)
+at('mid', -5, -112, 1, 0.9, 10.0, 8.0, 'pilu')  # yellow house at the lane corner
+# the temple in the middle of the talav
+put('temple', -327, 299, face(1, 0), 20, 24, force=True, sg='naklang')
+place('naklang', 'Naklang Bhagwan temple', 'નકળંગ ભગવાન મંદિર', -327, 299)
+# Bhajanpuri: the samadhi, cattle sheds and yard
+put('samadhi', -481, -114, face(1, 0), 9, 9, force=True)
+place('bapu', 'Bhajanpuri Bapu samadhi', 'ભજનપુરી બાપુ સમાધિ', -481, -114)
+put('barn', -540, -120, 0.0, 25, 22, force=True)
+put('barn', -492, -147, -0.16, 30, 14, force=True)
+put('barn', -452, -140, 1.45, 18, 11, force=True)
+put('chhatri', -445, -96, face(1, 0.15), 7.6, 2.4, force=True)
+put('minar', -497, -90, 0.0, 2.8, 2.8, force=True)
+# keep the view from the road open in front of the temples and the family house
+OPEN = []
+
+
+def view(x, y, rid, w):
+    l = RL[rid]
+    OPEN.append(LineString([(x, y), l.interpolate(l.project(Point(x, y))).coords[0]]).buffer(w / 2))
+
+
+for i, rid, w in (('shenal', 'main', 16), ('goga', 'app', 14), ('sikotar', 'app', 16)):
+    q = [p for p in PL if p['id'] == i][0]
+    view(q['x'], q['y'], rid, w)
+q = [p for p in PL if p['id'] == 'sikotar'][0]
+OPEN.append(LineString([(q['x'], q['y']), (94, 268)]).buffer(4))  # seen across the water from the village road
+view(-541, 57.5, 'farm', 22)
+OCC += OPEN
+OCC.append(Polygon([(-570, -96), (-440, -96), (-432, -150), (-505, -212), (-556, -230), (-572, -150)]))
+place('pond', 'Village pond', 'ગામનું તળાવ', *[round(v) for v in TALAV.representative_point().coords[0]])
+# the family house: road to the south, garden to the west, cattle yard to the east, own land to the north
+hx = -541
+hy = 57.5
+B.append(dict(t='home', x=hx, y=hy, r=0.0, w=12.8, d=18.3, s=7))
+OCC.append(box(hx - 20, hy - 10.5, hx + 24, hy + 18))
+place('home', 'My house', 'મારું ઘર', hx, hy)
+
+
+def shifted(l, a, b, d):
+    P = []
+    for t in np.linspace(a, b, max(3, int(abs(b - a) / 4))):
+        p, q = l.interpolate(max(t - 1, 0)), l.interpolate(min(t + 1, l.length))
+        n = math.hypot(q.x - p.x, q.y - p.y)
+        P.append(((p.x + q.x) / 2 - (q.y - p.y) / n * d, (p.y + q.y) / 2 + (q.x - p.x) / n * d))
+    return LineString(P)
+
+
+def beside(rid, a, b, d, h, c, **k):
+    """wall along road rid from a to b metres, d metres from its middle (+ = left of travel)"""
+    p = list(shifted(RL[rid], a, b, d).simplify(0.4).coords)
+    if 'sg' in k or k.get('k') == 'gate':  # one straight piece, with the board facing the road
+        p = [p[0], p[-1]] if d > 0 else [p[-1], p[0]]
+    return dict(p=p, h=h, c=c, **k)
+
+
+edge = lambda x, y: apx.project(Point(x, y))
+
+
+def street(rid, y0, y1, d, h, c, **k):
+    """wall beside a north-south lane between two y values"""
+    l = RL[rid]
+    f = lambda y: min(np.arange(0, l.length, 0.5), key=lambda q: abs(l.interpolate(q).y - y))
+    return beside(rid, f(max(y0, y1)), f(min(y0, y1)), d, h, c, **k)
+
+
+PINK, POSTS, BLOCK = [250, 186, 172], [246, 208, 186], [214, 196, 178]
+WALLS = [
+    beside('app', edge(116, 272), edge(74, 251), -4.2, 0.75, [204, 198, 186]),  # low parapet by the water
+    # main street, east side: red painted wall, rust gate, wall with posts, then open ground up to the hut
+    street('bazaar', 64.5, 55.5, 4.3, 1.35, [200, 40, 42], sg='netw'),
+    street('bazaar', 55, 46.5, 4.3, 1.3, [196, 60, 54]),
+    street('bazaar', 46, 42, 4.4, 1.7, [150, 96, 88], k='gate'),
+    street('bazaar', 41.5, 25.5, 4.4, 1.35, POSTS, k='posts'),
+    street('bazaar', -22, -46.5, 4.3, 1.3, POSTS, k='posts'),
+    street('bazaar', -60.5, -67, 4.3, 1.9, [226, 214, 202], k='old'),
+    street('bazaar', -67.4, -69.6, 4.3, 1.8, [226, 140, 146], k='gate'),
+    # west side: past the panchayat, painted slogan, long pink wall with its blue gate, then Vijay store
+    street('bazaar', 66.5, 57, -4.3, 1.25, [226, 216, 206], k='old'),
+    street('bazaar', 56.5, 48.5, -4.3, 1.3, [238, 243, 234], sg='slogan0'),
+    street('bazaar', 48, 33.6, -4.3, 1.35, PINK, k='posts'),
+    street('bazaar', 33.2, 30.4, -4.4, 1.75, [120, 156, 176], k='gate'),
+    street('bazaar', 30, 25.8, -4.3, 1.35, PINK, k='posts'),
+    street('bazaar', 11.2, 6.8, -6.1, 1.75, [176, 170, 164], k='gate'),
+    street('bazaar', 6.4, -16, -4.5, 1.15, BLOCK, k='block'),
+    street('bazaar', -30, -47.5, -4.3, 1.5, BLOCK, k='block'),
+    # lane west of the panchayat, south side; East street and the lane south of it: walls of cement blocks round open plots
+    beside('gali', 46, 56, 3.4, 1.3, BLOCK, k='block'),
+    beside('gali', 58, 66.6, 3.4, 1.25, [200, 40, 42], sg='netw'),
+    beside('gali', 67, 78, 3.4, 1.25, [226, 216, 206], k='old'),
+    beside('east', 34, 74, 3.4, 1.25, BLOCK, k='block'),
+    beside('east', 28, 72, -3.4, 1.3, BLOCK, k='block'),
+    beside('east', 4, 24, 3.6, 0.6, [214, 190, 170], k='old'),
+    street('mid', -88, -98, -3.4, 1.35, BLOCK, k='block'),
+    street('mid', -98.4, -101.6, -3.4, 1.8, [130, 172, 186], k='gate'),
+    street('mid', -102, -122, -3.4, 1.35, BLOCK, k='block'),
+    beside('app', edge(-64, 180), edge(-73, 176), -4.8, 1.4, [212, 82, 36], sg='netw'),
+    beside('south', 14, 30, 3.8, 1.3, [208, 160, 134], k='brick'),
+    beside('south', 40, 58, -3.8, 1.15, [196, 172, 146]),
+    beside('main', 600, 645, -5.2, 0.7, [206, 200, 188]),
+    dict(p=[(-89.2, 137), (-88.4, 118), (-86.2, 100)], h=1.5, c=[226, 214, 196]),
+    dict(p=[(-132.8, 157.7), (-139, 155.8)], h=1.5, c=[246, 218, 128]),
+    dict(p=[(-139, 155.8), (-147, 153.2)], h=1.2, c=[206, 200, 188]),
+    dict(p=[(-125.2, 160), (-114.6, 157)], h=1.5, c=[246, 218, 128]),
+    dict(p=[(-109.6, 156.8), (-103.5, 160.4)], h=1.5, c=[222, 182, 150]),
+    dict(p=[(-103.5, 160.4), (-97, 165)], h=1.7, c=[186, 182, 172]),
+    dict(p=[apx_ for apx_ in [tuple(q) for q in shifted(apx, 326, 452, 5.4).simplify(0.4).coords]], h=1.5, c=POSTS, k='posts'),
+    dict(p=[(-566, -136), (-572, -176), (-556, -226), (-512, -212), (-452, -160)], h=1.3, c=[206, 160, 128]),
+    dict(p=[(-526, -136), (-524, -206)], h=1.3, c=[206, 160, 128]),
+]
+# a wall always stops short of a road
+cut = []
+for w in WALLS:
+    g = LineString(w['p']).difference(unary_union([RL[r['id']].buffer(r['w'] / 2 + 1.5) for r in R]))
+    for q in g.geoms if g.geom_type == 'MultiLineString' else [g]:
+        if q.length > (2 if 'k' in w else 4):
+            cut.append({**w, 'p': [[round(a, 1), round(b, 1)] for a, b in q.coords]})
+WALLS = cut
+OCC += [LineString(w['p']).buffer(0.7) for w in WALLS]
+BAVAL = unary_union([
+    Polygon([(-87.5, 137), (-70, 145), (-65, 106), (-84.4, 102)]),  # thick baval behind the wall on the square's east side
+    sub(apx, 312, 384).buffer(26, single_sided=True, cap_style=2),  # and both sides of the village road before the first houses
+    sub(apx, 336, 356).buffer(-18, single_sided=True, cap_style=2),
+    Polygon([(-82.6, 5), (-84.6, -15), (-97, -15), (-97, 5)]),  # behind the block wall south of Vijay store
+    Polygon([(-63, 22), (-50, 18), (-44, 24), (-48, 36), (-62, 34)]),  # and on the open ground across the street
+    Polygon([(12, -78), (30, -78), (30, -104), (14, -104)]),
+])
+OCC.append(BAVAL)
+# open plots along the main street and the first part of East street: no houses stand there
+PLOTS = [
+    Polygon([(-91, 60), (-88, 46), (-81.6, 25), (-98, 25), (-100, 42)]),
+    Polygon([(-83, 66), (-79, 46), (-73.5, 25), (-73, 3), (-47, 3), (-47, 40), (-58, 56), (-70, 67)]),
+    Polygon([(-75, -9), (-77.5, -47), (-55, -47), (-49, -12)]),
+    Polygon([(-44, -3), (-6, -8), (-6, 12), (-44, 16)]),
+    Polygon([(-44, -13), (-5, -18), (-5, -44), (-44, -40)]),
+    Polygon([(2.5, -80), (14, -80), (14, -105), (0, -105)]),
+    Polygon([(-7, -86), (-26, -86), (-30, -122), (-12, -122)]),
+    Polygon([(-85.5, 60), (-88, 95), (-100, 95), (-116, 78), (-98, 68)]),  # the corner itself
+]
+OCC += PLOTS
+REEDS = sub(apx, edge(114, 271), edge(76, 252)).buffer(-15, single_sided=True, cap_style=2)
+OCC.append(REEDS)
+HERD = [('cow', -134, 151), ('cow', -137, 153), ('cow', -139, 149), ('cow', -141, 152), ('cow', -136, 147.5), ('buffalo', -120, 151), ('buffalo', -114, 109), ('cow', -101.5, 141), ('buffalo', -103, 100), ('cow', -116, 104), ('buffalo', -70.8, 20.5), ('cow', -8, -90)]
+yard = Polygon([(-566, -140), (-530, -140), (-530, -206), (-552, -218), (-566, -180)]).buffer(-5)
+while len(HERD) < 26:
+    q = Point(rng.uniform(-566, -530), rng.uniform(-218, -140))
+    if yard.contains(q):
+        HERD.append((str(rng.choice(['cow', 'buffalo'], p=[0.7, 0.3])), round(q.x, 1), round(q.y, 1)))
+ps = LineString(TALAV.buffer(-2.5).exterior.coords)
+for q in ((-262, 20), (-256, 30), (-270, 10), (-300, -20), (-306, -26), (-250, 48)):
+    p = ps.interpolate(ps.project(Point(q)))
+    HERD.append(('buffalo', round(p.x, 1), round(p.y, 1)))
+# ordinary houses, both sides of every lane, two rows deep
+kinds = dict(
+    pucca=(0.40, (8.5, 12.5), (8.5, 11.5)),
+    tall=(0.13, (8.5, 11.0), (9.5, 12.0)),
+    tiled=(0.30, (9.0, 14.0), (6.2, 7.4)),
+    shed=(0.13, (7.0, 12.0), (4.5, 6.0)),
+)
+nm = list(kinds)
+pw = np.array([kinds[k][0] for k in nm])
+pw /= pw.sum()
+SPARSE = dict(patel=0.35, sw=0.4, north=0.6, app=0.65)  # share of plots built on
+YES = core.buffer(6).union(box(-320, -170, -200, -90))  # no houses stand along the other roads
+for rid in ('app', 'bazaar', 'south', 'gali', 'in1', 'in2', 'east', 'mid', 'north', 'patel', 'sw'):
+    l = RL[rid]
+    k = [r['k'] for r in R if r['id'] == rid][0]
+    h = HW[k]
+    s0 = 300 if rid == 'app' else 0
+    lim = 330 if rid == 'south' else l.length
+    chance = SPARSE.get(rid, 1)
+    for sd in (1, -1):
+        for row in (0, 1):
+            s = s0 + rng.uniform(4, 9)
+            while s < lim - 4:
+                t = (
+                    nm[rng.choice(4, p=pw)]
+                    if row == 0
+                    else ('shed' if rng.random() < 0.38 else nm[rng.choice(4, p=pw)])
+                )
+                w = rng.uniform(*kinds[t][1])
+                d = rng.uniform(*kinds[t][2])
+                p = l.interpolate(s + w / 2)
+                a = l.interpolate(min(s + w / 2 + 2, l.length))
+                b = l.interpolate(max(s + w / 2 - 2, 0))
+                tx, ty = a.x - b.x, a.y - b.y
+                n = math.hypot(tx, ty) + 1e-9
+                nx, ny = -ty / n * sd, tx / n * sd
+                sb = rng.uniform(0.9, 3.2) if row == 0 else rng.uniform(14, 19)
+                X, Y = p.x + nx * (h + sb + d / 2), p.y + ny * (h + sb + d / 2)
+                ry = face(-nx, -ny) + rng.normal() * 0.03
+                if rng.random() < chance and YES.contains(Point(X, Y)) and put(t, X, Y, ry, w, d):
+                    s += w + rng.choice([0.8, 1.5, 2.5, 6.0, 10.0], p=[0.3, 0.25, 0.2, 0.15, 0.1])
+                else:
+                    s += 3
+for b in B:  # by the water tank the houses are low
+    if b['t'] == 'tall' and -182 < b['x'] < -136 and 118 < b['y'] < 162:
+        b['t'] = 'pucca'
+print('buildings', len(B), {t: sum(b['t'] == t for b in B) for t in set(b['t'] for b in B)})
+# ---- fields -----------------------------------------------------------
+occ = unary_union([o.buffer(1) for o in OCC])
+TH = unary_union([g.buffer(0) for g in THK]).difference(unary_union([core.buffer(-14), WALL.buffer(3), occ.buffer(2)]))
+solid = unary_union(
+    [
+        allroad.buffer(2.5),
+        core.buffer(3),
+        canalz.buffer(3),
+        WALL.buffer(9),
+        ISLE,
+        SAND,
+        TH,
+        box(hx - 24, hy - 13, hx + 28, hy + 22),
+    ]
+)
+free = BX.difference(solid).difference(occ.buffer(3))
+P = []
+
+
+def split(g, area):
+    g = g.buffer(0)
+    if g.is_empty:
+        return
+    if g.geom_type != 'Polygon':
+        [split(q, area) for q in g.geoms if q.geom_type == 'Polygon' and q.area > 500]
+        return
+    r = g.minimum_rotated_rectangle
+    c = np.array(r.exterior.coords)[:4]
+    e = [c[1] - c[0], c[2] - c[1]]
+    l = [np.hypot(*q) for q in e]
+    i = int(np.argmax(l))
+    if g.area < area * rng.uniform(0.75, 1.5) and max(l) < 230 or g.area < 2200:
+        P.append((g, math.atan2(e[i][1], e[i][0])))
+        return
+    t = rng.uniform(0.40, 0.60)
+    u = e[i] / l[i]
+    v = np.array([-u[1], u[0]])
+    o = c[0] + e[i] * t
+    w = v * 1.0 + u * rng.normal() * 0.10
+    ln = LineString([o - w * 4000, o + w * 4000]).buffer(0.05)
+    [
+        split(q, area)
+        for q in (g.difference(ln).geoms if g.difference(ln).geom_type != 'Polygon' else [g.difference(ln)])
+    ]
+
+
+split(free, 9500)
+CR = ['castor', 'mustard', 'cumin', 'wheat', 'rajko', 'fallow', 'scrub', 'orchard']
+cp = np.array([0.25, 0.20, 0.18, 0.15, 0.05, 0.09, 0.04, 0.04])
+FD = []
+for g, a in P:
+    q = g.buffer(-2.0).simplify(0.6)
+    q = max(q.geoms, key=lambda z: z.area) if q.geom_type == 'MultiPolygon' else q
+    if q.is_empty or q.area < 900:
+        continue
+    if q.interiors:
+        q = Polygon(q.exterior)
+    dv = Point(-90, -10).distance(q.centroid)
+    pr = cp.copy()
+    if dv < 420:
+        pr[0] *= 0.6
+        pr[4] *= 2.5
+        pr[1] *= 1.3
+    rr = min(RL['main'].distance(q), RL['app'].distance(q))
+    if rr < 25:
+        pr[1] *= 1.6
+    if canalz.distance(q) < 60:
+        pr[3] *= 1.6
+        pr[4] *= 1.4
+    comp = 4 * math.pi * q.area / q.length**2
+    if comp < 0.28:
+        pr[:] = 0
+        pr[6] = 0.7
+        pr[5] = 0.3
+    FD.append((int(rng.choice(8, p=pr / pr.sum())), q, a))
+for g in TH.geoms if TH.geom_type == 'MultiPolygon' else [TH]:
+    q = Polygon(g.exterior).simplify(1.0) if g.area > 300 else None
+    if q is not None:
+        FD.append((6, q, 0.0))
+# open land seen beside the roads: bare fields along the outer East street and by the Nagla road, dry grass north of Patelvas road
+bare = [sub(RL['east'], 200, RL['east'].length), shifted(RL['main'], 2140, 2350, -12)]
+dry = [sub(RL['patel'], 5, 150), sub(RL['bapu'], 0, 30), shifted(RL['west'], 158, 205, -4)]
+FD = [
+    (c if c == 6 else 5 if min(q.distance(z) for z in bare) < 11 else 6 if min(q.distance(z) for z in dry) < 11 else c, q, a)
+    for c, q, a in FD
+]
+print('fields', len(FD), {CR[k]: sum(f[0] == k for f in FD) for k in range(8)})
+# ---- trees and bushes -------------------------------------------------
+TR = []
+BU = []
+# no guessed trees or bushes in front of the places drawn from pictures
+SEEN = ('vijay', 'panchayat', 'dairy', 'genset', 'garage', 'purano', 'kutir', 'huti', 'mandap', 'chai', 'haveli', 'pilu', 'sikotar', 'goga', 'dehri', 'school', 'parlour')
+FRONT = []
+for b in B:
+    if b['t'] in SEEN:
+        c_, s_ = math.cos(b['r']), math.sin(b['r'])
+        FRONT.append(Polygon([(b['x'] + c_ * lx + s_ * lz, b['y'] + s_ * lx - c_ * lz) for lx, lz in (
+            (-b['w'] / 2 - 1.5, 0), (b['w'] / 2 + 1.5, 0), (b['w'] / 2 + 1.5, b['d'] / 2 + 9), (-b['w'] / 2 - 1.5, b['d'] / 2 + 9))]))
+keep = prep(unary_union([allroad.buffer(1.6), occ, WALL.buffer(1.5), canalz.buffer(-1), SAND.buffer(-8), *FRONT]))
+from collections import defaultdict
+
+grid = defaultdict(list)
+
+
+def tree(sp, x, y, s, mind=5.0, force=False):
+    if not force and (keep.contains(Point(x, y)) or not BX.contains(Point(x, y))):
+        return False
+    k = (int(x // 12), int(y // 12))
+    if not force:
+        for i in (-1, 0, 1):
+            for j_ in (-1, 0, 1):
+                for a, b in grid[(k[0] + i, k[1] + j_)]:
+                    if (a - x) ** 2 + (b - y) ** 2 < mind * mind:
+                        return False
+    grid[k].append((x, y))
+    TR.append((sp, x, y, s, rng.random()))
+    return True
+
+
+tree(3, *BAN, 1.27, force=True)
+loc = lambda b, lx, lz: (
+    b['x'] + math.cos(b['r']) * lx + math.sin(b['r']) * lz,
+    b['y'] + math.sin(b['r']) * lx - math.cos(b['r']) * lz,
+)
+for gx in [b for b in B if b['t'] == 'temple']:
+    tree(0, *loc(gx, -7.2, -6), 1.0, force=True)
+for q, a, b_, z in ((1, -345, 318, 0.9), (2, -318, 322, 0.9), (0, -352, 286, 1.0), (1, -331, 276, 0.8), (0, -304, 328, 0.8), (2, -356, 302, 0.8)):
+    tree(q, a, b_, z, force=True)
+sy = [b for b in B if b['t'] == 'dehri'][0]
+gm = [b for b in B if b['t'] == 'goga'][0]  # bare earth from the road to the Goga Maharaj temple
+GY = Polygon([loc(gm, -9.5, -7.5), loc(gm, 9.5, -7.5), loc(gm, 8, 9), loc(gm, 5, 19), loc(gm, -3, 19), loc(gm, -8, 9)])
+tree(1, *loc(sy, -1.6, 1.2), 0.95, force=True)
+tree(1, 279, 352.5, 0.8, force=True)  # beside the pan parlour
+for q, a, b_, z in ((1, -114, 170, 1.5), (2, -121, 181, 0.9), (0, -143, 170, 0.8), (1, -156, 174, 0.8), (0, -124, 196, 0.85), (2, -166, 193, 0.8), (1, -137, 206, 0.9), (1, -162, 218, 1.0), (0, -139, 217, 0.9)):
+    tree(q, a, b_, z, force=True)  # the garden behind the pink gate
+for q, a, b_, z in (
+    (1, -90, 40, 1.1), (0, -93, 33, 0.7), (1, -92.6, 61, 1.25), (0, -66, 36, 0.85), (1, -94, 9.5, 1.15), (2, -90, -13.5, 1.5), (0, -72, 57, 0.7),
+    (1, -23, 1.5, 1.45), (1, -36, -22, 1.05), (0, -62, -28, 0.8), (0, -60, -40, 0.7), (1, -132, 60, 1.35), (1, -170.5, 62, 1.5), (1, -20, -96, 1.2), (0, -12, -116, 0.7),
+    (0, -78.6, 88.8, 0.8), (2, -114, 97, 0.7),
+):
+    tree(q, a, b_, z, force=True)  # single trees along the streets
+sc = [b for b in B if b['t'] == 'school'][0]
+[tree(1, *loc(sc, a, b_), 0.8 + 0.2 * rng.random(), force=True) for a, b_ in ((17.2, 1), (-16.5, -6.5), (8, -14), (-13, 17.5))]
+tree(1, *loc(sc, -16.6, -9.5), 1.3, force=True)  # the big tree over the south wall
+tree(2, *loc(sc, 17.2, 17.2), 0.95, force=True)  # the drooping tree beside the school gate
+tree(0, *loc(sc, 3.4, 17.8), 0.5, force=True)
+tree(0, *loc(sc, -16, 9.5), 0.42, force=True)
+sm = [b for b in B if b['t'] == 'samadhi'][0]
+[tree(1, *loc(sm, a, b_), 0.85, force=True) for a, b_ in ((-7, -3), (7.5, -2))]
+dh = [b for b in B if b['t'] == 'dhaba'][0]
+[tree(1, *loc(dh, a, b_), z, force=True) for a, b_, z in ((-8.5, 1, 1.0), (4, -5.5, 1.15), (9.5, -1, 0.85))]
+hm = [b for b in B if b['t'] == 'home'][0]
+[
+    tree(q, hm['x'] + a, hm['y'] + b_, z, force=True)
+    for q, a, b_, z in ((1, -13.5, 5, 0.72), (2, -15, -5, 0.9), (1, 16.5, 13, 0.95))
+]
+for g in TH.geoms if TH.geom_type == 'MultiPolygon' else [TH]:  # thickets
+    x0, y0, x1, y1 = g.bounds
+    pg = prep(g)
+    for gx_ in np.arange(x0, x1, 7.6):
+        for gy_ in np.arange(y0, y1, 7.6):
+            x, y = gx_ + rng.uniform(0, 7.6), gy_ + rng.uniform(0, 7.6)
+            if pg.contains(Point(x, y)):
+                tree(0, x, y, rng.uniform(0.42, 0.82), 4.4)
+    for _ in range(int(g.area / 17)):
+        x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        if pg.contains(Point(x, y)) and not keep.contains(Point(x, y)):
+            BU.append((int(rng.integers(4)), x, y, rng.uniform(0.7, 1.35), rng.random()))
+pg = prep(BAVAL.difference(unary_union([allroad.buffer(1.6)] + [LineString(w['p']).buffer(1.2) for w in WALLS])))
+for g in BAVAL.geoms:
+    x0, y0, x1, y1 = g.bounds
+    for _ in range(int((x1 - x0) * (y1 - y0) / 4.5)):
+        x, y = rng.uniform(x0, x1), rng.uniform(y0, y1)
+        if pg.contains(Point(x, y)):
+            BU.append((int(rng.choice([0, 1], p=[0.7, 0.3])), x, y, rng.uniform(0.7, 1.3), rng.random()))
+            if rng.random() < 0.14:
+                tree(0, x, y, rng.uniform(0.45, 0.75), 4.4, force=True)
+for rid, a, b in (('app', 13, 372), ('main', 985, 1095)):  # the thicket comes right up to the road
+    l = RL[rid]
+    for sd in (1, -1):
+        for off, z0, z1, gap in ((5.9, 0.5, 0.75, 1.7), (8.4, 0.75, 1.05, 2.1), (11.6, 0.9, 1.25, 2.8)):
+            s = a
+            while s < min(b, l.length - 2):
+                p, q = l.interpolate(s), l.interpolate(s + 1)
+                d = (off + rng.normal() * 0.45) * sd
+                x, y = p.x - (q.y - p.y) * d, p.y + (q.x - p.x) * d
+                if not keep.contains(Point(x, y)) and not (rid == 'app' and s > 358 and sd < 0):
+                    BU.append((int(rng.choice([0, 1], p=[0.7, 0.3])), x, y, rng.uniform(z0, z1), rng.random()))
+                s += gap * rng.uniform(0.6, 1.4)
+# baval on both sides of the Nagla road, the Bhajanpuri road and south of Patelvas road
+near_ = prep(unary_union([RL[r['id']].buffer(r['w'] / 2 + 2.2) for r in R] + [occ, WALL.buffer(1.5), canalz.buffer(-1)]))
+for rid, a, b, sides in (
+    ('main', 72, 985, (1, -1)),
+    ('main', 1100, 1150, (1,)),
+    ('main', 1150, 2140, (1, -1)),
+    ('main', 2140, 2350, (1,)),
+    ('main', 2350, 2800, (1, -1)),
+    ('west', 24, 142, (1, -1)),
+    ('west', 175, 215, (1,)),
+    ('west', 215, 300, (1, -1)),
+    ('west', 300, 380, (1,)),
+    ('west', 380, 800, (1, -1)),
+    ('patel', 12, 268, (1,)),
+):
+    l = RL[rid]
+    w = [r['w'] for r in R if r['id'] == rid][0] / 2
+    for sd in sides:
+        for off, z0, z1, gap in ((3.4, 0.55, 0.85, 2.2), (6.0, 0.85, 1.2, 2.7), (9.4, 1.0, 1.35, 3.6)):
+            s = a
+            while s < min(b, l.length - 2):
+                p, q = l.interpolate(s), l.interpolate(s + 1)
+                d = (w + off + rng.normal() * 0.5) * sd
+                x, y = p.x - (q.y - p.y) * d, p.y + (q.x - p.x) * d
+                if not near_.contains(Point(x, y)) and BX.contains(Point(x, y)):
+                    if off > 5 and rng.random() < 0.13:
+                        tree(0, x, y, rng.uniform(0.5, 0.85), 5.0)
+                    BU.append((int(rng.choice([0, 1], p=[0.7, 0.3])), x, y, rng.uniform(z0, z1), rng.random()))
+                s += gap * rng.uniform(0.6, 1.4)
+for _ in range(330):  # reeds and grass between the parapet and the water
+    x, y = rng.uniform(70, 120), rng.uniform(245, 300)
+    if REEDS.contains(Point(x, y)) and WALL.distance(Point(x, y)) > 0.5 and apx.distance(Point(x, y)) > 5.4:
+        BU.append((2 + int(rng.integers(2)), x, y, rng.uniform(0.3, 0.55), rng.random()))
+for _ in range(150):  # low shrubs on the dry land north of Patelvas road
+    p, d = RL['patel'].interpolate(rng.uniform(4, 150)), rng.uniform(5.5, 48)
+    if not keep.contains(Point(p.x, p.y + d)):
+        BU.append((int(rng.integers(4)), p.x, p.y + d, rng.uniform(0.25, 0.6), rng.random()))
+for sd, a, b in ((0.35, sj - 900, sj - 22), (-0.35, sj + 22, sj + 900)):  # small dry shrubs in the middle of the highway
+    s = a
+    while s < b:
+        if not any(p - 6 < s < q + 6 for p, q in BY['nh']['br']):
+            p = nl.interpolate(s)
+            BU.append((2 + int(rng.integers(2)), p.x, p.y + sd * rng.random(), rng.uniform(0.18, 0.4), rng.random()))
+        s += rng.uniform(5, 16)
+gard = prep(SHIV.difference(unary_union([RL['shiv'].buffer(3.6), box(-159, 178, -135, 222), box(-147, 140, -104, 163)])))
+for _ in range(260):
+    x, y = rng.uniform(-172, -104), rng.uniform(155, 222)
+    if gard.contains(Point(x, y)):
+        BU.append((int(rng.choice([0, 1, 2], p=[0.5, 0.3, 0.2])), x, y, rng.uniform(0.35, 0.8), rng.random()))
+for l, c in zip(CL, CANALS):  # rows of trees outside the canal banks
+    for sd in (1, -1):
+        for d in (18, 26, 34) if c['id'] == 'main' else (17,):
+            s = 6.0
+            while s < l.length - 2:
+                p, q = l.interpolate(s), l.interpolate(s + 1)
+                dd = (c['hw'] + d + rng.normal() * 2) * sd
+                tree(rng.choice([0, 1, 2], p=[0.7, 0.12, 0.18]), p.x - (q.y - p.y) * dd, p.y + (q.x - p.x) * dd, rng.uniform(0.55, 1.0), 6)
+                s += rng.uniform(9, 20)
+for c_, q, a in FD:  # field edges
+    if c_ == 6 and q.area > 12000:
+        continue
+    l = q.exterior
+    s = rng.uniform(0, 20)
+    while s < l.length:
+        p = l.interpolate(s)
+        r0 = rng.random()
+        near = canalz.distance(p) < 40
+        if r0 < 0.40:
+            tree(
+                rng.choice([0, 1, 2], p=[0.52, 0.26, 0.22]),
+                p.x + rng.normal() * 0.8,
+                p.y + rng.normal() * 0.8,
+                rng.uniform(0.62, 1.12),
+                7,
+            )
+        elif r0 < 0.86 and not keep.contains(p):
+            BU.append(
+                (
+                    int(rng.integers(4)),
+                    p.x + rng.normal() * 0.7,
+                    p.y + rng.normal() * 0.7,
+                    rng.uniform(0.55, 1.1),
+                    rng.random(),
+                )
+            )
+        s += rng.exponential(17) + 4
+for rid, sp, d in (
+    ('nh', 26, 16),
+    ('app', 15, 5.6),
+    ('farm', 26, 5.0),
+    ('southtrk', 24, 5.0),
+    ('pondtrk', 26, 5.2),
+):
+    l = RL[rid]
+    s = 8
+    while s < l.length:
+        for sd in (1, -1):
+            if rng.random() < 0.62:
+                p = l.interpolate(s + rng.uniform(-5, 5))
+                q = l.interpolate(min(s + 3, l.length))
+                n = math.hypot(q.x - p.x, q.y - p.y) + 1e-6
+                dd = d + rng.uniform(0, 3)
+                x, y = p.x - (q.y - p.y) / n * dd * sd, p.y + (q.x - p.x) / n * dd * sd
+                if rng.random() < 0.62:
+                    tree(rng.choice([0, 1, 2], p=[0.45, 0.33, 0.22]), x, y, rng.uniform(0.7, 1.15), 8)
+                elif not keep.contains(Point(x, y)):
+                    BU.append((int(rng.integers(4)), x, y, rng.uniform(0.6, 1.2), rng.random()))
+        s += sp * rng.uniform(0.6, 1.4)
+x0, y0, x1, y1 = core.bounds
+for _ in range(900):  # trees between the houses
+    x, y = rng.uniform(x0 - 15, x1 + 15), rng.uniform(y0 - 15, y1 + 15)
+    if core.buffer(16).contains(Point(x, y)):
+        tree(rng.choice([1, 2, 0], p=[0.55, 0.25, 0.20]), x, y, rng.uniform(0.55, 1.0), 11)
+for _ in range(1500):
+    a = rng.random() * 6.28
+    ring = (TALAV, OUTER, SECOND, SMALL)[int(rng.integers(4))].exterior
+    p = ring.interpolate(rng.random() * ring.length)
+    x, y = p.x + rng.normal() * 5 + 4 * math.cos(a), p.y + rng.normal() * 5 + 4 * math.sin(a)
+    if not keep.contains(Point(x, y)) and rng.random() < 0.3:
+        BU.append((int(rng.integers(4)), x, y, rng.uniform(0.5, 0.9), rng.random()))
+print('trees', len(TR), 'bushes', len(BU))
+# ---- thorn hedges by the roads, compound walls, poles -----------------
+HG = []
+for c_, q, a in FD:
+    if c_ == 6 or rng.random() > 0.62:
+        continue
+    for rid in ('farm', 'southtrk'):
+        l = q.exterior.intersection(RL[rid].buffer(19))
+        for g in (
+            [l] if l.geom_type == 'LineString' else [z for z in getattr(l, 'geoms', []) if z.geom_type == 'LineString']
+        ):
+            if g.length > 14:
+                HG.append([list(map(lambda v: round(v, 1), z)) for z in g.simplify(0.8).coords])
+PO = []
+
+
+def poles(rid, step, d, sd, s0, s1, kind):
+    l = RL[rid]
+    s = s0
+    o = []
+    while s < min(s1, l.length):
+        p = l.interpolate(s)
+        q = l.interpolate(min(s + 2, l.length))
+        n = math.hypot(q.x - p.x, q.y - p.y) + 1e-6
+        x, y = p.x - (q.y - p.y) / n * d * sd, p.y + (q.x - p.x) / n * d * sd
+        o.append([round(x, 1), round(y, 1), round(face((q.x - p.x) / n, (q.y - p.y) / n), 3)])
+        s += step
+    PO.append(dict(k=kind, p=o))
+
+
+poles('main', 46, 6.4, 1, 20, 2600, 0)
+poles('app', 36, 4.6, -1, 14, 640, 1)
+poles('bazaar', 30, 3.3, 1, 12, 400, 1)
+poles('west', 38, 4.4, 1, 10, 330, 1)
+poles('farm', 40, 4.4, 1, 16, 260, 1)
+poles('south', 32, 3.2, -1, 14, 330, 1)
+poles('east', 32, 3.2, 1, 14, 300, 1)
+poles('patel', 36, 3.4, 1, 10, 280, 1)
+poles('nh', 52, 15, 1, 30, 1700, 0)
+for a_, b_ in ((sj - 700, sj - 20), (sj + 24, sj + 900)):
+    poles('nh', 38, 0, 1, a_, b_, 3)  # street lights in the middle of the highway
+# concrete fence posts beside the open fields
+poles('east', 4, 4.6, 1, 200, RL['east'].length - 6, 2)
+poles('east', 4, 4.6, -1, 200, RL['east'].length - 6, 2)
+poles('main', 4, 6.6, -1, 2144, 2346, 2)
+# ---- write ------------------------------------------------------------
+b64 = lambda a: base64.b64encode(np.asarray(a).tobytes()).decode()
+
+
+def pack(L):
+    a = np.array([[t[1] * 8, t[2] * 8] for t in L]).round().astype('<i2')
+    b = np.array([[t[0], round(t[3] * 200), round(t[4] * 255)] for t in L]).clip(0, 255).astype('u1')
+    return dict(n=len(L), p=b64(a), d=b64(b))
+
+
+f1 = lambda p: [[round(float(v), 1) for v in q] for q in p]
+OUT = dict(
+    ext=EXT,
+    roads=[
+        dict(
+            id=r['id'],
+            k=r['k'],
+            w=r['w'],
+            en=r['en'],
+            gu=r['gu'],
+            p=[[round(float(a), 2), round(float(b), 2), round(float(c), 2)] for a, b, c in r['p']],
+            **{k: r[k] for k in ('br', 'med', 'sand') if k in r},
+        )
+        for r in R
+    ],
+    b=B,
+    places=PL,
+    trees=pack(TR),
+    bushes=pack(BU),
+    fields=[dict(c=c, a=round(a, 3), p=f1(q.exterior.coords[:-1])) for c, q, a in FD],
+    hedges=HG,
+    poles=PO,
+    waters=[dict(id=i, p=f1(g.simplify(0.5).exterior.coords[:-1])) for i, g in WATERS],
+    canals=[dict(id=c['id'], hw=c['hw'], p=f1(c['p'])) for c in CANALS],
+    sand=f1(SAND.simplify(1).exterior.coords[:-1]),
+    walls=WALLS,
+    yards=[[[round(v, 1) for v in q] for q in GY.exterior.coords[:-1]], [(-157, 180), (-136, 178), (-136, 198), (-158, 200)], [(274, 326), (288.5, 326), (288.5, 357), (274, 357)], [(270, 412), (287, 412), (287, 432), (270, 432)]],
+    herd=HERD,
+    banyan=[round(v, 1) for v in BAN],
+    chowk=[-106, 112],
+    core=f1(core.simplify(2).exterior.coords[:-1]),
+)
+OUTFILE = os.path.join(HERE, '..', 'site', 'data', 'village.json')
+with open(OUTFILE, 'w', encoding='utf-8') as f:
+    json.dump(OUT, f, separators=(',', ':'), ensure_ascii=False)
+print('wrote', os.path.normpath(OUTFILE), os.path.getsize(OUTFILE) // 1024, 'KB')

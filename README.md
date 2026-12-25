@@ -1,0 +1,71 @@
+# Khanpur village ride
+
+A 3D ride through Khanpur, near Tharad, Gujarat. Go by scooter, Bullet, tractor or on foot, or let it ride for you.
+
+It is plain HTML and JavaScript, so there is nothing to install or build.
+
+- `site/` is the website, and the only folder that gets uploaded (10 MB).
+- `map/` has the scripts that lay out the village. You need it only to move houses, lanes or signboards.
+
+## See it on your computer
+
+```
+cd site
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000. Opening `index.html` directly will not work, because browsers block 3D files that way.
+
+## Put it on your domain
+
+If your main domain already shows another site, use a subdomain such as `khanpur.example.com`.
+
+1. In `site/index.html`, replace `YOUR-DOMAIN` with the address you chose. It appears once. WhatsApp needs it to show the picture with your link.
+2. Upload `site/` in one of these ways.
+
+**Cloudflare** (best if your domain's DNS is already there, because visits are free and unlimited)
+
+Save this as `wrangler.jsonc` in this folder, with your address in it, then run `npx wrangler deploy`:
+
+```jsonc
+{
+  "name": "khanpur-ride",
+  "compatibility_date": "2026-12-25",
+  "assets": { "directory": "./site" },
+  "routes": [{ "pattern": "khanpur.example.com", "custom_domain": true }]
+}
+```
+
+**Vercel** (free for personal use, up to 100 GB a month, which is about 14,000 visits)
+
+```
+cd site
+npx vercel deploy --prod
+npx vercel domains add khanpur.example.com PROJECT-NAME
+npx vercel domains verify khanpur.example.com --project PROJECT-NAME
+```
+
+The last command says which DNS record is missing. Add it, then run that command again.
+
+**Netlify**
+
+```
+npx netlify deploy --dir=site --no-build --prod
+```
+
+Then add the domain in the Netlify dashboard, under domain management.
+
+**Your own server**
+
+Copy everything inside `site/` to the web folder. Turn on HTTPS, and gzip for `.js` and `.json`.
+
+3. Send yourself the link on WhatsApp and check the picture before sharing it. WhatsApp can keep showing an old preview for a while, so do this after step 1.
+
+## Good to know
+
+- **Sound:** the speaker button mutes everything, and the page remembers it. On a computer, press N.
+- **Full screen on a phone:** open the site, then choose "Add to Home Screen" in the browser menu.
+- **What is real:** the highway, the village road, the Tharad–Nagla road, both canals, the expressway and the talav's shape. Lanes, landmarks and the main street are placed by eye from photos and street views. Most other houses, the fields and trees are guesses. The page says so under settings.
+- **"My house":** the map shows a house marked મારું ઘર, drawn from a house plan. To take it out, see `CLAUDE.md`.
+- **Picture label:** most pictures (not the WhatsApp picture, ground, map or signboards) carry Content Credentials, a hidden label (about 6 KB each) saying Claude provided the file. Visitors don't see it, but some apps can read it.
+- **Credits:** keep the credits text in the settings screen. The licences of the road data and of OpenStreetMap ask for it.

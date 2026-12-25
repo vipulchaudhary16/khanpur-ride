@@ -1,0 +1,76 @@
+# Khanpur village ride
+
+@README.md
+
+A 3D ride through Khanpur (Tharad taluka, Vav-Tharad district, Gujarat). Khanpur is Vipul's village and he owns this project. He likes short, plain answers. Most visitors will open it on a phone from a WhatsApp link.
+
+Plain ES modules and three.js r170 (`site/lib`). No packages, no build step.
+
+## Still open
+
+Ask Vipul for these. Never make them up.
+
+- The domain, and where its DNS is managed. Then fill in `YOUR-DOMAIN` in `site/index.html` and deploy.
+- Where his house really stands ("My house" is at a made-up spot on the farm track), and whether the Goga Maharaj temple on the village road is the one he means (its wall carries the name; Google also marks a "Goga Temple" further east).
+- Photos of the Shiv temple itself (only its pink gate is known), the Shenal Mataji and Naklang temples, the samadhi and the anganwadi. Their looks are guesses.
+- How it runs on a real phone. It has only been tested at phone size in a computer browser.
+
+## Real and guessed
+
+- Real, from the government's PMGSY GeoSadak map (`map/roads.json`): the highway, the village road and the village point.
+- Real, from OpenStreetMap (`map/osm.json`): the Tharad–Nagla road, the Narmada main canal, the branch canal, the expressway and the inner talav.
+- By eye, from photos and screenshots Vipul gave on 25 December 2026: lanes, the wider water, the second pond, the baval thickets, and where the landmarks stand. Google's terms don't allow tracing its map, so these are simplified and rounded. Don't copy Google imagery in or trace it more exactly.
+- Looks taken from his photos: pan parlour and shelter, baval road, pink compound wall, square (Hanuman temple, big tree, water tank, tiled block, pink gate of the Shiv temple), school gate, dairy. Vipul confirmed the Hanuman temple, the school behind it, the Shiv temple and the Sachiyar Mataji shrine on the main street, and that the village streets are still sandy (25 December 2026): never pave them.
+- Looks taken by eye from Google Street View (November 2023 to December 2025, opened in a normal browser):
+  - Village: Goga Maharaj temple, Sikotar shrine, Sachiyar Mataji shrine, stall by the school gate, cream hall and small shrine by the Shiv temple, mobile tower.
+  - Corner by the dairy: gram panchayat, dairy, tin shelter with the generator, garage, old yellow building and pink hut in front of the school, the school's walls and two-storey block.
+  - Main street down to y = -80: Vijay store (from a picture Vipul gave), every wall and gate, white hut, pillared hall, round canopy, house with the tea wall, cream house. There is no row of shops: `PLOTS` in `map/layout.py` keeps guessed houses off the open ground, and `SEEN` keeps guessed trees out from in front of the real places.
+  - First part of East street and the lane south of it: block walls, open plots, yellow house at the corner.
+  - Roads: divided NH 68 with lights in the middle, tea stall at the turn-off, baval along the Tharad–Nagla and Bhajanpuri roads, sandy end of the village road, open fields by outer East street and Patelvas road, roadside water, and the three white shrines and pink tower near Bhajanpuri.
+  - No pictures exist for the expressway, field track, pond track, pond bank, farm track, Naklang road, north lane, the south-west lane, the lane into Bhajanpuri, most of South street, or the Naklang and Shenal Mataji temples. Vipul said to leave roads without pictures as they are.
+  - Look only: never save its pictures into the project or measure positions from it.
+  - Company adverts and phone numbers seen there are replaced with made-up plain boards. Keep it so.
+- Guesses: all other houses, fields, trees, the anganwadi's spot, the back of the school, "My house".
+
+Keep the wording under settings, "What is real here, and credits", true when something changes. Both credits must stay: the Government Open Data License – India and "© OpenStreetMap contributors" (Open Database License).
+
+## Where things are
+
+| File | Holds |
+| --- | --- |
+| `site/index.html` | all screens and styles |
+| `site/js/main.js` | start-up, frame loop, buttons, map, tour stops (`TOUR`, `STOP`, `lookAt`), picture quality (`LOW` for touch screens, `HIGH` for others) |
+| `site/js/core.js` | loading, sky and light by hour, haze, shadows, ground height `H(x, y)`, water depth `depth(x, y)`, both from `site/tex/relief.png` |
+| `site/js/build.js` | houses and landmarks, one builder per type: `T.temple`, `T.mandir` (small temples, colours in `STONE`), `T.vijay`, `T.panchayat`, `T.dairy`, `T.school`, `T.home` and so on. A new type also needs a roof colour in `RC` in `map/ground.py` |
+| `site/js/world.js` | land, roads, canal, water, crops, trees, poles, street lamps |
+| `site/js/life.js` | people, animals, traffic, birds |
+| `site/js/bullet.js` | the shape of the Bullet |
+| `site/js/ride.js` | speeds and handling of each vehicle (`SPEC`), riding, walking, collisions, self-riding, the three cameras, looking around (`look`; the drag and touchpad input is `peek` in `main.js`) |
+| `site/js/sound.js` | every sound, made in the browser (the Bullet's beat is `thumper` and `bullet`). `mute(false)` stops the audio engine |
+| `site/data/village.json` | the layout: roads `roads` (`med` = stretches with a middle strip, `sand` = metres after which tar turns to sand), buildings `b`, named places `places`, fields, trees, ponds `waters`, `canals` (`hw` = half width), bridges (`br` on a road, metres along it), `walls` (`k` = `posts`, `block`, `old`, `brick` or `gate`, `sg` = painted board), `herd` |
+
+## Directions
+
+- Layout units are metres from the village point: x = east, y = north. In three.js, X = x and Z = -y.
+- A building's `r` is its rotation in radians. Its front looks towards (sin r, -cos r) in east, north. `w` is the width along the front, `d` the depth.
+- For people and vehicles, local +z is forward and local +x is the left side. Traffic keeps left.
+
+## Common changes
+
+- **Move one building:** edit its `x`, `y` (and `r`) in `b`, and the matching entry in `places`. Then run `python3 map/ground.py` to repaint the ground, map and relief. If the tour stops there, check its entry in `STOP`.
+- **Move lanes, or redo the whole layout:** edit `map/layout.py`, run it, then run `ground.py`. This reshuffles the guessed houses and fields.
+- **Signboards:** edit the text in `map/signs.py` and run it. Keep the board ids.
+- **Remove "My house":** delete the `home` entries from `b` and `places` in `village.json`, then run `ground.py`. The tour skips missing places by itself.
+
+The scripts need `pip install numpy shapely opencv-python-headless pillow`, and `playwright` with Google Chrome for the signboards.
+
+## Checking a change
+
+- Serve `site/` and add these to the address: `?still` (no title screen, no motion), `&h=17.5` (hour, 8.75 to 18.4), `&x=&y=&r=` (where and which way), `&m=bullet`, `tractor` or `walk`, `&v=1` (view 0 to 2).
+- `KH` in the console holds everything: `KH.ride`, `KH.places`, `KH.R.info.render`.
+- Test both quality levels. `localStorage['khanpur.best']` is `true` or `false`.
+- After moving roads or buildings, let the full tour run once by scooter, Bullet and tractor, and check nobody gets stuck.
+
+## Not in this folder
+
+The scripts that made the people, animals, vehicles, trees and wall textures, because they need about 1 GB of source scans. Their results are in `site/data/models.json`, `site/data/plants.json` and `site/tex/`.

@@ -1,0 +1,1018 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+    <title>Khanpur village ride</title>
+    <meta name="description" content="Ride a scooter, Bullet or tractor, or walk, through Khanpur village near Tharad, Gujarat, in 3D." />
+    <meta name="theme-color" content="#26120a" />
+    <link rel="icon" type="image/png" href="./icon-192.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.json" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="ખાનપુર" />
+
+    <!-- What WhatsApp and others show with the link. The picture needs the full address: replace YOUR-DOMAIN. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="ખાનપુર – Khanpur village ride" />
+    <meta property="og:description" content="Ride a scooter, Bullet or tractor, or walk, through the village in 3D." />
+    <meta property="og:image" content="https://YOUR-DOMAIN/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link rel="preload" as="font" type="font/woff2" href="./fonts/baloo-gujarati.woff2" crossorigin />
+    <style>
+      @font-face {
+        font-family: "Baloo Bhai 2";
+        src: url(./fonts/baloo-gujarati.woff2) format("woff2");
+        font-weight: 400 800;
+        font-display: swap;
+        unicode-range: U+0951-0952, U+0964-0965, U+0A80-0AFF, U+200C-200D, U+20B9, U+25CC, U+A830-A839;
+      }
+      @font-face {
+        font-family: "Baloo Bhai 2";
+        src: url(./fonts/baloo-latin.woff2) format("woff2");
+        font-weight: 400 800;
+        font-display: swap;
+        unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+2000-200B, U+200E-206F, U+20AC, U+2122, U+2190-2193, U+2212;
+      }
+    </style>
+    <style>
+      /* colours: marigold, brick gate, wet soil, lime-wash cream */
+      :root {
+        --sun: #ffb31a;
+        --brick: #b5452c;
+        --soil: #26120a;
+        --cream: #fff3dc;
+        --panel: rgba(38, 18, 10, 0.74);
+        --line: rgba(255, 243, 220, 0.22);
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+        -webkit-tap-highlight-color: transparent;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--soil);
+        color: var(--cream);
+        font:
+          500 16px/1.4 "Baloo Bhai 2",
+          "Noto Sans Gujarati",
+          "Gujarati Sangam MN",
+          system-ui,
+          sans-serif;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        overscroll-behavior: none;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        border: 0;
+        background: none;
+        cursor: pointer;
+        padding: 0;
+      }
+      :focus-visible {
+        outline: 3px solid var(--sun);
+        outline-offset: 2px;
+      }
+      #view {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+      .gone {
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.7s;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .big {
+        min-height: 54px;
+        border-radius: 16px;
+        padding: 0 20px;
+        font-weight: 700;
+        font-size: 19px;
+        background: var(--sun);
+        color: #2b1503;
+      }
+      .big.alt {
+        background: var(--cream);
+        color: #3a1a0c;
+      }
+      .snd .m,
+      .snd[aria-pressed="true"] .w {
+        display: none;
+      }
+      .snd[aria-pressed="true"] .m {
+        display: inline;
+      }
+      .seg {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        gap: 4px;
+        padding: 4px;
+        border-radius: 14px;
+        background: rgba(0, 0, 0, 0.34);
+      }
+      .seg button {
+        min-height: 44px;
+        border-radius: 10px;
+        font-weight: 700;
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--cream);
+        color: #3a1a0c;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body data-mode="scooter">
+    <canvas id="view" aria-label="3D view of Khanpur village"></canvas>
+
+    <style>
+      #load {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        display: grid;
+        align-content: end;
+        gap: 10px;
+        padding: 28px 24px max(34px, 6vh);
+        background:
+          linear-gradient(rgba(38, 18, 10, 0.05) 30%, rgba(38, 18, 10, 0.92) 78%),
+          url(./tex/map.webp) 47% 57%/290vmax var(--soil);
+      }
+      #load b {
+        font-size: clamp(44px, 13vw, 84px);
+        line-height: 1;
+        font-weight: 800;
+      }
+      #load p {
+        margin: 0;
+        font-size: 17px;
+      }
+      #load i {
+        display: block;
+        height: 8px;
+        border-radius: 9px;
+        background: rgba(255, 243, 220, 0.25);
+        overflow: hidden;
+        max-width: 520px;
+      }
+      #bar {
+        display: block;
+        height: 100%;
+        width: 4%;
+        border-radius: 9px;
+        background: var(--sun);
+        transition: width 0.35s;
+      }
+    </style>
+    <section id="load">
+      <b>ખાનપુર</b>
+      <p id="say" role="status">Getting the village ready</p>
+      <i><span id="bar"></span></i>
+    </section>
+
+    <style>
+      #intro {
+        position: fixed;
+        inset: 0;
+        z-index: 7;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        padding: 24px 20px max(24px, 4vh);
+        background: linear-gradient(rgba(38, 18, 10, 0.3), rgba(38, 18, 10, 0) 26%, rgba(38, 18, 10, 0) 42%, rgba(38, 18, 10, 0.86) 82%);
+      }
+      #intro .in {
+        display: grid;
+        gap: 14px;
+        width: 100%;
+        max-width: 460px;
+      }
+      #intro h1 {
+        margin: 0;
+        font-size: clamp(58px, 17vw, 104px);
+        line-height: 0.98;
+        font-weight: 800;
+        text-shadow: 0 3px 22px rgba(20, 8, 2, 0.55);
+      }
+      #intro p {
+        margin: 0;
+        font-size: 17px;
+        max-width: 34ch;
+        text-wrap: balance;
+        text-shadow: 0 1px 8px rgba(20, 8, 2, 0.8);
+      }
+      #intro .go2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      @media (min-aspect-ratio: 1/1) {
+        #intro {
+          padding-left: max(24px, 5vw);
+        }
+      }
+      @media (max-height: 430px) {
+        #intro h1 {
+          font-size: 48px;
+        }
+        #intro .in {
+          gap: 9px;
+        }
+        #intro p {
+          font-size: 15px;
+        }
+      }
+      #mute0 {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+      }
+    </style>
+    <section id="intro">
+      <button id="mute0" class="snd x" aria-label="Mute all sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24">
+          <path d="M3.5 9.3v5.4H7l5 4.1V5.2L7 9.3z" />
+          <path class="w" d="M15.4 9a4.4 4.4 0 0 1 0 6M18.1 6.4a8 8 0 0 1 0 11.2" />
+          <path class="m" d="m15.8 9.3 5.4 5.4M21.2 9.3l-5.4 5.4" />
+        </svg>
+      </button>
+      <div class="in">
+        <h1>ખાનપુર</h1>
+        <p>Ride through Khanpur, near Tharad, on its real road.</p>
+        <div class="seg" role="group" aria-label="How to travel">
+          <button data-m="scooter" aria-pressed="true">Scooter</button><button data-m="bullet" aria-pressed="false">Bullet</button
+          ><button data-m="tractor" aria-pressed="false">Tractor</button><button data-m="walk" aria-pressed="false">Walk</button>
+        </div>
+        <div class="go2"><button class="big" id="ride">Start riding</button><button class="big alt" id="tour">Ride for me</button></div>
+      </div>
+    </section>
+
+    <style>
+      .hud {
+        position: fixed;
+        z-index: 4;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.5s;
+      }
+      .play .hud {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      #where {
+        top: 14px;
+        left: 14px;
+        padding: 7px 14px 8px;
+        border-radius: 14px;
+        background: var(--panel);
+        max-width: calc(100vw - 140px);
+        pointer-events: none !important;
+      }
+      #gu {
+        display: block;
+        font-weight: 700;
+        font-size: 20px;
+        line-height: 1.2;
+      }
+      #en {
+        font-size: 14px;
+        opacity: 0.85;
+        line-height: 1.2;
+        display: block;
+      }
+      #mini {
+        top: 12px;
+        right: 12px;
+        width: 104px;
+        height: 104px;
+        border-radius: 50%;
+        background: var(--panel);
+        border: 3px solid var(--cream);
+        cursor: pointer;
+      }
+      #side {
+        top: 128px;
+        right: 14px;
+        display: grid;
+        gap: 9px;
+      }
+      #side button,
+      .x {
+        width: 48px;
+        height: 48px;
+        border-radius: 50%;
+        background: var(--panel);
+        display: grid;
+        place-items: center;
+      }
+      #side svg,
+      .x svg {
+        width: 25px;
+        height: 25px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #side .snd[aria-pressed="true"],
+      .x.snd[aria-pressed="true"] {
+        background: var(--cream);
+        color: #3a1a0c;
+      }
+      #pad {
+        left: 18px;
+        bottom: 26px;
+        width: min(196px, 46vw);
+        height: 104px;
+        border-radius: 52px;
+        background: rgba(38, 18, 10, 0.46);
+        border: 2px solid var(--line);
+        touch-action: none;
+      }
+      #pad::before,
+      #pad::after {
+        content: "";
+        position: absolute;
+        top: 50%;
+        width: 11px;
+        height: 11px;
+        margin-top: -6px;
+        border: solid rgba(255, 243, 220, 0.75);
+        border-width: 3px 0 0 3px;
+      }
+      #pad::before {
+        left: 17px;
+        transform: rotate(-45deg);
+      }
+      #pad::after {
+        right: 17px;
+        transform: rotate(135deg);
+      }
+      #knob {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 68px;
+        height: 68px;
+        margin: -34px;
+        border-radius: 50%;
+        background: rgba(255, 243, 220, 0.86);
+        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4);
+      }
+      [data-mode="walk"] #pad {
+        width: 132px;
+        height: 132px;
+        border-radius: 50%;
+      }
+      [data-mode="walk"] #pad::before,
+      [data-mode="walk"] #pad::after {
+        display: none;
+      }
+      [data-mode="walk"] #ped {
+        display: none;
+      }
+      #ped {
+        right: 16px;
+        bottom: 24px;
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+      }
+      #ped button {
+        border-radius: 22px;
+        font-weight: 700;
+        font-size: 17px;
+        touch-action: none;
+        color: #2b1503;
+      }
+      #gas {
+        width: 88px;
+        height: 112px;
+        background: rgba(255, 179, 26, 0.94);
+      }
+      #brk {
+        width: 70px;
+        height: 74px;
+        background: rgba(255, 243, 220, 0.86);
+      }
+      #ped .dn {
+        transform: translateY(3px) scale(0.97);
+        filter: brightness(1.12);
+      }
+      #speed {
+        left: 50%;
+        bottom: 26px;
+        transform: translateX(-50%);
+        text-align: center;
+        line-height: 1;
+        pointer-events: none !important;
+        text-shadow: 0 2px 10px rgba(20, 8, 2, 0.8);
+      }
+      #kmh {
+        font-size: 44px;
+        font-weight: 800;
+        display: block;
+        font-variant-numeric: tabular-nums;
+      }
+      #speed small {
+        font-size: 14px;
+      }
+      #auto {
+        left: 14px;
+        top: 82px;
+        min-height: 44px;
+        padding: 0 16px;
+        border-radius: 22px;
+        background: var(--panel);
+        font-weight: 700;
+      }
+      #auto[aria-pressed="true"] {
+        background: var(--sun);
+        color: #2b1503;
+      }
+      .auto #pad,
+      .auto #ped {
+        opacity: 0.42;
+      }
+      #msg {
+        position: fixed;
+        z-index: 5;
+        left: 50%;
+        top: 21%;
+        transform: translate(-50%, -8px);
+        display: grid;
+        gap: 2px;
+        justify-items: center;
+        text-align: center;
+        padding: 10px 22px 12px;
+        border-radius: 18px;
+        background: rgba(181, 69, 44, 0.92);
+        opacity: 0;
+        transition:
+          opacity 0.35s,
+          transform 0.35s;
+        pointer-events: none;
+        width: max-content;
+        max-width: calc(100vw - 48px);
+      }
+      #msg.on {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+      #msg b {
+        font-size: 25px;
+        line-height: 1.15;
+        font-weight: 800;
+      }
+      #msg span {
+        font-size: 15px;
+        line-height: 1.3;
+        text-wrap: balance;
+      }
+      @media (max-aspect-ratio: 1/1) {
+        #msg {
+          left: 14px;
+          right: 76px;
+          top: 142px;
+          width: auto;
+          max-width: none;
+          transform: translateY(-8px);
+        }
+        #msg.on {
+          transform: none;
+        }
+      }
+      @media (max-width: 400px) {
+        #speed {
+          bottom: 150px;
+        }
+        #kmh {
+          font-size: 38px;
+        }
+      }
+      @media (max-width: 379px) {
+        #pad {
+          left: 12px;
+          width: min(196px, 41vw);
+        }
+        #ped {
+          right: 12px;
+          gap: 9px;
+        }
+      }
+      @media (max-height: 430px) {
+        #side {
+          grid-auto-flow: column;
+          top: 14px;
+          right: 128px;
+        }
+        #mini {
+          width: 88px;
+          height: 88px;
+        }
+        #pad {
+          bottom: 14px;
+          height: 90px;
+        }
+        #ped {
+          bottom: 14px;
+        }
+        #gas {
+          height: 92px;
+        }
+        #brk {
+          height: 66px;
+        }
+        #msg {
+          top: 84px;
+        }
+        #speed {
+          bottom: 12px;
+        }
+      }
+      @media (hover: hover) and (pointer: fine) {
+        #pad,
+        #ped {
+          transform: scale(0.82);
+        }
+        #pad {
+          transform-origin: 0 100%;
+        }
+        #ped {
+          transform-origin: 100% 100%;
+        }
+      }
+    </style>
+    <div class="hud" id="where" role="status"><span id="gu">ખાનપુર</span><span id="en">Khanpur</span></div>
+    <button class="hud" id="auto" aria-pressed="false"><span id="autoT">Ride for me</span></button>
+    <canvas class="hud" id="mini" width="240" height="240" role="button" tabindex="0" aria-label="Open the map"></canvas>
+    <div class="hud" id="side">
+      <button id="cam" aria-label="Change view">
+        <svg viewBox="0 0 24 24">
+          <path d="M3 8h4l2-3h6l2 3h4v11H3z" />
+          <circle cx="12" cy="13" r="3.6" />
+        </svg>
+      </button>
+      <button id="mute" class="snd" aria-label="Mute all sound" aria-pressed="false">
+        <svg viewBox="0 0 24 24">
+          <path d="M3.5 9.3v5.4H7l5 4.1V5.2L7 9.3z" />
+          <path class="w" d="M15.4 9a4.4 4.4 0 0 1 0 6M18.1 6.4a8 8 0 0 1 0 11.2" />
+          <path class="m" d="m15.8 9.3 5.4 5.4M21.2 9.3l-5.4 5.4" />
+        </svg>
+      </button>
+      <button id="horn" aria-label="Horn">
+        <svg viewBox="0 0 24 24">
+          <path d="M10.5 10.2 20.5 5v14l-10-5.2z" />
+          <path d="M10.5 10.2H6.8M6.8 13.8h3.7" />
+          <circle cx="4.9" cy="12" r="2.6" />
+        </svg>
+      </button>
+      <button id="set" aria-label="Time, vehicle and settings">
+        <svg viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
+        </svg>
+      </button>
+    </div>
+    <div class="hud" id="pad" aria-label="Steer"><span id="knob"></span></div>
+    <div class="hud" id="speed"><span id="kmh">0</span><small>km/h</small></div>
+    <div class="hud" id="ped"><button id="brk" aria-label="Brake">Brake</button><button id="gas" aria-label="Go">Go</button></div>
+    <div id="msg" role="status"></div>
+
+    <style>
+      .sheet {
+        position: fixed;
+        inset: 0;
+        z-index: 8;
+        display: none;
+        touch-action: auto;
+      }
+      .sheet.on {
+        display: grid;
+      }
+      #mapS {
+        grid-template-rows: auto minmax(160px, 1fr) auto auto;
+        background: #3c4526;
+      }
+      #mapS header,
+      #setS header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px 10px 18px;
+        background: var(--soil);
+      }
+      .sheet h2 {
+        margin: 0;
+        font-size: 23px;
+        line-height: 1.1;
+        font-weight: 800;
+        flex: 1;
+      }
+      #zoom {
+        min-height: 44px;
+        padding: 0 14px;
+        border-radius: 12px;
+        background: rgba(255, 243, 220, 0.16);
+        font-weight: 700;
+      }
+      #mapbox {
+        position: relative;
+        overflow: hidden;
+      }
+      #mapc {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .pin {
+        position: absolute;
+        width: 28px;
+        height: 28px;
+        margin: -14px;
+      }
+      .pin::before {
+        content: "";
+        position: absolute;
+        inset: 7px;
+        border-radius: 50%;
+        background: var(--cream);
+        border: 3px solid var(--brick);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+      }
+      .pin span {
+        position: absolute;
+        padding: 1px 9px 2px;
+        border-radius: 11px;
+        background: rgba(38, 18, 10, 0.84);
+        font-size: 14px;
+        line-height: 1.35;
+        font-weight: 700;
+        white-space: nowrap;
+      }
+      .pin:hover span {
+        background: var(--brick);
+      }
+      .pin.sel {
+        z-index: 2;
+      }
+      .pin.sel::before {
+        inset: 3px;
+        background: var(--sun);
+        border-color: var(--soil);
+      }
+      .pin.sel span {
+        background: var(--sun);
+        color: #2b1503;
+      }
+      /* you, on the big map */
+      #me {
+        position: absolute;
+        left: 0;
+        top: 0;
+        z-index: 3;
+        pointer-events: none;
+      }
+      #me::before,
+      #me svg {
+        position: absolute;
+        left: -17px;
+        top: -17px;
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+      }
+      #me::before {
+        content: "";
+        background: var(--sun);
+        animation: here 1.8s ease-out infinite;
+      }
+      @keyframes here {
+        from {
+          opacity: 0.75;
+        }
+        to {
+          opacity: 0;
+          transform: scale(2.3);
+        }
+      }
+      #me svg {
+        box-sizing: border-box;
+        padding: 4px;
+        background: var(--sun);
+        border: 2px solid #2b1503;
+        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+        fill: none;
+        stroke: #2b1503;
+        stroke-width: 2.2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      #meA {
+        position: absolute;
+        left: 0;
+        top: 0;
+      }
+      #meA::before,
+      #meA::after {
+        content: "";
+        position: absolute;
+        left: -9px;
+        top: -28px;
+        border: 9px solid transparent;
+        border-top: 0;
+        border-bottom: 13px solid #2b1503;
+      }
+      #meA::after {
+        left: -6px;
+        top: -24px;
+        border-width: 0 6px 9px;
+        border-bottom-color: var(--sun);
+      }
+      #meT {
+        position: absolute;
+        left: 0;
+        top: 0;
+        padding: 1px 10px 2px;
+        border-radius: 11px;
+        background: var(--sun);
+        color: #2b1503;
+        font-size: 15px;
+        line-height: 1.35;
+        font-weight: 800;
+        white-space: nowrap;
+        box-shadow: 0 1px 5px rgba(0, 0, 0, 0.5);
+      }
+      #list {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        grid-auto-rows: max-content;
+        gap: 6px;
+        padding: 10px 12px;
+        background: var(--soil);
+        max-height: min(292px, 38vh);
+        overflow: auto;
+        touch-action: pan-y;
+        align-content: start;
+      }
+      #list button {
+        min-height: 52px;
+        padding: 5px 12px 6px;
+        border-radius: 12px;
+        background: rgba(255, 243, 220, 0.1);
+        text-align: left;
+        display: grid;
+        align-content: center;
+      }
+      #list b {
+        font-size: 17px;
+        line-height: 1.25;
+      }
+      #list span {
+        font-size: 14px;
+        line-height: 1.2;
+        opacity: 0.85;
+      }
+      #list [aria-pressed="true"] {
+        background: var(--sun);
+        color: #2b1503;
+      }
+      #list [aria-pressed="true"] span {
+        opacity: 1;
+      }
+      #go {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 10px;
+        padding: 4px 12px max(14px, 2vh);
+        background: var(--soil);
+      }
+      #go .big {
+        min-height: 52px;
+        font-size: 18px;
+      }
+      #go .big:disabled {
+        opacity: 0.38;
+        cursor: default;
+      }
+      @media (min-aspect-ratio: 1/1) {
+        #mapS.on {
+          grid-template: auto 1fr auto/1fr minmax(290px, 34%);
+        }
+        #mapS header {
+          grid-column: 1/3;
+        }
+        #mapbox {
+          grid-row: 2/4;
+        }
+        #list {
+          max-height: none;
+        }
+      }
+      @media (min-aspect-ratio: 1/1) and (max-height: 430px) {
+        #list {
+          grid-template-columns: 1fr;
+        }
+      }
+      #setS {
+        place-items: end center;
+        background: rgba(20, 8, 2, 0.45);
+      }
+      #setS > div {
+        width: 100%;
+        max-width: 520px;
+        max-height: 92vh;
+        overflow: auto;
+        border-radius: 22px 22px 0 0;
+        background: var(--soil);
+        touch-action: pan-y;
+      }
+      #setS header {
+        position: sticky;
+        top: 0;
+        border-radius: 22px 22px 0 0;
+        z-index: 1;
+      }
+      #setS .c {
+        display: grid;
+        gap: 18px;
+        padding: 6px 18px 24px;
+      }
+      #setS label {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-height: 44px;
+        font-weight: 700;
+      }
+      #setS label span {
+        flex: 1;
+      }
+      #setS h3 {
+        margin: 0 0 6px;
+        font-size: 16px;
+        font-weight: 700;
+        display: flex;
+        justify-content: space-between;
+      }
+      input[type="range"] {
+        width: 100%;
+        height: 44px;
+        margin: 0;
+        accent-color: var(--sun);
+        touch-action: none;
+      }
+      input[type="checkbox"] {
+        width: 26px;
+        height: 26px;
+        accent-color: var(--sun);
+        margin: 0;
+      }
+      #setS details {
+        font-size: 15px;
+        line-height: 1.5;
+      }
+      #setS summary {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      #setS details p {
+        margin: 0 0 10px;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      #full {
+        min-height: 44px;
+        border-radius: 12px;
+        background: rgba(255, 243, 220, 0.14);
+        font-weight: 700;
+      }
+      #setS a {
+        color: var(--sun);
+      }
+    </style>
+    <section class="sheet" id="mapS" aria-label="Map">
+      <header>
+        <h2>Where to?</h2>
+        <button id="zoom">Show roads</button
+        ><button class="x" aria-label="Close map">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+        </button>
+      </header>
+      <div id="mapbox">
+        <canvas id="mapc"></canvas>
+        <div id="pins"></div>
+        <div id="me" role="img">
+          <i id="meA"></i>
+          <svg viewBox="0 0 24 24"><path id="meI" /></svg>
+          <span id="meT"></span>
+        </div>
+      </div>
+      <div id="list" role="group" aria-label="Places"></div>
+      <div id="go"><button class="big" id="goRide" disabled>Ride there</button><button class="big alt" id="goJump" disabled>Jump</button></div>
+    </section>
+    <section class="sheet" id="setS" aria-label="Settings">
+      <div>
+        <header>
+          <h2>Your ride</h2>
+          <button class="x" aria-label="Close settings">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </header>
+        <div class="c">
+          <div>
+            <h3><span>Time of day</span><span id="clock">9:06 am</span></h3>
+            <input type="range" id="time" min="8.75" max="18.4" step="0.05" value="9.1" aria-label="Time of day" /><label
+              ><span>Let the day pass while riding</span><input type="checkbox" id="run"
+            /></label>
+          </div>
+          <div>
+            <h3>Travel by</h3>
+            <div class="seg" role="group">
+              <button data-m="scooter">Scooter</button><button data-m="bullet">Bullet</button><button data-m="tractor">Tractor</button
+              ><button data-m="walk">Walk</button>
+            </div>
+          </div>
+          <div>
+            <h3>View</h3>
+            <div class="seg" role="group">
+              <button data-v="0">Behind</button><button data-v="1">Rider’s eyes</button><button data-v="2">Roadside</button>
+            </div>
+          </div>
+          <div>
+            <label><span>Mute all sound</span><input type="checkbox" id="snd" /></label
+            ><label><span>Best picture (needs a fast phone)</span><input type="checkbox" id="best" /></label>
+          </div>
+          <button id="full">Full screen</button>
+          <details>
+            <summary>What is real here, and credits</summary>
+            <p>
+              Real: the highway, the village road and the village’s position, from the government’s PMGSY GeoSadak road map (Ministry of Rural
+              Development, 2022, Government Open Data License – India). The Tharad–Nagla road, both canals, the expressway and the shape of the
+              talav, from OpenStreetMap: ©
+              <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Open Database License.
+            </p>
+            <p>
+              Placed by eye from photos, street views and directions, so some metres off: the lanes, the water round the talav and beside the roads,
+              the temples, pan parlour, square, school, water tank, mobile tower, dairy, gram panchayat, Vijay store, the houses and walls along the
+              main street, and Bhajanpuri. The sandy streets, the baval beside the roads and the highway’s middle strip are drawn the same way. Their
+              looks are simplified, from pictures of 2023 to 2025, and adverts are left out or changed.
+            </p>
+            <p>
+              Best guess: most other houses, the fields and trees, where the anganwadi and “My house” stand, the back of the school, and how the
+              Shiv, Shenal Mataji and Naklang temples and the samadhi look.
+            </p>
+            <p>
+              Walls, soil, leaves and skies are photo scans from Poly Haven, and people start from MakeHuman; both are public domain (CC0). 3D
+              library: three.js (MIT).
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+    <noscript>This page needs JavaScript to draw the village.</noscript>
+    <script>
+      // a weak signal can drop one of the scripts: open the page again, three times at most
+      function lost() {
+        const n = +new URLSearchParams(location.hash.slice(1)).get('try') || 0;
+        if (n > 2) return (document.getElementById('say').textContent = 'Some files did not arrive. Check your signal, then open the page again.');
+        history.replaceState(null, '', '#try=' + (n + 1));
+        setTimeout(() => location.reload(), 500 + n * 1500);
+      }
+    </script>
+    <script type="module" src="./js/main.js" onerror="lost()"></script>
+  </body>
+</html>
