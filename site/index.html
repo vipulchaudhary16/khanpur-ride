@@ -268,6 +268,9 @@
       <div class="in">
         <h1>ખાનપુર</h1>
         <p>Ride through Khanpur, near Tharad, on its real road.</p>
+        <div class="seg" role="group" aria-label="Who are you?">
+          <button data-w="boy" aria-pressed="true">Boy</button><button data-w="girl" aria-pressed="false">Girl</button>
+        </div>
         <div class="seg" role="group" aria-label="How to travel">
           <button data-m="scooter" aria-pressed="true">Scooter</button><button data-m="bullet" aria-pressed="false">Bullet</button
           ><button data-m="tractor" aria-pressed="false">Tractor</button><button data-m="walk" aria-pressed="false">Walk</button>
@@ -479,6 +482,12 @@
       }
       [data-mode="walk"] #acts {
         bottom: 44px;
+      }
+      @media (max-width: 480px) {
+        [data-mode="walk"] #acts {
+          flex-direction: column-reverse;
+          align-items: flex-end;
+        }
       }
       #trip {
         display: none;
@@ -1030,6 +1039,10 @@
             <input type="range" id="time" min="8.75" max="18.4" step="0.05" value="9.1" aria-label="Time of day" /><label
               ><span>Let the day pass while riding</span><input type="checkbox" id="run"
             /></label>
+          </div>
+          <div>
+            <h3>Rider</h3>
+            <div class="seg" role="group"><button data-w="boy">Boy</button><button data-w="girl">Girl</button></div>
           </div>
           <div>
             <h3>Travel by</h3>

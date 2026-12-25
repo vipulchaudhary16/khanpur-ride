@@ -767,11 +767,12 @@ export function buildPlants(scene, data, meta, leafT, farT, q, roads) {
   G.setAttribute('aA', new THREE.InstancedBufferAttribute(A2, 4));
   G.setAttribute('aB', new THREE.InstancedBufferAttribute(C2, 4));
   G.instanceCount = all;
+  // seen from high above, the cards lean back towards you
   const farH = {
     key: 'far',
     vpars: `attribute vec4 aA,aB; varying vec2 vU; varying vec3 vN3; varying float vF,vH,vB;`,
     vbegin: `{ vec3 d=cameraPosition-aA.xyz; float D=length(d.xz); vec3 f=vec3(d.x,0.,d.z)/max(D,.01),r=vec3(f.z,0.,-f.x); float isT=step(5.,aB.z); float an=atan(f.x,f.z)+aB.w*6.2831853; float c=aB.x+(isT>.5?mod(floor(an/6.2831853*8.+.5),8.):floor(aB.w*2.99)); vU=(vec2(mod(c,8.),floor(c/8.))+vec2(mix(uv.x,1.-uv.x,step(.5,fract(aB.w*7.))*(1.-isT)),1.-uv.y)*.99+.005)/vec2(8.,6.);
-      float s=aA.w*aB.y; if(D>${q.treeFar.toFixed(1)}||(isT<.5&&D>${(q.treeFar * 0.55).toFixed(1)})) s=0.; transformed=aA.xyz+r*position.x*s+vec3(0.,position.y*2.*s,0.); vN3=normalize(r*position.x*.9+vec3(0.,position.y*1.5-.35,0.)+f*.55); vF=isT>.5?smoothstep(${(N0 - 7).toFixed(1)},${(N0 - 3.5).toFixed(1)},D):1.; vH=aB.w; vB=isT<.5&&aB.x<37.5?1.:0.; }`,
+      float s=aA.w*aB.y; if(D>${q.treeFar.toFixed(1)}||(isT<.5&&D>${(q.treeFar * 0.55).toFixed(1)})) s=0.; vec3 v=normalize(d),u=normalize(mix(vec3(0.,1.,0.),vec3(0.,1.,0.)-v*v.y,smoothstep(24.,60.,d.y)*step(.01,1.-v.y))); transformed=aA.xyz+r*position.x*s+vec3(0.,s,0.)+u*(position.y*2.-1.)*s; vN3=normalize(r*position.x*.9+vec3(0.,position.y*1.5-.35,0.)+f*.55); vF=isT>.5?smoothstep(${(N0 - 7).toFixed(1)},${(N0 - 3.5).toFixed(1)},D+max(d.y-45.,0.)*2.):1.; vH=aB.w; vB=isT<.5&&aB.x<37.5?1.:0.; }`,
     fpars: `uniform sampler2D tFar; varying vec2 vU; varying vec3 vN3; varying float vF,vH,vB; ${EDGE} ${LEAFC}`,
     fmap: `vec4 t_=texture2D(tFar,vU,-.6); float D=distance(vW,cameraPosition); float cv=edge(t_.a*(1.+min(D*.004,.9)),.42,vF); if(cv<.03) discard; diffuseColor=vec4(dusty(t_.rgb)*(.84+.34*fract(vH*13.7))*mix(vec3(1.),vec3(1.10,1.02,.84),fract(vH*5.3))*mix(vec3(1.),vec3(.62,.83,.55),vB),cv);`, // baval is a fresh green
     fnormal: 'normal=normalize((viewMatrix*vec4(vN3,0.)).xyz);' + LEAFY('.42'),
@@ -815,7 +816,7 @@ export function buildPlants(scene, data, meta, leafT, farT, q, roads) {
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
-      vertexShader: `attribute vec4 aA,aB; varying vec2 vP; varying float vK; uniform vec3 uSun; ${HG} void main(){ float s=aA.w*aB.y; float D=distance(cameraPosition.xz,aA.xz); float t=min(length(uSun.xz)/max(uSun.y,.05),3.2); vec2 h=normalize(uSun.xz); vec2 c=aA.xz-h*t*s*.62; float a=s*.72,b=s*(.72+t*.42); vec2 p=c+h*position.z*b+vec2(h.y,-h.x)*position.x*a; vP=position.xz; float n=aB.z>5.?${(N0 - 4).toFixed(1)}:0.; vK=(aB.z>5.?1.:.7)*smoothstep(n,n+9.,D)*(1.-smoothstep(260.,420.,D)); if(vK<=0.) p=aA.xz; gl_Position=projectionMatrix*viewMatrix*vec4(p.x,H_(p)+.05,p.y,1.); }`,
+      vertexShader: `attribute vec4 aA,aB; varying vec2 vP; varying float vK; uniform vec3 uSun; ${HG} void main(){ float s=aA.w*aB.y; float D=distance(cameraPosition.xz,aA.xz)+max(cameraPosition.y-aA.y-45.,0.)*.9; float t=min(length(uSun.xz)/max(uSun.y,.05),3.2); vec2 h=normalize(uSun.xz); vec2 c=aA.xz-h*t*s*.62; float a=s*.72,b=s*(.72+t*.42); vec2 p=c+h*position.z*b+vec2(h.y,-h.x)*position.x*a; vP=position.xz; float n=aB.z>5.?${(N0 - 4).toFixed(1)}:0.; vK=(aB.z>5.?1.:.7)*smoothstep(n,n+9.,D)*(1.-smoothstep(260.,420.,D)); if(vK<=0.) p=aA.xz; gl_Position=projectionMatrix*viewMatrix*vec4(p.x,H_(p)+.05,p.y,1.); }`,
       fragmentShader:
         'varying vec2 vP; varying float vK; uniform float uK; void main(){ float r=length(vP); gl_FragColor=vec4(.05,.04,.05,(1.-smoothstep(.45,1.,r))*.50*vK*uK); }',
     }),

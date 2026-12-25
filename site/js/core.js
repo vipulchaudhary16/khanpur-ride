@@ -75,6 +75,7 @@ export const json = url =>
     return r.json();
   });
 export const b64 = (s, T) => {
+  if (typeof s !== 'string') return s; // made in the browser, see hero.js
   const b = atob(s),
     u = new Uint8Array(b.length);
   for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
@@ -193,7 +194,7 @@ export function noiseTexture() {
 export const HAZE = `
 uniform vec3 uFog[5]; uniform vec3 uSun; uniform float uHaze; uniform float uDusk; uniform float uTime;
 vec3 hazeCol(vec3 d){ vec2 h=normalize(d.xz+vec2(1e-5)),s=normalize(uSun.xz); float c=dot(h,s),p=max(c,0.),p2=p*p,p8=p2*p2*p2*p2,p60=p8*p8*p8*p8*p8*p8*p8; return max(uFog[0]+uFog[1]*c+uFog[2]*c*c+uFog[3]*p8+uFog[4]*p60*.35,vec3(.004)); }
-vec3 applyHaze(vec3 col,vec3 wp){ vec3 d=wp-cameraPosition; float L=length(d); float f=1.-exp(-pow(L*uHaze,1.22)); f*=mix(1.,.72,clamp(d.y/60.,0.,1.)); return mix(col,hazeCol(d/max(L,.001)),f); }`;
+vec3 applyHaze(vec3 col,vec3 wp){ vec3 d=wp-cameraPosition; float L=length(d); float f=1.-exp(-pow(L*uHaze,1.22)); f*=mix(1.,.72,clamp(d.y/60.,0.,1.)); f*=1.-.75*smoothstep(.4,.9,-d.y/max(L,.001)); return mix(col,hazeCol(d/max(L,.001)),f); }`;
 export const DITH = 'float dith(vec2 p){ return fract(52.9829189*fract(dot(floor(p),vec2(.06711056,.00583715)))); }';
 // leaf edges: sharp but smoothed by the screen's anti-aliasing; f = how much of the plant is shown
 export const EDGE =
@@ -444,8 +445,9 @@ export class Sky {
     if (c.right !== span) {
       c.left = c.bottom = -span;
       c.right = c.top = span;
+      this.reach = Math.max(160, span * 1.2);
       c.near = 1;
-      c.far = 320;
+      c.far = this.reach * 2;
       c.updateProjectionMatrix();
       this.sun.shadow.normalBias = (2.6 * span) / Math.max(this.sun.shadow.mapSize.x, 1);
     }
@@ -458,7 +460,7 @@ export class Sky {
       e = p.dot(d);
     const q = new V3().addScaledVector(r, a).addScaledVector(up, b).addScaledVector(d, e);
     this.sun.target.position.copy(q);
-    this.sun.position.copy(q).addScaledVector(d, 160);
+    this.sun.position.copy(q).addScaledVector(d, this.reach);
     this.sun.target.updateMatrixWorld();
   }
 }

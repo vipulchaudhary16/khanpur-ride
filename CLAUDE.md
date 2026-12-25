@@ -45,7 +45,8 @@ Keep the wording under settings, "What is real here, and credits", true when som
 | `site/js/world.js` | land, roads, canal, water, crops, trees, poles, street lamps |
 | `site/js/life.js` | people, animals, traffic, birds |
 | `site/js/bullet.js` | the shape of the Bullet |
-| `site/js/foot.js` | getting down and on (`getDown`, `getOn`), bells, the tank climb (`climb`, `aloft`, `descend`), lifts: where people wait (`WAIT`), where they go (`GOALS`), how they sit (`SEAT`). `acts()` lists the buttons that fit right now |
+| `site/js/hero.js` | the boy and the girl who ride and walk: shape, clothes, walk (`cyc` = metres per stride, `pace` = walking speed), and how they sit on each vehicle. `setWho` in `ride.js` puts them on. They wear no helmet, so that you can see them |
+| `site/js/foot.js` | getting down and on (`getDown`, `getOn`), bells, the tank climb (`toStair` walks there by itself, then `climb`, `aloft`, `descend`), the view from above (`topView`, `zoomTop`), lifts: where people wait (`WAIT`), where they go (`GOALS`), how they sit (`SEAT`). `acts()` lists the buttons that fit right now |
 | `site/js/pose.js` | extra poses for people: raised hand, ringing, sitting behind |
 | `site/js/ride.js` | speeds and handling of each vehicle (`SPEC`), riding, walking, collisions (`Solids`), finding the way out of a yard on foot (`toWay`), self-riding, the three cameras, looking around (`look`; the drag and touchpad input is `peek` in `main.js`) |
 | `site/js/sound.js` | every sound, made in the browser (the Bullet's beat is `thumper` and `bullet`). `mute(false)` stops the audio engine |
@@ -72,7 +73,8 @@ The scripts need `pip install numpy shapely opencv-python-headless pillow`, and 
 - `KH` in the console holds everything: `KH.ride`, `KH.places`, `KH.R.info.render`.
 - Test both quality levels. `localStorage['khanpur.best']` is `true` or `false`.
 - After moving roads or buildings, let the full tour run once by scooter, Bullet, tractor and on foot, and check nobody gets stuck.
-- After changing a temple or the tank, walk in and out, ring the bell, and climb up and down once.
+- After changing a temple or the tank, walk in and out, ring the bell, climb up and down once, and open "Top view".
+- After changing the boy or the girl, look at both on every vehicle, from behind and in "Rider's eyes".
 
 ## Not in this folder
 

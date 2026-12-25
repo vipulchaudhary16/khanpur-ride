@@ -25,11 +25,17 @@ const GOALS = ['shenal', 'parlour', 'goga', 'shiv', 'school', 'dairy', 'vijay', 
 const CYCLE = { man: 1.42, dada: 1.12, woman: 0.98 };
 
 export class Foot {
-  constructor(scene, { ride, life, roads, solids, sound, places, feet, crowd, stopFor, say }) {
+  constructor(scene, { ride, life, roads, solids, sound, places, feet, crowd, stopFor, say, homes }) {
     Object.assign(this, { scene, ride, life, roads, solids, sound, places, stopFor, say });
     ride.foot = this;
     this.crowd = Object.fromEntries(crowd.map(m => [m.name, m]));
     this.tank = feet.tank;
+    // the middle of the village, for the view from above
+    this.mid = ['x', 'y'].map(k => {
+      const v = homes.map(b => b[k]).sort((a, b) => a - b),
+        at = f => v[Math.floor(f * (v.length - 1))];
+      return (at(0.05) + at(0.95)) / 2;
+    });
     this.lift = null; // the passenger: { a, to, mesh }
     this.board = null; // someone walking up to the seat
     this.gone = [];
@@ -50,13 +56,17 @@ export class Foot {
     const r = this.ride,
       o = [];
     if (r.up) {
-      if (r.up.on === 'roof') o.push({ id: 'down', t: 'Climb down', run: () => this.descend() });
+      if (r.up.on === 'roof') {
+        o.push({ id: 'top', t: r.up.top ? 'Back to the roof' : 'Top view', run: () => this.topView() });
+        o.push({ id: 'down', t: 'Climb down', run: () => this.descend(), alt: 1 });
+      }
       return o;
     }
     if (r.mode === 'walk') {
       const b = this.bellNear();
       if (b) o.push({ id: 'bell', t: 'Ring the bell', run: () => this.ring(b) });
       else if (this.atStair()) o.push({ id: 'climb', t: 'Climb the tank', run: () => this.climb() });
+      else if (this.nearTank() && !this.toTank) o.push({ id: 'climb', t: 'Climb the tank', run: () => this.toStair() });
       if (r.park && Math.hypot(r.park.x - r.x, r.park.y - r.y) < SPEC[r.park.m].rad + 2) o.push({ id: 'on', t: 'Get on', run: () => this.getOn(), alt: 1 });
       return o;
     }
@@ -65,6 +75,15 @@ export class Foot {
       const a = this.asker();
       if (a) o.push({ id: 'lift', t: 'Give a lift', run: () => this.take(a) });
     }
+    if (!o.length && !this.lift && !this.board && v < 1.5 && this.nearTank())
+      o.push({
+        id: 'climb',
+        t: 'Climb the tank',
+        run: () => {
+          r.halt = 1;
+          this.toTank = 1;
+        },
+      });
     if (this.lift && v < 1) o.push({ id: 'drop', t: 'Drop here', run: () => this.drop() });
     if (v < 3.2 && !this.board) o.push({ id: 'off', t: 'Get down', run: () => (r.halt = 1), alt: 1 });
     return o;
@@ -98,14 +117,16 @@ export class Foot {
     const r = this.ride,
       m = r.mode,
       p = this.beside(r, m === 'tractor' ? 1.75 : 0.85);
+    const tank = this.toTank;
+    this.toTank = 0;
     if (!p) return this.say('અહીં જગ્યા નથી', 'No room to get down here. Ride a little further');
     r.park = { m, x: r.x, y: r.y, h: r.h, ry: r.ry, pit: r.pit, rol: r.rol, st: 0.22, road: r.road, s: r.s, lat: r.latr };
-    r.me = r.mes[m];
     r.mode = 'walk';
     r.v = r.st = r.lean = 0;
     r.x = p.x;
     r.y = p.y;
     r.h = r.land(p.x, p.y).y;
+    if (tank) return this.toStair();
     this.changed();
     this.say('ચાલતા ફરો', 'Walk anywhere. Come back here to get on again', 4);
   }
@@ -123,6 +144,46 @@ export class Foot {
     const T = this.tank,
       r = this.ride;
     return T && Math.hypot(r.x - T.x, -r.y - T.z) < 2.6;
+  }
+  nearTank() {
+    const T = this.tank,
+      r = this.ride;
+    return T && Math.hypot(r.x - T.x, -r.y - T.z) < 28;
+  }
+  // walks to the stair by itself and goes up
+  toStair() {
+    const T = this.tank,
+      r = this.ride;
+    let p = null;
+    for (let i = 0; i < 16 && !p; i++) {
+      const a = T.ry + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.39,
+        q = { x: T.x + Math.sin(a) * 1.7, y: -(T.z + Math.cos(a) * 1.7) };
+      if (r.room(q.x, q.y, 0.37)) p = q;
+    }
+    const ok =
+      p &&
+      r.goBy(p, () => {
+        const near = Math.hypot(r.x - p.x, r.y - p.y) < 1.6;
+        near ? this.climb() : this.say('ટાંકી ઉપર', 'Walk to the stair of the tank to climb', 4);
+        this.changed();
+      });
+    this.changed();
+    ok ? this.say('ટાંકી તરફ', 'Walking to the stair', 3) : this.say('ટાંકી ઉપર', 'Walk to the stair of the tank to climb', 4);
+  }
+  // the whole village from high above the tank, and back
+  topView() {
+    const r = this.ride,
+      U = r.up;
+    U.top = U.top ? 0 : 1;
+    U.zoom = 1;
+    r.v = r.st = 0;
+    r.look.x = r.look.y = 0;
+    this.changed();
+    if (U.top) this.say('આખું ગામ', 'Drag to turn. ' + (matchMedia('(pointer: coarse)').matches ? 'Pinch' : 'Scroll') + ' to come closer or go higher', 5);
+  }
+  zoomTop(k) {
+    const U = this.ride.up;
+    U.zoom = clamp(U.zoom * k, 0.35, 2.2);
   }
   step(i) {
     // a step of the winding stair: where feet stand and which way they face going up
@@ -183,10 +244,15 @@ export class Foot {
         const a = Math.atan2(T.x - T.X, T.z - T.Z);
         r.up = { on: 'walk', to: { x: T.x + Math.sin(a) * 1.9, y: -(T.z + Math.cos(a) * 1.9), h: r.land(T.x + Math.sin(a) * 1.9, -(T.z + Math.cos(a) * 1.9)).y }, then: null };
       }
+    } else if (U.top) {
+      // stands still while you look from above
+      r.v = r.st = 0;
+      this.zoomTop(Math.exp(((I.stop > 0 ? 1 : 0) - (I.go > 0 ? 1 : 0)) * dt * 0.9));
+      r.look.x -= I.turn * dt * 1.2;
     } else {
       // free to walk on the roof, inside the railing
       const S = SPEC.walk,
-        top = I.run ? 2.6 : S.max;
+        top = I.run ? 2.6 : r.hero.pace;
       r.v += clamp((I.go > 0 ? I.go * top : I.stop > 0 ? -0.9 : 0) - r.v, -8 * dt, 5 * dt);
       r.st += (I.turn - r.st) * Math.min(1, dt * 12);
       r.ry -= r.st * 2.4 * dt;

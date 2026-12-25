@@ -502,16 +502,3 @@ Part.prototype.fin = function (x, y, z, w, d, h, t) {
   s.quadraticCurveTo(-w, -d, -w + r, -d);
   this.add(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 3 }), t, new Matrix4().makeRotationX(-Math.PI / 2).setPosition(x, y - h / 2, z));
 };
-
-// open helmet for the rider; m = middle of the head
-export function helmetGeo([x, y, z]) {
-  const p = new Part(),
-    at = new Matrix4().makeScale(0.112, 0.132, 0.14).setPosition(x, y, z),
-    gap = 1.12; // half of the opening for the face
-  p.add(new THREE.SphereGeometry(1, 28, 10, 0, Math.PI * 2, 0, 1.2), PAINT, at);
-  // three.js spheres start at -x and turn towards +z, so the face is at a quarter turn
-  p.add(new THREE.SphereGeometry(1, 24, 8, Math.PI / 2 + gap, Math.PI * 2 - gap * 2, 1.2, 0.95), PAINT, at);
-  p.add(new THREE.SphereGeometry(1.012, 28, 1, 0, Math.PI * 2, 1.13, 0.07), GOLD, at);
-  p.box(x, y + 0.052, z + 0.142, 0.15, 0.006, 0.05, PAINT, 0.28);
-  return p.done();
-}

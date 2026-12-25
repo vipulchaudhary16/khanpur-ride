@@ -65,10 +65,11 @@ class Kind {
     }
     this.mlo = m.lo;
     const q = (top || m).q || b64((top || m).m, Int16Array),
-      F = q.length / 192,
-      T = new Float32Array(48 * 4 * F);
+      B = m.bones || 16,
+      F = q.length / (B * 12),
+      T = new Float32Array(q.length);
     for (let i = 0; i < q.length; i++) T[i] = q[i] / 8192;
-    const t = new THREE.DataTexture(T, 48, F, THREE.RGBAFormat, THREE.FloatType);
+    const t = new THREE.DataTexture(T, B * 3, F, THREE.RGBAFormat, THREE.FloatType);
     t.minFilter = t.magFilter = THREE.NearestFilter;
     t.needsUpdate = true;
     this.clips = {};
@@ -275,6 +276,7 @@ const tint = (k, i) => {
 
 export class Life {
   constructor(scene, data, models, roads, village, env, q) {
+    this.scene = scene;
     this.roads = roads;
     this.q = q;
     this.K = {};
@@ -502,6 +504,12 @@ export class Life {
     this.birds(scene, B);
     this.flag(scene, village.flags);
     this.near = [];
+  }
+  // one more kind of body, drawn once: the person you are
+  cast(m) {
+    if (this.K[m.name]) return;
+    this.K[m.name] = new Kind(this.scene, m, 1, true);
+    this.Q[m.name] = { begin() {}, end() {}, add() {} };
   }
   agent(k, o) {
     return {

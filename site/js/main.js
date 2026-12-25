@@ -205,8 +205,9 @@ async function boot() {
     q,
     scale: 1,
   };
-  W.foot = new Foot(scene, { ride, life, roads, solids, sound, places: W.places, feet: V.feet, crowd: models.crowd, stopFor, say });
+  W.foot = new Foot(scene, { homes: village.b, ride, life, roads, solids, sound, places: W.places, feet: V.feet, crowd: models.crowd, stopFor, say });
   W.foot.changed = shown;
+  ride.tread = (w, v) => (W.play || W.still) && sound.tread(w, v);
   // the bell that rings by itself at Goga Maharaj's temple swings too
   const gb = W.foot.bells.find(b => Math.hypot(b.x - W.places.goga?.x, -b.z - W.places.goga?.y) < 12);
   if (gb) sound.rung = d => W.foot.ring(gb, d, { x: gb.x - 1, y: -gb.z });
@@ -550,7 +551,8 @@ export function step(dt) {
     park: ride.park,
     avatar: W.play || W.still ? ride.avatar : null,
   });
-  pl.update(e.x, e.y);
+  if (cam.position.y > 80) pl.update(1e6, 1e6); // from high above the simple trees do
+  else pl.update(e.x, e.y);
   land.update(cam.position);
   for (const f of W.fineParts) {
     const c = f.userData.c;
@@ -558,7 +560,8 @@ export function step(dt) {
   }
   const d = cam.getWorldDirection(F3);
   U.uFocus.value.set(cam.position.x + d.x * q.tuftSpan * 0.34, 0, cam.position.z + d.z * q.tuftSpan * 0.34);
-  S.follow(new THREE.Vector3(cam.position.x + d.x * q.span * 0.55, ride.h, cam.position.z + d.z * q.span * 0.55), q.span);
+  if (ride.up && ride.up.top) S.follow(F3.set(W.foot.mid[0], W.foot.tank.y, -W.foot.mid[1]), 230);
+  else S.follow(new THREE.Vector3(cam.position.x + d.x * q.span * 0.55, ride.h, cam.position.z + d.z * q.span * 0.55), q.span);
   pl.shade.material.uniforms.uK.value = Math.min(1, S.sun.intensity / 2) * (1 - U.uDusk.value * 0.8);
 }
 function loop(t) {
@@ -698,9 +701,9 @@ function say(big, small = '', t = 3.4) {
 }
 function autoTo(ids, text) {
   if (W.ride.up) return say('પહેલા નીચે ઊતરો', 'Climb down from the tank first');
-  const L = W.foot.lift;
+  const L = W.foot.lift || W.foot.board;
   if (L && ids === TOUR) {
-    // with somebody on the back seat, take them where they want to go
+    // with somebody on the back seat, or just getting on, take them where they want to go
     ids = [L.to.id];
     text = [L.to.gu + ' તરફ', 'Taking them to ' + L.to.en];
   }
@@ -723,6 +726,13 @@ function setAuto(on) {
   $('autoT').textContent = on ? (w ? 'I will walk' : 'I will ride') : w ? 'Walk for me' : 'Ride for me';
   if (!on) W.ride.auto = null;
 }
+// a boy or a girl on the seat and on foot
+function who(w) {
+  w = w === 'girl' ? w : 'boy';
+  W.ride.setWho(w);
+  store.set('who', w);
+  for (const b of document.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', b.dataset.w === w);
+}
 function mode(m) {
   if (m === 'walk' && W.foot.lift) W.foot.drop();
   W.ride.setMode(m);
@@ -742,13 +752,13 @@ function shown() {
     $('ride').textContent = w ? 'Start walking' : 'Start riding';
     $('tour').textContent = w ? 'Walk for me' : 'Ride for me';
   }
-  if (!W.ride.auto) setAuto(false);
+  setAuto(!!W.ride.auto);
 }
 // what can be done right here: up to two buttons above the pedals
 let actK = '';
 function acts() {
   const L = W.foot.acts(),
-    k = L.map(a => a.id).join();
+    k = L.map(a => a.id + a.t).join();
   if (k === actK) return;
   actK = k;
   const box = $('acts');
@@ -1121,6 +1131,8 @@ function ui() {
   const I = W.ride.in;
   for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => mode(b.dataset.m);
   for (const b of document.querySelectorAll('[data-v]')) b.onclick = () => view(+b.dataset.v);
+  for (const b of document.querySelectorAll('[data-w]')) b.onclick = () => who(b.dataset.w);
+  who(store.get('who', 'boy'));
   mode(store.get('mode', 'scooter'));
   view(0);
   $('ride').onclick = () => start(false);
@@ -1242,7 +1254,7 @@ function ui() {
     peek = (dx, dy) => {
       const k = 3.2 / Math.min(innerWidth, 700),
         r = W.ride;
-      if (r.mode === 'walk' && r.view === 1 && !r.auto) r.ry -= dx * k;
+      if (r.mode === 'walk' && r.view === 1 && !r.auto && !(r.up && r.up.top)) r.ry -= dx * k;
       else Lk.x += dx * k;
       Lk.y = Math.min(Math.max(Lk.y + dy * k * 0.7, r.view === 1 ? -1.4 : -0.95), 0.9);
       Lk.t = r.view === 2 ? 4 : 2.5;
@@ -1250,7 +1262,15 @@ function ui() {
   let lid = null,
     lx,
     ly;
+  // two fingers bring the view from above closer
+  const on = new Map(),
+    high = () => W.ride.up && W.ride.up.top,
+    gap = () => {
+      const [a, b] = [...on.values()];
+      return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+    };
   vw.onpointerdown = e => {
+    on.set(e.pointerId, [e.clientX, e.clientY]);
     lid = e.pointerId;
     lx = e.clientX;
     ly = e.clientY;
@@ -1258,12 +1278,24 @@ function ui() {
     Lk.hold = 1;
   };
   vw.onpointermove = e => {
+    if (on.has(e.pointerId)) {
+      const g = on.size === 2 && high() ? gap() : 0;
+      on.set(e.pointerId, [e.clientX, e.clientY]);
+      if (g) {
+        W.foot.zoomTop(g / gap());
+        lx = e.clientX;
+        ly = e.clientY;
+        lid = e.pointerId;
+        return;
+      }
+    }
     if (e.pointerId !== lid) return;
     peek(e.clientX - lx, e.clientY - ly);
     lx = e.clientX;
     ly = e.clientY;
   };
   vw.onpointerup = vw.onpointercancel = e => {
+    on.delete(e.pointerId);
     if (e.pointerId !== lid) return;
     lid = null;
     Lk.hold = 0;
@@ -1276,6 +1308,7 @@ function ui() {
       if (e.ctrlKey) return;
       // fingers right = look right, whichever way the computer scrolls
       const k = (e.webkitDirectionInvertedFromDevice === false ? 0.7 : -0.7) * (e.deltaMode ? 16 : 1);
+      if (high()) return W.foot.zoomTop(Math.exp(e.deltaY * (e.deltaMode ? 16 : 1) * 0.0015));
       peek(e.deltaX * k, e.deltaY * k);
     },
     { passive: false },

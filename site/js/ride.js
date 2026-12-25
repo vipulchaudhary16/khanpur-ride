@@ -2,7 +2,8 @@
 import { THREE, H, U, b64, depth } from './core.js';
 import { vehicleGeo } from './life.js';
 import { onBridge, onMedian, kindAt } from './world.js';
-import { BULLET, bulletGeo, helmetGeo } from './bullet.js';
+import { BULLET, bulletGeo } from './bullet.js';
+import { hero } from './hero.js';
 import { seatSkirt } from './pose.js';
 const { Vector3: V3 } = THREE;
 const clamp = (v, a, b) => Math.min(Math.max(v, a), b),
@@ -23,8 +24,9 @@ export function bakePose(m, clip, colours, noHead) {
   const p = b64(m.p, Int16Array),
     n = b64(m.n, Int8Array),
     c = b64(m.c, Uint8Array),
-    k = b64(m.k, Uint8Array),
-    w = b64(m.w, Uint8Array),
+    on = m.seat && (clip === 'ride' || clip === 'drive') ? m.seat : m, // cloth lies differently on a seat
+    k = b64(on.k, Uint8Array),
+    w = b64(on.w, Uint8Array),
     q = m.q || b64(m.m, Int16Array),
     I = b64(m.i, Uint16Array);
   let f = 0;
@@ -38,7 +40,7 @@ export function bakePose(m, clip, colours, noHead) {
     R = new Float32Array(N * 3),
     C = new Float32Array(N * 3),
     head = new Uint8Array(N),
-    T = f * 192;
+    T = f * (m.bones || 16) * 12;
   for (let i = 0; i < N; i++) {
     const x = p[i * 3] * m.s,
       y = p[i * 3 + 1] * m.s,
@@ -49,7 +51,7 @@ export function bakePose(m, clip, colours, noHead) {
     for (let j = 0; j < 3; j++) {
       const g = w[i * 3 + j] / 255,
         o = T + k[i * 3 + j] * 12;
-      if (![5, 6, 8, 9, 10, 11, 12, 13, 14, 15].includes(k[i * 3 + j]) && g > 0.42) head[i] = 1;
+      if ((k[i * 3 + j] < 4 || k[i * 3 + j] > 15) && g > 0.42) head[i] = 1;
       for (let r = 0; r < 3; r++) {
         const e = o + r * 4;
         P[i * 3 + r] += (g * (q[e] * x + q[e + 1] * y + q[e + 2] * z + q[e + 3])) / 8192;
@@ -63,6 +65,7 @@ export function bakePose(m, clip, colours, noHead) {
       P.set(o, i * 3);
       R.set(e, i * 3);
     } else if (skirt) P[i * 3 + 1] -= 0.25;
+    if (Math.abs(x) < (m.near || 0)) head[i] = 1; // this close to the eyes it only gets in the way
     const t = c[i * 4 + 3],
       u = t ? colours[t - 1] : [1, 1, 1];
     for (let r = 0; r < 3; r++) C[i * 3 + r] = Math.pow(c[i * 4 + r] / 255, 2.2) * u[r];
@@ -287,9 +290,9 @@ export class Rider {
     this.look = { x: 0, y: 0, t: 0 };
     this.shake = 0;
     const by = Object.fromEntries(models.vehicles.map(m => [m.name, m])),
-      cr = Object.fromEntries(models.crowd.map(m => [m.name, m])),
       bm = new THREE.MeshLambertMaterial({ vertexColors: true });
     this.bodyMat = bm;
+    this.armMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); // sleeves are open at the top
     const mk = (g, t1, t2) => {
         const n = g.getAttribute('position').count,
           q = g.clone();
@@ -309,13 +312,14 @@ export class Rider {
         m.castShadow = m.receiveShadow = true;
         return m;
       },
-      body = g => {
-        const m = new THREE.Mesh(g, bm);
+      // the rider, whole and without the head for the view from the eyes; setWho gives them a shape
+      body = () => {
+        const m = new THREE.Mesh(new THREE.BufferGeometry(), bm);
         m.castShadow = m.receiveShadow = true;
         return m;
       };
     // two wheels: everything leans, fork and front wheel turn with the bars. Wheels as [height, z], pivot = a point on the fork's axis
-    const cycle = (G, t1, t2, { rear, front, pivot, ax, R }, who, clip, col) => {
+    const cycle = (G, t1, t2, { rear, front, pivot, ax, R }) => {
       const s = new THREE.Group(),
         put = (to, g, y, z) => {
           const m = mk(g, t1, t2);
@@ -337,8 +341,8 @@ export class Rider {
       s.steer.add(s.front);
       s.ax = new V3(...ax).normalize();
       s.R = R;
-      s.man = body(bakePose(who, clip, col));
-      s.arms = body(bakePose(who, clip, col, true));
+      s.man = body();
+      s.arms = body();
       s.lean.add(s.rear, s.steer, s.man, s.arms);
       scene.add(s);
       return s;
@@ -348,14 +352,10 @@ export class Rider {
       lin(0x8f9aa6),
       lin(0x888888),
       { rear: [0.228, -0.6], front: [0.235, 0.64], pivot: [0.56, 0.49], ax: [0, 0.93, -0.36], R: [0.228, 0.235] },
-      cr.rider,
-      'ride',
-      [lin(0x3d6a7c), lin(0x3b4152), lin(0xe9e9e6)],
     );
     {
       const w = [1, 1, 1];
-      this.bu = cycle(bulletGeo(), w, w, BULLET, cr.man, 'ride', [lin(0xe6e0d0), lin(0x2f3a52), lin(0x5a4c3c)]);
-      this.bu.man.add(mk(helmetGeo([0, 1.585, -0.132]), w, w));
+      this.bu = cycle(bulletGeo(), w, w, BULLET);
     }
     {
       const s = (this.tr = new THREE.Group()),
@@ -380,22 +380,40 @@ export class Rider {
         s.add(o);
         s.w[k] = [o, i];
       }
-      const col = [lin(0xd8432e), lin(0xffffff), lin(0xffffff)];
-      s.man = body(bakePose(cr.dada, 'drive', col));
-      s.arms = body(bakePose(cr.dada, 'drive', col, true));
+      s.man = body();
+      s.arms = body();
       for (const m of [s.man, s.arms]) {
         m.position.set(0, 1.1, -0.52);
         s.add(m);
       }
       scene.add(s);
     }
-    this.me = life.agent('man', { clip: 'stand', c1: lin(0x3d6a7c), c2: lin(0x3b4152), s: 1, ph: 0 });
-    // whoever was riding is the one who walks
-    this.mes = {
-      scooter: this.me,
-      bullet: life.agent('man', { c1: lin(0xe6e0d0), c2: lin(0x2f3a52), s: 1, ph: 0 }),
-      tractor: life.agent('dada', { c1: lin(0xd8432e), c2: [1, 1, 1], c3: [1, 1, 1], s: 1, ph: 0 }),
-    };
+    this.step = 0; // strides walked
+    this.trod = 0;
+    this.crowd = models.crowd;
+    this.setWho('boy');
+  }
+  // who rides and walks: 'boy' or 'girl'
+  setWho(who) {
+    if (this.who === who) return;
+    this.who = who;
+    const m = (this.hero = hero(who, this.crowd)),
+      w = [1, 1, 1];
+    this.life.cast(m);
+    for (const [s, clip] of [
+      [this.sc, 'ride'],
+      [this.bu, 'ride'],
+      [this.tr, 'drive'],
+    ])
+      for (const [b, noHead] of [
+        [s.man, false],
+        [s.arms, true],
+      ]) {
+        b.geometry.dispose();
+        b.geometry = bakePose(m, clip, [w, w, w], noHead);
+        if (noHead) b.material = this.armMat;
+      }
+    this.me = this.life.agent(who, { c1: w, c2: w, c3: w, s: 1, ph: 0 });
   }
   place(x, y, ry) {
     this.x = x;
@@ -420,7 +438,6 @@ export class Rider {
     this.camInit = false;
     this.park = null;
     this.halt = 0;
-    if (m === 'walk') this.me = this.mes.scooter;
   }
   canalAt(x, y) {
     // metres from the nearest canal's inner edge; negative = in the canal
@@ -468,6 +485,13 @@ export class Rider {
   // can a walker stand here? (people who sit or stand still count too)
   room(x, y, r) {
     if (this.solids.push({ x, y }, r, 1) > 0.01) return false;
+    const P = this.park;
+    if (P) {
+      // the vehicle you got down from
+      const big = P.m === 'tractor';
+      for (const o of big ? [-1, 0, 1] : [-0.4, 0, 0.4])
+        if (Math.hypot(P.x + Math.sin(P.ry) * o - x, P.y - Math.cos(P.ry) * o - y) < r + (big ? 1 : 0.3)) return false;
+    }
     for (const q of this.life.near) if (q.fix && Math.hypot(q.x - x, q.y - y) < r + (q.k === 'cow' || q.k === 'buffalo' || q.k === 'camel' ? 0.75 : 0.32)) return false;
     const w = depth(x, y) > 0.1 || this.canalAt(x, y) < 0.7;
     return !w || this.roads.ground(x, y).on;
@@ -561,9 +585,27 @@ export class Rider {
   goTo(list, done) {
     this.auto = { list, i: 0, k: 0, path: null, wait: 0, done };
   }
+  // on foot straight to a point off the road; false when there is no way
+  goBy(p, done) {
+    this.goTo([{ x: p.x, y: p.y }], done);
+    this.auto.near = 1;
+    this.auto.tries = 0;
+    if (!this.walkWay(this.auto)) this.auto = null;
+    return !!this.auto;
+  }
+  walkWay(A) {
+    const p = A.list[0],
+      w = A.tries++ < 6 && this.toWay(p);
+    if (!w) return false;
+    A.path = [...w, { x: p.x, y: p.y, r: YARD, i: 0 }];
+    A.k = A.rem = 0;
+    for (let i = 1; i < A.path.length; i++) A.rem += Math.hypot(A.path[i].x - A.path[i - 1].x, A.path[i].y - A.path[i - 1].y);
+    return true;
+  }
   steerAuto(dt) {
     const A = this.auto,
       S = SPEC[this.mode];
+    if (this.foot.board) return { go: 0, stop: 1, turn: 0 }; // somebody is getting on
     if (A.rev > 0) {
       A.rev -= dt;
       return { go: 0, stop: 0, rev: 1, turn: A.rt };
@@ -574,11 +616,12 @@ export class Rider {
     }
     if (!A.path) {
       const t = A.list[A.i];
-      if (!t) {
+      if (!t || (A.near && !this.walkWay(A))) {
         this.auto = null;
         A.done && A.done();
         return { go: 0, stop: 1, turn: 0 };
       }
+      if (A.near) return { go: 0, stop: 0, turn: 0 };
       A.path = this.ways.route(this.x, this.y, t.x, t.y);
       const p0 = A.path[0];
       if (this.mode === 'walk' && Math.hypot(p0.x - this.x, p0.y - this.y) > 1.5) {
@@ -616,7 +659,7 @@ export class Rider {
     let left = -r0;
     for (let i = k + 1; i < n && left < 60; i++) left += Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
     A.left = left; // where we are along the way
-    if (left < 3.2 || (left < 16 && Math.hypot(P[n - 1].x - this.x, P[n - 1].y - this.y) < 3.7)) {
+    if (left < (A.near || 3.2) || (!A.near && left < 16 && Math.hypot(P[n - 1].x - this.x, P[n - 1].y - this.y) < 3.7)) {
       const t = A.list[A.i];
       A.i++;
       A.path = null;
@@ -684,7 +727,7 @@ export class Rider {
       b = wrap(Math.atan2(fx - tx, -(fy - ty)) - Math.atan2(tx - this.x, -(ty - this.y)));
     const lim = { hwy: 13, rural: 11.5, village: 7.2, cc: 5.6, lane: 4.4, dirt: 6.2 }[rd === this.road ? kindAt(rd, this.s) : rd.k];
     let want =
-      Math.min(lim, S.max * (this.mode === 'walk' ? 1 : 0.92)) *
+      Math.min(lim, this.mode === 'walk' ? this.hero.pace * 1.1 : S.max * 0.92) *
       (1 - 0.62 * Math.min(Math.abs(b) / 0.9, 1)) *
       (1 - 0.5 * Math.min(Math.abs(a) / 0.8, 1));
     if (A.i === A.list.length - 1 || A.list[A.i].wait) want = Math.min(want, 0.8 + left * 0.45);
@@ -726,7 +769,7 @@ export class Rider {
       walk = this.mode === 'walk';
     const g0 = this.land(this.x, this.y),
       on = g0.on;
-    const top = walk ? (this.in.run && !this.auto ? S.run : S.max) : on ? S.max : S.off;
+    const top = walk ? (this.auto ? S.max : this.in.run ? S.run : this.hero.pace) : on ? S.max : S.off;
     let a = I.go * S.acc * (1 - Math.pow(clamp(this.v / top, 0, 1), 2));
     if (this.v > top) a -= 3.2;
     if (I.stop > 0) a -= (this.v > 0.15 ? S.brake : S.acc * 0.7) * I.stop;
@@ -827,7 +870,19 @@ export class Rider {
     this.s = now ? g.h.s : 0;
     this.latr = now ? g.h.lat : 0;
     this.hinfo = g.h;
-    const t = (this.odo += this.v * dt),
+    if (!this.up) this.odo += this.v * dt; // up on the tank foot.js counts
+    if (this.mode === 'walk') {
+      // longer strides when hurrying; on the tank's stair one step each
+      const H = this.hero,
+        v = Math.abs(this.v),
+        stair = this.up && this.up.on === 'stair';
+      this.step += (this.odo - (this.last ?? this.odo)) / (stair ? 1.42 : H.cyc * (1 + 0.5 * Math.max(0, v / H.pace - 1)));
+      const n = Math.floor((this.step - H.plant[0]) * 2);
+      if (n !== this.trod && v > 0.3 && this.tread) this.tread(this.who, v);
+      this.trod = n;
+      this.last = this.odo;
+    } else this.last = undefined;
+    const t = this.odo,
       amp = Math.min(Math.abs(this.v) / 7, 1) * rough,
       bob = amp * (0.012 * Math.sin(t * 3.7) + 0.009 * Math.sin(t * 8.3 + 1) + 0.005 * Math.sin(t * 17));
     const ty = Math.max(g.y, (gf + gb) / 2) + bob;
@@ -888,7 +943,7 @@ export class Rider {
     if (m === 'walk' && (!eye || (this.up && this.up.on !== 'roof'))) {
       const w = Math.abs(this.v) > 0.12;
       Object.assign(this.me, { x: this.x, y: this.y, h: this.h, ry: this.ry, clip: this.arm > 0 && !w ? 'bell' : w ? 'walk' : 'stand', rate: 0 });
-      this.me.ph = w ? (this.odo / 1.42) % 1 : (U.uTime.value * 0.2) % 1;
+      this.me.ph = w ? ((this.step % 1) + 1) % 1 : (U.uTime.value * 0.2) % 1;
       this.avatar = this.me;
     } else this.avatar = null;
     if (this.lampA) {
@@ -932,6 +987,24 @@ export class Rider {
     }
     const sp = Math.abs(this.v);
     const ey1 = this.view === 1 && this.mode !== 'walk' ? (portrait ? 14 : 14) : 0;
+    if (this.up && this.up.top) {
+      // high above the tank: north is up until you turn it
+      const [mx, my] = this.foot.mid,
+        D = (portrait ? 470 : 320) * this.up.zoom,
+        el = clamp(0.95 + L.y * 0.75, 0.3, 1.52),
+        a = Math.PI - L.x,
+        h0 = this.foot.tank.y,
+        e = Math.min(1, dt * 2.6);
+      this.camP.lerp(new V3(mx - Math.sin(a) * Math.cos(el) * D, h0 + Math.sin(el) * D, -(my + Math.cos(a) * Math.cos(el) * D)), this.camInit ? e : 1);
+      this.camL.lerp(new V3(mx, h0, -my), this.camInit ? e : 1);
+      this.camInit = true;
+      cam.fov += ((portrait ? 66 : 54) - cam.fov) * e;
+      cam.position.copy(this.camP);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(this.camL);
+      cam.updateProjectionMatrix();
+      return;
+    }
     if (this.up && this.up.on !== 'roof') {
       // beside the winding stair, rising with the climber
       const T = this.foot.tank,
@@ -958,7 +1031,7 @@ export class Rider {
       const [ex, ey, ez] = S.eye,
         a = this.ry + -L.x,
         r = -this.lean * 0.55,
-        bob = this.mode === 'walk' ? 0.035 * Math.sin(this.odo * 8.8) * Math.min(sp, 1) : 0;
+        bob = this.mode === 'walk' ? 0.035 * Math.sin(this.step * Math.PI * 4) * Math.min(sp, 1) : 0;
       cam.position.set(
         this.x + s * ez - Math.cos(this.ry) * Math.sin(-r) * ey * 0.9,
         this.h + ey * Math.cos(r) + bob,

@@ -448,6 +448,43 @@ export class Sound {
       o.stop(t + k + 0.1);
     }
   }
+  // a foot comes down: anklets for the girl, a heavy shoe for the boy
+  tread(who, v) {
+    if (!this.c || !this.on || this.c.state !== 'running') return;
+    const c = this.c,
+      t = c.currentTime + 0.01,
+      hard = Math.min(1.3, 0.6 + v * 0.25),
+      s = c.createBufferSource(),
+      f = c.createBiquadFilter(),
+      g = this.voice(0, (who === 'boy' ? 0.2 : 0.05) * hard, 0);
+    s.buffer = this.noise;
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(who === 'boy' ? 900 : 1600, t);
+    f.frequency.exponentialRampToValueAtTime(who === 'boy' ? 160 : 500, t + 0.12);
+    s.connect(f);
+    f.connect(g);
+    g.gain.setValueAtTime(1, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+    s.start(t, rnd(0, 1.5), 0.2);
+    if (who === 'boy') return this.tone(t, 0.11, [[0, 105], [1, 58]], 0.13 * hard, 0, 'sine', 0);
+    // chham: a handful of tiny bells, not quite together
+    const b = this.voice(0, 0.028 * hard, 1);
+    b.gain.setValueAtTime(1, t);
+    for (let i = 0; i < 7; i++) {
+      const o = c.createOscillator(),
+        h = c.createGain(),
+        w = t + Math.random() * 0.055,
+        d = rnd(0.07, 0.22);
+      o.frequency.value = rnd(3300, 7600);
+      h.gain.setValueAtTime(0, t);
+      h.gain.setValueAtTime(rnd(0.4, 1), w);
+      h.gain.exponentialRampToValueAtTime(0.001, w + d);
+      o.connect(h);
+      h.connect(b);
+      o.start(w);
+      o.stop(w + d + 0.02);
+    }
+  }
   horn(m) {
     if (!this.c || !this.on) return;
     const c = this.c,

@@ -9,10 +9,11 @@ It is plain HTML and JavaScript, so there is nothing to install or build.
 
 ## What you can do
 
+- **Boy or girl:** choose who rides and walks, on the first screen or in settings.
 - **Ride:** scooter, Bullet or tractor, or let it ride for you.
 - **Get down:** press "Get down" when slow, walk anywhere, then come back and press "Get on". The small map shows where the vehicle stands.
 - **Temples:** walk up the steps and in, and ring the bell.
-- **Water tank:** walk to the stair, climb up and look over the village.
+- **Water tank:** stop near it and press "Climb the tank". On the roof, "Top view" shows the whole village from above: drag to turn, pinch or scroll to come closer.
 - **Give a lift:** stop beside a person with a raised hand (white dots on the small map), then take them where they ask. "Ride for me" goes there by itself.
 
 On a computer, E does the yellow button and F gets down or on.
