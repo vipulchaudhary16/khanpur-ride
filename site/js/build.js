@@ -971,6 +971,14 @@ const dome = (m, x, z, y, R, h, l, t, o) =>
     o,
   );
 // carved temple tower: square with stepped corners, curving in towards the top
+// a band round a square room, broken where the door is: [x0, x1, z0, z1] pieces
+const around = (s, z, e, half) => [
+  [-s - e, s + e, z - s - e, z - s],
+  [-s - e, -s, z - s, z + s + e],
+  [s, s + e, z - s, z + s + e],
+  [-s, -half, z + s, z + s + e],
+  [half, s, z + s, z + s + e],
+];
 const tower = (m, x0, zs, s0, y0, Hh, base, stripe, rib, slim) => {
   const Q = 13,
     ring = k => {
@@ -1043,7 +1051,7 @@ T.temple = (m, b, r, S, F) => {
     zb = -9.6,
     P = 1.05;
   m.box(-X, X, 0.06, P, zb, zf, L.sandstone, WHITE, { ao0: 0.65, lt: L.floor, tt: [240, 238, 230] });
-  m.box(-X - 0.1, X + 0.1, P - 0.16, P, zb - 0.1, zf + 0.1, L.plaster, SAFFRON);
+  m.box(-X - 0.1, X + 0.1, P - 0.16, P - 0.02, zb - 0.1, zf + 0.1, L.plaster, SAFFRON);
   for (let i = 0; i < 5; i++) m.box(-1.5, 1.5, 0.06, P - i * 0.2, zf + i * 0.32, zf + (i + 1) * 0.32, L.floor, [236, 232, 224]);
   const top = P + 3.3;
   for (const x of [-4.1, -1.7, 1.7, 4.1])
@@ -1090,11 +1098,12 @@ T.temple = (m, b, r, S, F) => {
   // sanctum and tower
   const zs = -6.2,
     s0 = 2.75;
-  m.box(-s0, s0, P, P + 3.9, zs - s0, zs + s0, L.plaster, CREAM, { ao0: 0.7 });
+  shrineRoom(m, s0, P, P + 3.9, zs, 0.75, P + 2.2, L.plaster, CREAM, [250, 222, 170], { floor: [236, 230, 220] });
+  sanctum(m, b.sg || 'naklang', P, zs - s0 + 0.2, s0 - 0.2, P + 3.1);
   for (const y of [0.5, 1.9, 3.4])
-    m.box(-s0 - 0.12, s0 + 0.12, P + y, P + y + 0.16, zs - s0 - 0.12, zs + s0 + 0.12, L.plaster, y > 1 && y < 3 ? RED : SAFFRON);
+    for (const [x0, x1, z0, z1] of y > 3 ? [[-s0 - 0.12, s0 + 0.12, zs - s0 - 0.12, zs + s0 + 0.12]] : around(s0, zs, 0.12, 1.0))
+      m.box(x0, x1, P + y, P + y + 0.16, z0, z1, L.plaster, y > 1 && y < 3 ? RED : SAFFRON);
   m.sub(0, 0, zs + s0 + 0.02, 0, () => {
-    m.quad([-0.75, P, 0], [0.75, P, 0], [0.75, P + 2.2, 0], [-0.75, P + 2.2, 0], L.glass, [255, 0, 0]);
     m.box(-1, -0.75, P, P + 2.4, 0, 0.1, L.plaster, GOLD);
     m.box(0.75, 1, P, P + 2.4, 0, 0.1, L.plaster, GOLD);
     m.box(-1, 1, P + 2.2, P + 2.45, 0, 0.1, L.plaster, GOLD);
@@ -1121,21 +1130,16 @@ T.temple = (m, b, r, S, F) => {
   kalash(m, 0, zs, yt + 0.38, 1.35);
   m.pole([0, yt - 0.4, zs - 0.75], [0, yt + 4.0, zs - 0.75], 0.045, L.flat, [150, 120, 70], 6);
   F(m, 0, yt + 3.9, zs - 0.75, 2.4, 1.3);
-  m.pole([0, top - 0.05, 3.4], [0, top - 0.55, 3.4], 0.012, L.flat, IRON);
-  m.lathe(
-    [
-      [0.2, top - 0.98],
-      [0.17, top - 0.9],
-      [0.12, top - 0.72],
-      [0.08, top - 0.58],
-      [0, top - 0.55],
-    ],
-    0,
-    3.4,
-    14,
-    L.flat,
-    [190, 140, 60],
-  );
+  floor(m, -X, X, zb, zf, P, P, top);
+  floor(m, -1.5, 1.5, zf, zf + 1.75, P, 0);
+  for (const e of [-1, 1]) {
+    stop(m, e < 0 ? -X - 0.1 : X, e < 0 ? -X : X + 0.1, zb, zf, { thin: 1 });
+    stop(m, e < 0 ? -X : 1.5, e < 0 ? -1.5 : X, zf, zf + 0.1, { thin: 1 });
+    stop(m, e < 0 ? -1.6 : 1.5, e < 0 ? -1.5 : 1.6, zf, zf + 1.5, { thin: 1 });
+  }
+  stop(m, -X, X, zb - 0.1, zb, { thin: 1 });
+  for (const x of [-4.1, -1.7, 1.7, 4.1]) for (const z of [4.1, 0.9, -2.0]) stop(m, x - 0.2, x + 0.2, z - 0.2, z + 0.2, { thin: 1 });
+  bell(m, 0, top, 3.2, P + 2.0, 1.25);
 };
 // the school's front gate, from a photo: pink posts and wing walls, leaves in orange, white and green,
 // and the name on an arch. One leaf stands open.
@@ -2056,9 +2060,30 @@ T.samadhi = (m, b, r, S) => {
   m.box(-0.7, 0.7, 0.9, 1.35, -0.95, 0.95, L.floor, [252, 250, 246]);
   m.box(-0.62, 0.62, 1.35, 1.42, -0.88, 0.88, L.flat, [226, 120, 36]);
   m.box(-1.6, 1.6, 0, 2.3, W + 2.2, W + 2.3, L.flat, [120, 120, 122], { skip: 'fbrltu' });
-  for (const s of [-1, 1]) m.pole([s * 1.25, 0, W + 1.6], [s * 1.25, 2.35, W + 1.6], 0.04, L.flat, [160, 80, 40]);
-  S('samadhi', 0, 1.95, W + 1.65, 2.9, 0.62, m);
-  m.box(-1.45, 1.45, 1.63, 2.27, W + 1.58, W + 1.64, L.flat, [140, 80, 50], { skip: 'f' });
+  for (const s of [-1, 1]) m.pole([s * 1.25, 0, W + 1.6], [s * 1.25, 2.95, W + 1.6], 0.04, L.flat, [160, 80, 40]);
+  S('samadhi', 0, 2.55, W + 1.65, 2.9, 0.62, m);
+  m.box(-1.45, 1.45, 2.23, 2.87, W + 1.58, W + 1.64, L.flat, [140, 80, 50], { skip: 'f' });
+  const I = W - 0.9;
+  floor(m, -W, W, -W, W, 0.35);
+  floor(m, -1.2, 1.2, W, W + 0.7, 0.35, 0);
+  floor(m, -I, I, -I, I, 0.9, 0.9, y);
+  floor(m, -1.2, 1.2, I, I + 0.7, 0.9, 0.35);
+  for (const g of [-1, 1]) {
+    stop(m, g < 0 ? -W - 0.05 : W - 0.05, g < 0 ? -W + 0.05 : W + 0.05, -W, W, { thin: 1 });
+    stop(m, g < 0 ? -W : 1.2, g < 0 ? -1.2 : W, W - 0.05, W + 0.05, { thin: 1 });
+    stop(m, g < 0 ? -I : 1.2, g < 0 ? -1.2 : I, I - 0.05, I + 0.05, { thin: 1 });
+    stop(m, g < 0 ? -I - 0.05 : I - 0.05, g < 0 ? -I + 0.05 : I + 0.05, -I, I, { thin: 1 });
+    stop(m, g * 1.25 - 0.08, g * 1.25 + 0.08, W + 1.52, W + 1.68, { thin: 1 });
+  }
+  stop(m, -W, W, -W - 0.05, -W + 0.05, { thin: 1 });
+  stop(m, -I, I, -I - 0.05, -I + 0.05, { thin: 1 });
+  for (let i = 0; i < 7; i++) {
+    const a = ((i + 1) * Math.PI) / 4,
+      q = R * Math.cos(Math.PI / 8);
+    m.sub(Math.sin(a) * q, 0, Math.cos(a) * q, a, () => stop(m, -1.1, 1.1, -0.1, 0.1, { thin: 1 }));
+  }
+  stop(m, -0.7, 0.7, -0.95, 0.95, { thin: 1 });
+  bell(m, 0, y - 0.1, R * Math.cos(Math.PI / 8), 0.9 + 1.98, 0.95);
 };
 T.tank = (m, b, r, S) => {
   // overhead water tank: blue shaft, yellow bowl, blue winding stair beside it
@@ -2097,29 +2122,315 @@ T.tank = (m, b, r, S) => {
     [B, Y, Y, B, B, [236, 236, 228], [236, 236, 228]],
     { ao: h => (h < y + 1 ? 0.7 : 0.96) },
   );
-  for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * 6.2832,
-      c = ((i + 1) / 20) * 6.2832,
+  // stair on its own post, in front of the bowl; a short bridge leads from its last step to the roof
+  const top = y + 3.75,
+    N = 80,
+    turn = 0.36,
+    P = [2.6, 5.0],
+    D = Math.hypot(...P),
+    way = Math.atan2(P[0], P[1]), // from the middle of the tank to the stair
+    ry = way + Math.PI - N * turn;
+  for (let i = 0; i < 24; i++) {
+    const a = way + ((i + 1.2) / 24) * 6.2832,
+      c = way + ((i + 2.2) / 24) * 6.2832,
       p = (g, h) => [Math.sin(g) * 4.35, y + 3.7 + h, Math.cos(g) * 4.35];
-    m.pole(p(a, 0), p(a, 0.95), 0.025, L.flat, B, 4);
-    for (const h of [0.5, 0.95]) m.pole(p(a, h), p(c, h), 0.022, L.flat, B, 4);
+    m.pole(p(a, 0), p(a, 1.0), 0.025, L.flat, B, 4);
+    if (i < 21) for (const h of [0.5, 1.0]) m.pole(p(a, h), p(c, h), 0.022, L.flat, B, 4);
   }
-  // stair on its own post
-  m.sub(3.6, 0, 1.2, 0, () => {
-    m.pole([0, 0, 0], [0, y + 4.4, 0], 0.13, L.flat, B, 8);
-    const N = 76,
-      at = (i, q, u = 0) => [Math.sin(i * 0.36) * q, (i * (y + 3.6)) / N + u, Math.cos(i * 0.36) * q];
-    for (let i = 0; i < N; i++) {
-      const [x, h, z] = at(i, 0.55);
-      m.sub(x, h, z, i * 0.36, () => m.box(-0.17, 0.17, 0, 0.05, -0.45, 0.45, L.flat, B));
-      m.pole(at(i, 1.0, 0.9), at(i + 1, 1.0, 0.9), 0.025, L.flat, B, 4);
-      if (i % 2 === 0) m.pole(at(i, 1.0), at(i, 1.0, 0.9), 0.018, L.flat, B, 4);
+  m.sub(P[0], 0, P[1], ry, () => {
+    m.pole([0, 0, 0], [0, top + 1.1, 0], 0.13, L.flat, B, 8);
+    const at = (i, q, u = 0) => [Math.sin(i * turn) * q, (i * top) / N + u, Math.cos(i * turn) * q];
+    for (let i = 1; i <= N; i++) {
+      const [x, h, z] = at(i, 0.58);
+      m.sub(x, h, z, i * turn, () => m.box(-0.19, 0.19, -0.05, 0, -0.48, 0.48, L.flat, B));
+      if (i < N - 1) m.pole(at(i, 1.06, 0.95), at(i + 1, 1.06, 0.95), 0.025, L.flat, B, 4);
+      if (i % 2 === 0 && i < N) m.pole(at(i, 1.06), at(i, 1.06, 0.95), 0.018, L.flat, B, 4);
     }
-    for (const h of [4.5, 9]) m.pole([0, h, 0], [-2.4, h, -0.8], 0.06, L.flat, B, 5);
-    m.box(-1.2, 0.2, y + 3.6, y + 3.68, -0.9, 0.5, L.flat, B);
   });
+  const o = [Math.sin(way), Math.cos(way)],
+    n = [o[1], -o[0]],
+    at = (r, q, h) => [o[0] * r + n[0] * q, h, o[1] * r + n[1] * q];
+  for (const h of [4.2, 8.4, 11.6]) m.pole(at(D, 0, h), at(h > 10 ? 1.34 : 1.3, 0, h), 0.06, L.flat, B, 5);
+  m.sub(0, 0, 0, way, () => {
+    m.box(-0.5, 0.5, top - 0.07, top - 0.005, 4.0, D - 0.5, L.flat, B);
+    for (const e of [-0.5, 0.5]) {
+      for (const h of [0.5, 1.0]) m.pole([e, top + h, 4.2], [e, top + h, D - 0.95], 0.022, L.flat, B, 4);
+      for (const z of [4.2, D - 0.95]) m.pole([e, top, z], [e, top + 1.0, z], 0.022, L.flat, B, 4);
+    }
+  });
+  // a hatch and the pipe on the roof
+  m.box(-1.5, -0.8, top + 0.1, top + 0.42, -1.6, -0.9, L.flat, [150, 160, 168]);
+  m.pole([1.6, top - 0.1, -2.6], [1.6, top + 0.9, -2.6], 0.07, L.flat, B, 7);
+  {
+    const [x, , z] = m.w(...at(D, 0, 0)),
+      [X, , Z] = m.w(0, 0, 0);
+    FEET.tank = { x, z, X, Z, y: m.y, top, N, turn, ry: m.ry + ry, D, R: 3.95 };
+  }
 };
 /* ---------- small temples: plinth with a railing, open porch, tower ---------- */
+// what people on foot can use: floors {y at the back edge .. y at the front edge, ceiling}, walls only they meet, bells, the tank's stair
+let FEET;
+const place = (m, x0, x1, z0, z1) => {
+    const [x, , z] = m.w((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    return { x, z, c: m.c, s: m.s, w: (x1 - x0) / 2, d: (z1 - z0) / 2 };
+  },
+  floor = (m, x0, x1, z0, z1, yb, yf = yb, top) => FEET.floors.push({ ...place(m, x0, x1, z0, z1), yb: m.y + yb, yf: m.y + yf, top: top ? m.y + top : 0 }),
+  // o.thin: the camera looks past it
+  stop = (m, x0, x1, z0, z1, o = {}) => FEET.walls.push({ ...place(m, x0, x1, z0, z1), foot: 1, ...o }),
+  bell = (m, x, y, z, low, s = 1) => {
+    // hangs from y, its mouth at the height `low`
+    const p = m.w(x, y, z);
+    FEET.bells.push({ x: p[0], y: p[1], z: p[2], ry: m.ry, len: y - low, s });
+  };
+// a room with a door in its front wall, instead of a solid block; half = half the door's width
+function shrineRoom(m, s0, y, y1, zs, half, high, l, t, inner, o = {}) {
+  const k = 0.2,
+    zb = zs - s0,
+    zf = zs + s0,
+    a = { ao0: 0.7 },
+    A = [0.72, 0.72, 0.62, 0.62],
+    X = s0 - k,
+    face = (a, b, c, d, w = inner) => m.quad(a, b, c, d, L.plaster, w, A);
+  m.box(-s0, -X, y, y1, zb, zf, l, t, { ...a, skip: 'r' });
+  m.box(X, s0, y, y1, zb, zf, l, t, { ...a, skip: 'l' });
+  m.box(-X, X, y, y1, zb, zb + k, l, t, { ...a, skip: 'flr' });
+  for (const s of [-1, 1]) {
+    const [p, q] = s < 0 ? [-X, -half] : [half, X];
+    m.box(p, q, y, y1, zf - k, zf, l, t, { ...a, skip: 'b' });
+    face([q, y, zf - k], [p, y, zf - k], [p, y1, zf - k], [q, y1, zf - k]);
+    stop(m, p - (s < 0 ? k : 0), q + (s > 0 ? k : 0), zf - k, zf);
+    stop(m, s < 0 ? -s0 : X, s < 0 ? -X : s0, zb, zf);
+  }
+  m.box(-half, half, high, y1, zf - k, zf, l, t, { ...a, skip: 'lrt' });
+  face([-X, y, zf], [-X, y, zb], [-X, y1, zb], [-X, y1, zf]);
+  face([X, y, zb], [X, y, zf], [X, y1, zf], [X, y1, zb]);
+  face([-X, y, zb + k], [X, y, zb + k], [X, y1, zb + k], [-X, y1, zb + k]);
+  m.quad([-X, y1 - 0.12, zb], [X, y1 - 0.12, zb], [X, y1 - 0.12, zf], [-X, y1 - 0.12, zf], L.plaster, inner, 0.4);
+  m.quad([-X, y + 0.015, zf], [X, y + 0.015, zf], [X, y + 0.015, zb], [-X, y + 0.015, zb], L.floor, o.floor || [226, 214, 200], 0.6);
+  stop(m, -s0, s0, zb, zb + k);
+}
+const MARI = [
+  [250, 158, 24],
+  [252, 206, 40],
+  [214, 60, 36],
+];
+// a string of marigolds from a to b, sagging by h
+const mala = (m, a, b, h, n, r = 0.04) =>
+  m.fine(() => {
+    for (let i = 0; i <= n; i++) {
+      const t = i / n,
+        [x, y, z] = [0, 1, 2].map(j => a[j] + (b[j] - a[j]) * t - (j === 1 ? h * 4 * t * (1 - t) : 0));
+      m.box(x - r, x + r, y - r, y + r, z - r, z + r, L.flat, MARI[i % 4 ? 0 : 1 + ((i / 4) % 2)]);
+    }
+  });
+const diya = (m, x, y, z) => {
+  m.lathe(
+    [
+      [0.03, y],
+      [0.075, y + 0.03],
+      [0.06, y + 0.035],
+    ],
+    x,
+    z,
+    8,
+    L.flat,
+    [176, 96, 52],
+  );
+  m.lathe(
+    [
+      [0.012, y + 0.035],
+      [0.022, y + 0.065],
+      [0, y + 0.125],
+    ],
+    x,
+    z,
+    6,
+    L.lamp,
+    [255, 196, 84],
+  );
+};
+// inside the shrine, all of it a plain guess: a red cloth that glows in the evening, flowers, lamps, and the god as villages often show them
+function sanctum(m, kind, y, zb, X, top) {
+  const W = Math.min(X * 0.82, 1.5),
+    z = zb + 0.75,
+    h = 0.62;
+  m.quad([-W, y + h, zb + 0.03], [W, y + h, zb + 0.03], [W, top - 0.35, zb + 0.03], [-W, top - 0.35, zb + 0.03], L.lamp, [70, 15, 12], 0.8);
+  mala(m, [-W, top - 0.38, zb + 0.08], [0, top - 0.38, zb + 0.08], 0.2, 16);
+  mala(m, [0, top - 0.38, zb + 0.08], [W, top - 0.38, zb + 0.08], 0.2, 16);
+  if (kind === 'shiv') {
+    // the ling on its base in the middle of the floor, a trident behind it
+    const K = [52, 50, 54],
+      c = zb + X * 0.95;
+    m.lathe(
+      [
+        [0.52, y],
+        [0.56, y + 0.08],
+        [0.4, y + 0.16],
+        [0.4, y + 0.22],
+        [0.58, y + 0.3],
+        [0.58, y + 0.38],
+        [0.3, y + 0.35],
+      ],
+      0,
+      c,
+      22,
+      L.flat,
+      K,
+    );
+    m.box(-0.12, 0.12, y + 0.28, y + 0.37, c - 0.95, c - 0.45, L.flat, K);
+    m.lathe(
+      [
+        [0.2, y + 0.33],
+        [0.2, y + 0.66],
+        [0.17, y + 0.76],
+        [0.09, y + 0.83],
+        [0, y + 0.85],
+      ],
+      0,
+      c,
+      16,
+      L.flat,
+      [40, 38, 42],
+    );
+    for (const q of [-0.03, 0, 0.03]) m.box(-0.1, 0.1, y + 0.6 + q, y + 0.612 + q, c + 0.188, c + 0.204, L.flat, [236, 232, 220]);
+    m.pole([0.34, y, zb + 0.28], [0.34, y + 1.7, zb + 0.28], 0.016, L.flat, [196, 170, 110], 5);
+    for (const q of [-1, 1]) {
+      m.pole([0.34, y + 1.42, zb + 0.28], [0.34 + q * 0.12, y + 1.5, zb + 0.28], 0.014, L.flat, [196, 170, 110], 4);
+      m.pole([0.34 + q * 0.12, y + 1.5, zb + 0.28], [0.34 + q * 0.1, y + 1.74, zb + 0.28], 0.013, L.flat, [196, 170, 110], 4);
+    }
+    // the pot that drips water
+    m.pole([0, top - 0.14, c], [0, y + 1.75, c], 0.008, L.flat, [120, 96, 50], 4);
+    m.lathe(
+      [
+        [0.02, y + 1.42],
+        [0.13, y + 1.52],
+        [0.15, y + 1.64],
+        [0.09, y + 1.75],
+        [0.11, y + 1.79],
+      ],
+      0,
+      c,
+      12,
+      L.flat,
+      [206, 124, 62],
+    );
+    for (const q of [-0.8, 0.8]) diya(m, q, y + 0.02, c + 0.2);
+    stop(m, -0.58, 0.58, c - 0.9, c + 0.58);
+    return;
+  }
+  m.box(-W, W, y, y + h, zb, z + 0.4, L.floor, [240, 226, 210], { ao0: 0.5, ao1: 0.75, at: 0.7 });
+  m.box(-W * 0.9, W * 0.9, y + h, y + h + 0.02, zb + 0.2, z + 0.34, L.flat, [206, 40, 40], { ao0: 0.7 });
+  const b = y + h + 0.02;
+  if (kind === 'hanuman') {
+    // a standing stone covered in vermilion, with silver eyes
+    const O = [232, 92, 34];
+    m.lathe(
+      [
+        [0.34, b],
+        [0.37, b + 0.3],
+        [0.3, b + 0.62],
+        [0.22, b + 0.72],
+        [0.25, b + 0.88],
+        [0.2, b + 1.04],
+        [0.08, b + 1.16],
+        [0, b + 1.18],
+      ],
+      0,
+      z - 0.2,
+      16,
+      L.flat,
+      O,
+    );
+    for (const q of [-0.085, 0.085]) m.box(q - 0.045, q + 0.045, b + 0.88, b + 0.93, z + 0.01, z + 0.05, L.flat, [246, 246, 240]);
+    for (const q of [-0.085, 0.085]) m.box(q - 0.014, q + 0.014, b + 0.89, b + 0.92, z + 0.05, z + 0.056, L.flat, [20, 16, 16]);
+    m.box(-0.02, 0.02, b + 0.96, b + 1.06, z - 0.02, z + 0.02, L.flat, [250, 214, 90]);
+    m.pole([0.52, b, z - 0.1], [0.52, b + 0.85, z - 0.1], 0.022, L.flat, GOLD, 6);
+    m.lathe(
+      [
+        [0.03, b + 0.78],
+        [0.13, b + 0.86],
+        [0.14, b + 0.98],
+        [0.04, b + 1.08],
+        [0, b + 1.14],
+      ],
+      0.52,
+      z - 0.1,
+      10,
+      L.flat,
+      GOLD,
+    );
+  } else if (kind === 'naklang') {
+    // a silver parasol over a pair of wooden sandals on a cushion
+    m.box(-0.42, 0.42, b, b + 0.16, z - 0.42, z + 0.18, L.flat, [226, 128, 36], { ao0: 0.7 });
+    for (const q of [-0.12, 0.12]) {
+      m.box(q - 0.055, q + 0.055, b + 0.17, b + 0.2, z - 0.28, z + 0.04, L.flat, [120, 72, 40]);
+      m.pole([q, b + 0.2, z - 0.04], [q, b + 0.27, z - 0.04], 0.012, L.flat, GOLD, 5);
+    }
+    m.pole([0, b, zb + 0.22], [0, b + 1.5, zb + 0.22], 0.018, L.flat, [200, 200, 206], 5);
+    m.lathe(
+      [
+        [0.5, b + 1.38],
+        [0.36, b + 1.54],
+        [0.12, b + 1.64],
+        [0, b + 1.72],
+      ],
+      0,
+      z - 0.2,
+      16,
+      L.flat,
+      [214, 214, 220],
+    );
+  } else {
+    // the Mother: a trident wrapped in a red and gold cloth, under a crown
+    m.lathe(
+      [
+        [0.42, b],
+        [0.34, b + 0.4],
+        [0.2, b + 0.78],
+        [0.13, b + 0.86],
+      ],
+      0,
+      z - 0.18,
+      14,
+      L.flat,
+      [[230, 176, 56], [204, 32, 42], [204, 32, 42], [230, 176, 56]],
+    );
+    m.lathe(
+      [
+        [0.12, b + 0.84],
+        [0.13, b + 0.98],
+        [0.1, b + 1.08],
+      ],
+      0,
+      z - 0.18,
+      12,
+      L.flat,
+      [70, 44, 36],
+    );
+    m.lathe(
+      [
+        [0.15, b + 1.06],
+        [0.17, b + 1.2],
+        [0.07, b + 1.3],
+        [0, b + 1.4],
+      ],
+      0,
+      z - 0.18,
+      10,
+      L.flat,
+      GOLD,
+    );
+    for (const q of [-0.045, 0.045]) m.box(q - 0.024, q + 0.024, b + 0.96, b + 0.985, z - 0.06, z - 0.045, L.flat, [246, 246, 240]);
+    for (const q of [-0.5, 0.5]) {
+      m.pole([q, b, z - 0.25], [q, b + 1.15, z - 0.25], 0.013, L.flat, GOLD, 5);
+      for (const e of [-1, 0, 1]) m.pole([q + e * 0.07, b + 0.98, z - 0.25], [q + e * 0.085, b + (e ? 1.2 : 1.27), z - 0.25], 0.01, L.flat, GOLD, 4);
+      m.pole([q - 0.07, b + 0.98, z - 0.25], [q + 0.07, b + 0.98, z - 0.25], 0.01, L.flat, GOLD, 4);
+    }
+  }
+  mala(m, [-0.34, b + 0.72, z + 0.1], [0.34, b + 0.72, z + 0.1], kind === 'naklang' ? 0.1 : 0.34, 14, 0.035);
+  for (const q of [-W * 0.72, W * 0.72]) diya(m, q, b, z + 0.12);
+  stop(m, -W, W, zb, z + 0.4);
+}
 const STONE = [
   { a: [236, 186, 160], b: [214, 156, 130], c: [246, 206, 184] }, // pink sandstone
   { a: [250, 240, 220], b: [206, 74, 48], c: [252, 226, 188] }, // cream and red
@@ -2217,17 +2528,18 @@ T.mandir = (m, b, r, S, F) => {
   const s0 = 1.72 * k,
     zs = -d * 0.12 - s0,
     y0 = top + 0.3;
-  m.box(-s0, s0, p + 0.3, y0, zs - s0, zs + s0, L.plaster, a, { ao0: 0.7 });
-  for (const y of [p + 0.7, y0 - 0.25]) m.box(-s0 - 0.1, s0 + 0.1, y, y + 0.14, zs - s0 - 0.1, zs + s0 + 0.1, L.plaster, e);
+  shrineRoom(m, s0, p + 0.3, y0, zs, 0.6, p + 2.1, L.plaster, a, [250, 226, 186]);
+  sanctum(m, b.sg || 'hanuman', p + 0.3, zs - s0 + 0.2, s0 - 0.2, Math.min(y0, p + 3.2));
+  for (const y of [p + 0.7, y0 - 0.25])
+    for (const [x0, x1, z0, z1] of y > p + 2 ? [[-s0 - 0.1, s0 + 0.1, zs - s0 - 0.1, zs + s0 + 0.1]] : around(s0, zs, 0.1, 0.8)) m.box(x0, x1, y, y + 0.14, z0, z1, L.plaster, e);
   const zd = zs + s0 + 0.02;
-  m.quad([-0.5, p + 0.3, zd], [0.5, p + 0.3, zd], [0.5, p + 2.1, zd], [-0.5, p + 2.1, zd], L.flat, [120, 44, 26], [0.7, 0.7, 0.5, 0.5]);
-  for (const x of [-0.6, 0.6]) m.box(x - 0.1, x + 0.1, p + 0.3, p + 2.2, zd - 0.02, zd + 0.06, L.plaster, e, { skip: 'b' });
-  m.box(-0.75, 0.75, p + 2.1, p + 2.28, zd - 0.02, zd + 0.09, L.plaster, c, { skip: 'b' });
+  for (const x of [-0.7, 0.7]) m.box(x - 0.1, x + 0.1, p + 0.3, p + 2.2, zd - 0.02, zd + 0.06, L.plaster, e, { skip: 'b' });
+  m.box(-0.85, 0.85, p + 2.1, p + 2.28, zd - 0.02, zd + 0.09, L.plaster, c, { skip: 'b' });
   m.fine(() => {
     // marigolds over the door
     for (let i = 0; i < 13; i++) {
-      const x = -0.54 + i * 0.09,
-        y = p + 2.0 - 0.16 * (1 - (x / 0.54) ** 2);
+      const x = -0.6 + i * 0.1,
+        y = p + 2.04 - 0.12 * (1 - (x / 0.6) ** 2);
       m.box(x - 0.045, x + 0.045, y - 0.045, y + 0.045, zd + 0.06, zd + 0.13, L.flat, i % 3 ? [250, 158, 24] : [252, 206, 40]);
     }
   });
@@ -2278,6 +2590,19 @@ T.mandir = (m, b, r, S, F) => {
     m.box(-W / 2 - 0.08, W / 2 + 0.08, top - 0.12, top + W * 0.1465, zf + 0.3, zf + 0.36, L.flat, e);
     S(b.sg, 0, top - 0.06 + W * 0.073, zf + 0.38, W, W * 0.1465, m);
   }
+  floor(m, -w, w, -d, d, p);
+  floor(m, -st, st, d, d + 1.3, p, 0);
+  floor(m, -q - 0.15, q + 0.15, -d * 0.86, zf + 0.15, p + 0.3, p + 0.3, top);
+  floor(m, -q - 0.15, q + 0.15, zf + 0.15, zf + 0.5, p + 0.3, p);
+  for (const g of [-1, 1]) {
+    stop(m, g < 0 ? -w : w - 0.18, g < 0 ? -w + 0.18 : w, -d, d, { thin: 1 });
+    stop(m, g < 0 ? -w : st, g < 0 ? -st : w, d - 0.18, d, { thin: 1 });
+    stop(m, g < 0 ? -st - 0.1 : st, g < 0 ? -st : st + 0.1, d, d + 1.1, { thin: 1 });
+    for (const z of [zf - 0.12, zm + 0.3]) stop(m, g * (q - 0.12) - 0.17, g * (q - 0.12) + 0.17, z - 0.17, z + 0.17, { thin: 1 });
+  }
+  stop(m, -w, w, -d, -d + 0.18, { thin: 1 });
+  if (b.c === 3) stop(m, -0.42, 0.42, d - 1.95, d - 0.55, { thin: 1 });
+  bell(m, 0, top, zf - 0.55, p + 0.3 + 1.98, 0.8 + 0.25 * k);
 };
 // a cloth pennant on a pole
 const pennant = (m, x, z, y0, y1, c, n = 1.1) => {
@@ -2376,6 +2701,23 @@ T.goga = (m, b, r, S) => {
   m.box(sx - 0.42, sx + 0.42, 0.8, 1.55, zb + 0.75, zb + 0.78, L.flat, [176, 36, 34], { skip: 'b' });
   m.box(sx - 0.5, sx + 0.5, 0.75, 0.78, zb + 0.8, zb + 1.2, L.flat, [214, 48, 44]);
   pennant(m, x1 - 0.5, zb + 0.6, h, h + 4.0, [246, 246, 244]);
+  floor(m, -w, w, -d, d, p);
+  floor(m, x0, xm, zb, zf, p, p, h);
+  for (const [a, c, e, f] of [
+    [-w, 1.7, d - 0.06, d + 0.06],
+    [4.0, w, d - 0.06, d + 0.06],
+    [w - 0.06, w + 0.06, -d, d],
+    [-w, w, -d - 0.06, -d + 0.06],
+    [-w - 0.06, -w + 0.06, -d, d],
+    [x0, x0 + 0.42, zf - 0.4, zf],
+    [x0, x0 + 0.42, zb, zb + 0.4],
+    [xm - 0.3, xm, zf - 0.4, zf],
+  ])
+    stop(m, a, c, e, f, { thin: 1 });
+  stop(m, xm, x1, zb, zf);
+  stop(m, x0, xm, zb, zb + 0.2);
+  stop(m, sx - 0.9, sx + 0.9, zb + 0.2, zb + 1.3, { thin: 1 });
+  bell(m, sx, h, zf - 1.1, p + 2.0, 1.05);
 };
 T.dehri = (m, b, r, S) => {
   // Sachiyar Mataji: a small shrine under a tree inside a low wall, one end of it yellow with a red border
@@ -2424,6 +2766,20 @@ T.dehri = (m, b, r, S) => {
   }
   kalash(m, 0, z, 3.84, 0.6);
   pennant(m, 1.9, d - 1.0, 0, 5.2, [206, 32, 36]);
+  floor(m, -w, w, -d, d, 0.05);
+  floor(m, -1.2, 1.2, d, d + 0.95, 0.1, 0.02);
+  for (const [a, c, e, f] of [
+    [-w - 0.12, -w + 0.12, -d, d],
+    [w - 0.12, w + 0.12, -d, d],
+    [-w, w, -d - 0.12, -d + 0.12],
+    [-w, -0.95, d - 0.2, d + 0.2],
+    [0.95, w, d - 0.2, d + 0.2],
+  ])
+    stop(m, a, c, e, f, { thin: 1 });
+  stop(m, -k - 0.3, k + 0.3, z - k - 0.3, z + k + 0.5);
+  // the bell hangs from an iron arm in front of the shrine
+  m.pole([0, 2.57, z + k], [0, 2.57, z + k + 0.8], 0.025, L.flat, IRON, 5);
+  bell(m, 0, 2.56, z + k + 0.74, 2.0, 0.8);
 };
 T.hall = (m, b) => {
   // cream hall with a flat roof beside the Shiv temple
@@ -2512,6 +2868,16 @@ T.sikotar = (m, b, r, S) => {
   });
   S('sikotar', 0, h - 0.28, d - 0.2, 3.4, 0.5, m);
   pennant(m, -w - 0.2, d - 0.6, 0, 6.6, [206, 40, 34], 1.3);
+  floor(m, -w, w, 0.7, d, 0.4, 0.4, h);
+  floor(m, -1.0, 1.0, d, d + 0.75, 0.4, 0);
+  stop(m, -w + 0.5, w - 0.5, -d + 0.2, 0.7);
+  for (const g of [-1, 1]) {
+    stop(m, g < 0 ? -w : 1.0, g < 0 ? -1.0 : w, d - 0.05, d + 0.05, { thin: 1 });
+    stop(m, g < 0 ? -w - 0.05 : w - 0.05, g < 0 ? -w + 0.05 : w + 0.05, -d, d, { thin: 1 });
+    for (const z of [d - 0.35, 0.95]) stop(m, g * (w - 0.35) - 0.13, g * (w - 0.35) + 0.13, z - 0.13, z + 0.13, { thin: 1 });
+  }
+  stop(m, -w, w, -d, -d + 0.1);
+  bell(m, 0, h, d - 0.95, 0.4 + 1.98, 0.85);
 };
 T.mandap = (m, b, r) => {
   // hall beside the main street: open pillars at one end, brick between the pillars and a small barred window at the other
@@ -2976,6 +3342,7 @@ export function buildVillage(data, signRects) {
       chunks.has(k) || chunks.set(k, new Mesher());
       return chunks.get(k);
     };
+  FEET = { floors: [], walls: [], bells: [], tank: null };
   const solids = [],
     signs = { P: [], N: [], T: [], I: [] },
     flags = [],
@@ -3010,10 +3377,11 @@ export function buildVillage(data, signRects) {
     signs.I.push(i, i + 1, i + 2, i, i + 2, i + 3);
   };
   const flag = (m, x, y, z, w, h) => flags.push([...m.w(x, y, z), w, h]);
-  const solid = (b, w = b.w, d = b.d, dx = 0, dz = 0) => {
+  // ride = only for vehicles: people walk up the steps instead
+  const solid = (b, w = b.w, d = b.d, dx = 0, dz = 0, ride = 0) => {
     const c = Math.cos(b.r),
       s = Math.sin(b.r);
-    solids.push({ x: b.x + c * dx + s * dz, z: -b.y - s * dx + c * dz, c, s, w: w / 2, d: d / 2 });
+    solids.push({ x: b.x + c * dx + s * dz, z: -b.y - s * dx + c * dz, c, s, w: w / 2, d: d / 2, ride });
   };
   for (const b of data.b) {
     const m = get(b.x, b.y),
@@ -3029,7 +3397,8 @@ export function buildVillage(data, signRects) {
     else if (b.t === 'parlour') solid(b, b.w, b.d - 1.4, 0, -0.7);
     else if (b.t === 'tank') {
       solid(b, 3.4, 3.4);
-      solid(b, 2, 2, 3.6, 1.2);
+      solid(b, 2.2, 2.2, 2.6, 5.0, 1);
+      solid(b, 0.3, 0.3, 2.6, 5.0);
     } else if (b.t === 'toran') for (const s of [-1, 1]) {
       solid(b, 0.86, 0.86, s * 2.32, 0);
       solid(b, 1.5, 0.3, s * 3.4, 0);
@@ -3046,7 +3415,7 @@ export function buildVillage(data, signRects) {
         solid(b, n, 0.3, s * (w / 2 - n / 2), d / 2);
       }
       solid(b, w, 0.3, 0, -d / 2);
-      if (b.t === 'temple') solid(b, 9.4, 14.4, 0, -2.5);
+      if (b.t === 'temple') solid(b, 9.4, 14.4, 0, -2.5, 1);
       else {
         solid(b, 18.4, 9.4, -8, 1.5);
         solid(b, 18.4, 8.4, -6, -d / 2 + 5.2);
@@ -3054,7 +3423,7 @@ export function buildVillage(data, signRects) {
     } else if (b.t === 'home') {
       solid(b, 13.2, 18.8);
       solid(b, 12.6, 18.6, 13.4, 0);
-    } else solid(b);
+    } else solid(b, b.w, b.d, 0, 0, ['mandir', 'goga', 'dehri', 'sikotar', 'samadhi'].includes(b.t) ? 1 : 0);
     if (b.t === 'shed' && b.s % 3) {
       const q = m.w(((b.s % 7) - 3) * 0.5, 0, 0.4);
       cattle.push([q[0], -q[2]]);
@@ -3085,5 +3454,6 @@ export function buildVillage(data, signRects) {
         solids.push({ x: x + (Math.cos(a) * q) / 2, z: -(y + (Math.sin(a) * q) / 2), c: Math.cos(a), s: Math.sin(a), w: q / 2, d: 0.15 });
       }
     }
-  return { chunks, solids, signs, flags, cattle, get };
+  solids.push(...FEET.walls);
+  return { chunks, solids, signs, flags, cattle, get, feet: FEET };
 }

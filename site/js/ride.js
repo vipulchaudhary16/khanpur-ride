@@ -3,6 +3,7 @@ import { THREE, H, U, b64, depth } from './core.js';
 import { vehicleGeo } from './life.js';
 import { onBridge, onMedian, kindAt } from './world.js';
 import { BULLET, bulletGeo, helmetGeo } from './bullet.js';
+import { seatSkirt } from './pose.js';
 const { Vector3: V3 } = THREE;
 const clamp = (v, a, b) => Math.min(Math.max(v, a), b),
   wrap = a => Math.atan2(Math.sin(a), Math.cos(a)),
@@ -24,13 +25,14 @@ export function bakePose(m, clip, colours, noHead) {
     c = b64(m.c, Uint8Array),
     k = b64(m.k, Uint8Array),
     w = b64(m.w, Uint8Array),
-    q = b64(m.m, Int16Array),
+    q = m.q || b64(m.m, Int16Array),
     I = b64(m.i, Uint16Array);
   let f = 0;
   for (const [a, l] of Object.entries(m.clips)) {
     if (a === clip) break;
     f += l;
   }
+  const skirt = m.name === 'woman' && clip === 'pillion';
   const N = p.length / 3,
     P = new Float32Array(N * 3),
     R = new Float32Array(N * 3),
@@ -54,6 +56,13 @@ export function bakePose(m, clip, colours, noHead) {
         R[i * 3 + r] += (g * (q[e] * a + q[e + 1] * b + q[e + 2] * d)) / 8192;
       }
     }
+    if (skirt && ![k[i * 3], k[i * 3 + 1], k[i * 3 + 2]].some((b, j) => b > 3 && b < 10 && w[i * 3 + j] > 90)) {
+      const o = [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]],
+        e = [R[i * 3], R[i * 3 + 1], R[i * 3 + 2]];
+      seatSkirt(o, e);
+      P.set(o, i * 3);
+      R.set(e, i * 3);
+    } else if (skirt) P[i * 3 + 1] -= 0.25;
     const t = c[i * 4 + 3],
       u = t ? colours[t - 1] : [1, 1, 1];
     for (let r = 0; r < 3; r++) C[i * 3 + r] = Math.pow(c[i * 4 + r] / 255, 2.2) * u[r];
@@ -73,6 +82,7 @@ export function bakePose(m, clip, colours, noHead) {
 }
 
 /* ---------- walls, trunks and vehicles you cannot pass through ---------- */
+const YARD = { w: 0.01, k: 'lane' }; // stands in for a road on the way out of a yard
 export class Solids {
   constructor(list, trunks) {
     this.t = trunks;
@@ -87,11 +97,12 @@ export class Solids {
         }
     });
   }
-  push(p, r) {
-    // p {x,y}: moves p out of anything solid, returns how hard it hit
+  push(p, r, foot) {
+    // p {x,y}: moves p out of anything solid, returns how hard it hit; steps and temple floors stop only vehicles
     let hit = 0;
     const z0 = -p.y;
     for (const s of this.c.get(Math.floor(p.x / 14) * 4096 + Math.floor(z0 / 14)) || []) {
+      if (foot ? s.ride : s.foot) continue;
       const dx = p.x - s.x,
         dz = -p.y - s.z,
         lx = dx * s.c - dz * s.s,
@@ -126,13 +137,14 @@ export class Solids {
         }
     return hit;
   }
-  clear(x0, y0, x1, y1, r) {
+  clear(x0, y0, x1, y1, r, foot) {
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.5);
     for (let i = 1; i <= n; i++) {
       const t = i / n,
         x = x0 + (x1 - x0) * t,
         y = y0 + (y1 - y0) * t;
       for (const s of this.c.get(Math.floor(x / 14) * 4096 + Math.floor(-y / 14)) || []) {
+        if (foot ? s.ride || (s.thin && foot < 2) : s.foot) continue;
         const dx = x - s.x,
           dz = -y - s.z;
         if (Math.abs(dx * s.c - dz * s.s) < s.w + r && Math.abs(dx * s.s + dz * s.c) < s.d + r) return (i - 1) / n;
@@ -239,8 +251,21 @@ export class Ways {
 }
 
 export class Rider {
-  constructor(scene, models, roads, solids, life, vmat, canals) {
+  constructor(scene, models, roads, solids, life, vmat, canals, floors = []) {
     Object.assign(this, { scene, roads, solids, life, canals });
+    this.floors = new Map(); // temple platforms and steps, for people on foot
+    for (const f of floors) {
+      const r = Math.hypot(f.w, f.d);
+      for (let X = Math.floor((f.x - r) / 14); X <= Math.floor((f.x + r) / 14); X++)
+        for (let Z = Math.floor((f.z - r) / 14); Z <= Math.floor((f.z + r) / 14); Z++) {
+          const k = X * 4096 + Z;
+          this.floors.has(k) || this.floors.set(k, []);
+          this.floors.get(k).push(f);
+        }
+    }
+    this.park = null; // the vehicle you got down from
+    this.up = null; // on the water tank's stair or roof
+    this.arm = 0;
     this.x = this.y = 0;
     this.ry = 0;
     this.v = 0;
@@ -365,6 +390,12 @@ export class Rider {
       scene.add(s);
     }
     this.me = life.agent('man', { clip: 'stand', c1: lin(0x3d6a7c), c2: lin(0x3b4152), s: 1, ph: 0 });
+    // whoever was riding is the one who walks
+    this.mes = {
+      scooter: this.me,
+      bullet: life.agent('man', { c1: lin(0xe6e0d0), c2: lin(0x2f3a52), s: 1, ph: 0 }),
+      tractor: life.agent('dada', { c1: lin(0xd8432e), c2: [1, 1, 1], c3: [1, 1, 1], s: 1, ph: 0 }),
+    };
   }
   place(x, y, ry) {
     this.x = x;
@@ -374,6 +405,8 @@ export class Rider {
     this.h = this.roads.ground(x, y).y;
     this.look.x = this.look.y = 0;
     this.camInit = false;
+    this.up = null;
+    this.halt = 0;
   }
   toRoad(id, s, dir = 1, lane = 1) {
     const r = this.roads.by[id],
@@ -385,6 +418,9 @@ export class Rider {
     this.mode = m;
     this.v = 0;
     this.camInit = false;
+    this.park = null;
+    this.halt = 0;
+    if (m === 'walk') this.me = this.mes.scooter;
   }
   canalAt(x, y) {
     // metres from the nearest canal's inner edge; negative = in the canal
@@ -400,13 +436,127 @@ export class Rider {
       }
     return best;
   }
+  floorAt(x, y) {
+    let o = null;
+    for (const f of this.floors.get(Math.floor(x / 14) * 4096 + Math.floor(-y / 14)) || []) {
+      const dx = x - f.x,
+        dz = -y - f.z,
+        lx = dx * f.c - dz * f.s,
+        lz = dx * f.s + dz * f.c;
+      if (Math.abs(lx) > f.w || Math.abs(lz) > f.d) continue;
+      const h = f.yb + ((f.yf - f.yb) * (lz + f.d)) / (2 * f.d);
+      if (!o || h > o.y) o = { y: h, top: f.top };
+    }
+    return o;
+  }
   land(x, y) {
     const g = this.roads.ground(x, y);
+    if (this.mode === 'walk') {
+      const f = this.floorAt(x, y);
+      if (f) {
+        g.y = Math.max(g.y, f.y);
+        g.top = f.top;
+        return g;
+      }
+    }
     if (!g.on) {
       const d = this.canalAt(x, y);
       if (d < 12.6) g.y = Math.max(g.y, H(x, y) + (d < 6.4 ? 2.95 : (2.95 * (12.6 - d)) / 6.2));
     } else if (g.h.r.med && Math.abs(g.h.lat) < 1.2 && onMedian(g.h.r, g.h.s)) g.y += 0.22;
     return g;
+  }
+  // can a walker stand here? (people who sit or stand still count too)
+  room(x, y, r) {
+    if (this.solids.push({ x, y }, r, 1) > 0.01) return false;
+    for (const q of this.life.near) if (q.fix && Math.hypot(q.x - x, q.y - y) < r + (q.k === 'cow' || q.k === 'buffalo' || q.k === 'camel' ? 0.75 : 0.32)) return false;
+    const w = depth(x, y) > 0.1 || this.canalAt(x, y) < 0.7;
+    return !w || this.roads.ground(x, y).on;
+  }
+  open(x0, y0, x1, y1, r) {
+    const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.25);
+    for (let i = 1; i <= n; i++) if (!this.room(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, r)) return false;
+    return true;
+  }
+  // on foot, out of a temple or a yard: a way round walls and through doors towards x1, y1, up to 45 m at a time
+  wayOut(x0, y0, x1, y1) {
+    const G = 0.25,
+      N = 360, // cells each way
+      R = 0.37,
+      at = k => [x0 + ((k % N) - N / 2) * G, y0 + (((k / N) | 0) - N / 2) * G],
+      D = new Float32Array(N * N).fill(1e9),
+      P = new Int32Array(N * N).fill(-1),
+      F = new Uint8Array(N * N),
+      C = new Uint8Array(N * N),
+      ti = N / 2 + (x1 - x0) / G,
+      tj = N / 2 + (y1 - y0) / G,
+      s = (N / 2) * N + N / 2,
+      rest = k => Math.hypot((k % N) - ti, ((k / N) | 0) - tj),
+      free = k => {
+        if (!F[k]) {
+          const [x, y] = at(k);
+          F[k] = this.room(x, y, Math.hypot(x - x0, y - y0) < 0.8 ? 0.33 : R) ? 2 : 1;
+        }
+        return F[k] === 2;
+      },
+      Q = [], // open cells, in buckets by length
+      add = k => {
+        const b = Math.round(D[k] + rest(k) * 1.15);
+        (Q[b] = Q[b] || []).push(k);
+        return b;
+      };
+    D[s] = 0;
+    F[s] = 2;
+    let end = -1,
+      left = 26000; // give up rather than hold up the picture
+    for (let b = add(s); b < Q.length && end < 0 && left > 0; b++)
+      while (Q[b] && Q[b].length) {
+        const k = Q[b].pop(),
+          i = k % N,
+          j = (k / N) | 0;
+        if (C[k]) continue;
+        C[k] = 1;
+        if (rest(k) < 3 || i < 3 || j < 3 || i > N - 4 || j > N - 4) {
+          end = k;
+          break;
+        }
+        if (--left < 0) break;
+        for (let a = -1; a < 2; a++)
+          for (let c = -1; c < 2; c++) {
+            const n = k + a + c * N,
+              d = D[k] + (a && c ? 1.414 : 1);
+            if ((!a && !c) || d >= D[n] - 0.01 || !free(n)) continue;
+            D[n] = d;
+            P[n] = k;
+            b = Math.min(b, add(n));
+          }
+      }
+    if (end < 0) return null;
+    const o = [];
+    for (let k = end; k >= 0; k = P[k]) o.push(at(k));
+    o.reverse();
+    // keep only the corners
+    const w = [];
+    for (let i = 0; i < o.length - 1; ) {
+      let j = Math.min(o.length - 1, i + 60);
+      while (j > i + 1 && !this.open(...o[i], ...o[j], R)) j--;
+      w.push(o[j]);
+      i = j;
+    }
+    return w;
+  }
+  // the whole way out to the road, as path points; null when there is none
+  toWay(p) {
+    let x = this.x,
+      y = this.y;
+    const o = [{ x, y, r: YARD, i: 0 }];
+    for (let n = 0; n < 5 && !this.open(x, y, p.x, p.y, 0.35); n++) {
+      const w = this.wayOut(x, y, p.x, p.y);
+      if (!w || !w.length) return null;
+      for (const [X, Y] of w) o.push({ x: X, y: Y, r: YARD, i: 0 });
+      [x, y] = w[w.length - 1];
+      if (Math.hypot(p.x - x, p.y - y) < 1.5) break;
+    }
+    return o;
   }
   goTo(list, done) {
     this.auto = { list, i: 0, k: 0, path: null, wait: 0, done };
@@ -430,6 +580,17 @@ export class Rider {
         return { go: 0, stop: 1, turn: 0 };
       }
       A.path = this.ways.route(this.x, this.y, t.x, t.y);
+      const p0 = A.path[0];
+      if (this.mode === 'walk' && Math.hypot(p0.x - this.x, p0.y - this.y) > 1.5) {
+        const w = this.toWay(p0);
+        if (w) A.path.unshift(...w);
+        else {
+          // a closed yard: start from the road
+          const h = this.roads.near(p0.r, p0.x, p0.y);
+          this.toRoad(p0.r.id, h.s, 1);
+          this.auto = A;
+        }
+      }
       A.k = 0;
       A.rem = 0;
       for (let i = 1; i < A.path.length; i++) A.rem += Math.hypot(A.path[i].x - A.path[i - 1].x, A.path[i].y - A.path[i - 1].y);
@@ -498,7 +659,7 @@ export class Rider {
           )
         : base + meet;
     this.ov = this.ov === undefined ? base : this.ov + clamp(goal - this.ov, -1.6 * dt, 1.6 * dt);
-    const la = 3.6 + Math.abs(this.v) * 0.75,
+    const la = P[k].r === YARD ? 0.75 : 3.6 + Math.abs(this.v) * 0.75, // close behind the corners on the way out of a yard
       pt = s => {
         let i = k,
           r = s + r0;
@@ -539,6 +700,16 @@ export class Rider {
     };
     for (const q of this.life.near) if (!q.fix || q.k !== 'man') ahead(q.x, q.y, q.k === 'cow' || q.k === 'buffalo' ? 1.0 : 0.45, 1.2);
     for (const q of this.life.V) if (q.d < 30 && q.road === rd) ahead(q.x, q.y, 1.1, q.v);
+    if (this.mode === 'walk') {
+      // no way on for a while: look for another one
+      A.t = (A.t || 0) + dt;
+      if (!A.px || Math.hypot(this.x - A.px, this.y - A.py) > 0.7) [A.px, A.py, A.t] = [this.x, this.y, 0];
+      else if (A.t > 3.5) {
+        A.t = 0;
+        A.path = null;
+        return { go: 0, stop: 0, turn: 0 };
+      }
+    }
     const turn = clamp(-a * 1.9, -1, 1);
     A.slow = this.mode !== 'walk' && want > 0.5 && Math.abs(this.v) < 0.32 ? (A.slow || 0) + dt : 0;
     if (A.slow > 1.5) {
@@ -549,8 +720,9 @@ export class Rider {
     return { go: clamp((want - this.v) * 0.9, 0, 1), stop: clamp((this.v - want - 0.4) * 0.5, 0, 1), turn };
   }
   update(dt) {
+    if (this.up) return this.foot.aloft(dt);
     const S = SPEC[this.mode],
-      I = this.auto ? this.steerAuto(dt) : this.in,
+      I = this.halt ? { go: 0, stop: Math.abs(this.v) > 0.15 ? 1 : 0, turn: this.in.turn } : this.auto ? this.steerAuto(dt) : this.in,
       walk = this.mode === 'walk';
     const g0 = this.land(this.x, this.y),
       on = g0.on;
@@ -574,14 +746,15 @@ export class Rider {
     this.x += s * this.v * dt;
     this.y += c * this.v * dt;
     const p = { x: this.x, y: this.y };
-    let hit = this.solids.push(p, S.rad);
+    let hit = this.solids.push(p, S.rad, walk);
     this.x = p.x;
     this.y = p.y;
     if (!this.auto || true) {
-      for (const q of this.life.V) {
+      for (const q of walk && this.park ? [...this.life.V, this.park] : this.life.V) {
         if (q.d > 40) continue;
-        const r = (q.kind === 'bus' || q.kind === 'truck' ? 1.5 : q.kind === 'bike' ? 0.5 : 1.0) + S.rad,
-          L = { bus: 4.2, truck: 3.4, tractor: 1.0, car: 1.3, jeep: 1.4, cart: 1.6 }[q.kind] || 0.4;
+        const k = q.kind || q.m,
+          r = (k === 'bus' || k === 'truck' ? 1.5 : k === 'bike' ? 0.5 : q === this.park && k !== 'tractor' ? 0.3 : 1.0) + S.rad,
+          L = { bus: 4.2, truck: 3.4, tractor: 1.0, car: 1.3, jeep: 1.4, cart: 1.6 }[k] || 0.4;
         for (const o of [-L, 0, L]) {
           const X = q.x + Math.sin(q.ry) * o,
             Y = q.y - Math.cos(q.ry) * o,
@@ -594,6 +767,7 @@ export class Rider {
         }
       }
       for (const q of this.life.near) {
+        if (q.board) continue;
         const big = q.k === 'cow' || q.k === 'buffalo' || q.k === 'camel',
           r = (big ? 0.75 : 0.32) + S.rad,
           d = Math.hypot(this.x - q.x, this.y - q.y);
@@ -659,6 +833,7 @@ export class Rider {
     const ty = Math.max(g.y, (gf + gb) / 2) + bob;
     this.h += (ty - this.h) * Math.min(1, dt * (walk ? 14 : 18));
     this.pit += (Math.atan2(gb - gf, ex * 2) + (walk ? 0 : -a * 0.006) + amp * 0.006 * Math.sin(t * 6.1) - this.pit) * Math.min(1, dt * 9);
+    if (this.halt && this.v < 0) this.v = 0;
     const lt = this.mode === 'scooter' || this.mode === 'bullet' ? clamp(Math.atan((this.v * yaw) / 9.81) * 0.95, -0.62, 0.62) : 0;
     this.lean += (lt - this.lean) * Math.min(1, dt * 7);
     this.rol += (Math.atan2(gr - gl, 1) + amp * 0.008 * Math.sin(t * 4.3) - this.rol) * Math.min(1, dt * 6);
@@ -670,9 +845,23 @@ export class Rider {
       sc = m === 'bullet' ? this.bu : this.sc,
       tr = this.tr,
       eye = this.view === 1;
-    this.sc.visible = m === 'scooter';
-    this.bu.visible = m === 'bullet';
-    tr.visible = m === 'tractor';
+    const pk = m === 'walk' ? this.park : null,
+      on = pk ? pk.m : m;
+    this.sc.visible = on === 'scooter';
+    this.bu.visible = on === 'bullet';
+    tr.visible = on === 'tractor';
+    if (pk) {
+      // left standing, two wheels on the side stand
+      const g = on === 'tractor' ? tr : on === 'bullet' ? this.bu : this.sc;
+      g.position.set(pk.x, pk.h, -pk.y);
+      g.rotation.set(pk.pit, pk.ry, on === 'tractor' ? pk.rol : 0, 'YXZ');
+      if (g.lean) {
+        g.lean.rotation.z = -0.13;
+        g.lean.position.y = 0;
+        g.steer.quaternion.setFromAxisAngle(g.ax, pk.st);
+      }
+      g.man.visible = g.arms.visible = false;
+    }
     if (m === 'scooter' || m === 'bullet') {
       sc.position.set(this.x, this.h, -this.y);
       sc.rotation.set(this.pit, this.ry, 0, 'YXZ');
@@ -696,9 +885,9 @@ export class Rider {
       tr.man.visible = !eye;
       tr.arms.visible = eye;
     }
-    if (m === 'walk' && !eye) {
+    if (m === 'walk' && (!eye || (this.up && this.up.on !== 'roof'))) {
       const w = Math.abs(this.v) > 0.12;
-      Object.assign(this.me, { x: this.x, y: this.y, h: this.h, ry: this.ry, clip: w ? 'walk' : 'stand', rate: 0 });
+      Object.assign(this.me, { x: this.x, y: this.y, h: this.h, ry: this.ry, clip: this.arm > 0 && !w ? 'bell' : w ? 'walk' : 'stand', rate: 0 });
       this.me.ph = w ? (this.odo / 1.42) % 1 : (U.uTime.value * 0.2) % 1;
       this.avatar = this.me;
     } else this.avatar = null;
@@ -743,7 +932,28 @@ export class Rider {
     }
     const sp = Math.abs(this.v);
     const ey1 = this.view === 1 && this.mode !== 'walk' ? (portrait ? 14 : 14) : 0;
+    if (this.up && this.up.on !== 'roof') {
+      // beside the winding stair, rising with the climber
+      const T = this.foot.tank,
+        k = clamp((this.h - T.y) / T.top, 0, 1),
+        w = Math.atan2(T.x - T.X, T.z - T.Z) + 1.25 - 0.75 * k - L.x,
+        D = portrait ? 6.6 : 5.6,
+        P = new V3(T.x + Math.sin(w) * D, this.h + 1.75 + L.y * 4, T.z + Math.cos(w) * D),
+        Q = new V3(this.x, this.h + 1.0, -this.y);
+      P.y = Math.max(P.y, this.roads.ground(P.x, -P.z).y + 0.6);
+      const e = this.camInit ? Math.min(1, dt * 4) : 1;
+      this.camP.lerp(P, e);
+      this.camL.lerp(Q, this.camInit ? Math.min(1, dt * 7) : 1);
+      this.camInit = true;
+      cam.fov += ((portrait ? 66 : 54) - cam.fov) * Math.min(1, dt * 2);
+      cam.position.copy(this.camP);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(this.camL);
+      cam.updateProjectionMatrix();
+      return;
+    }
     cam.fov += ((portrait ? 66 : 54) + ey1 + sp * (portrait ? 0.35 : 0.45) - cam.fov) * Math.min(1, dt * (this.camInit ? 2 : 30));
+    const g0 = this.mode === 'walk' && this.floorAt(this.x, this.y);
     if (this.view === 1) {
       const [ex, ey, ez] = S.eye,
         a = this.ry + -L.x,
@@ -762,7 +972,7 @@ export class Rider {
       );
       cam.rotateZ(r * 0.8);
       this.camInit = false;
-    } else if (this.view === 2 && !L.hold && !(L.t > 0)) {
+    } else if (this.view === 2 && !L.hold && !(L.t > 0) && !this.up && !g0) {
       L.x = L.y = 0;
       const q = (this.cine = this.cine || { t: 0 });
       q.t -= dt;
@@ -809,12 +1019,23 @@ export class Rider {
         el = clamp(0.0 + L.y, -0.35, 0.9),
         X = this.x - Math.sin(a) * back * Math.cos(el),
         Y = this.y + Math.cos(a) * back * Math.cos(el),
-        k = this.solids.clear(this.x, this.y, X, Y, 0.35),
+        k = this.up ? 1 : this.solids.clear(this.x, this.y, X, Y, 0.35, this.mode === 'walk'),
         X2 = this.x + (X - this.x) * Math.max(k, 0.22),
         Y2 = this.y + (Y - this.y) * Math.max(k, 0.22),
-        base = Math.max(this.land(X2, Y2).y + 0.5, this.h + hh * (k < 1 ? 1 + (1 - k) * 0.55 : 1) + Math.sin(el) * back);
+        lb = this.land(X2, Y2);
+      let base = Math.max(lb.y + 0.5, this.h + hh * (k < 1 ? 1 + (1 - k) * 0.55 : 1) + Math.sin(el) * back);
+      // under a temple roof the view stays below the ceiling
+      if (g0 && g0.top) base = Math.min(base, g0.top - 0.22);
       const P = new V3(X2, base, -Y2),
         T = new V3(this.x + Math.sin(a) * 2.2, this.h + ly + 0.15 + Math.max(0, -L.y - 0.2) * 8, -(this.y - Math.cos(a) * 2.2));
+      if (g0 && g0.top) {
+        // and looks past your shoulder at the shrine
+        const o = 0.62;
+        P.x -= Math.cos(a) * o;
+        P.z += Math.sin(a) * o;
+        T.x -= Math.cos(a) * o;
+        T.z += Math.sin(a) * o;
+      }
       if (!this.camInit) {
         this.camP.copy(P);
         this.camL.copy(T);

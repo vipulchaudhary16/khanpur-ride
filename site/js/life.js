@@ -1,5 +1,6 @@
 // Everything that moves by itself: villagers, animals, traffic, birds, flags.
 import { THREE, H, U, patch, depthMat, b64 } from './core.js';
+import { morePoses } from './pose.js';
 const { Vector3: V3, Matrix4, Quaternion, Color } = THREE;
 const lin = h => {
     const c = new Color(h);
@@ -63,7 +64,7 @@ class Kind {
       this.at[a] = b;
     }
     this.mlo = m.lo;
-    const q = b64((top || m).m, Int16Array),
+    const q = (top || m).q || b64((top || m).m, Int16Array),
       F = q.length / 192,
       T = new Float32Array(48 * 4 * F);
     for (let i = 0; i < q.length; i++) T[i] = q[i] / 8192;
@@ -277,6 +278,7 @@ export class Life {
     this.roads = roads;
     this.q = q;
     this.K = {};
+    morePoses(models.crowd);
     const caps = { man: 40, rider: 2, dada: 26, woman: 26, panihari: 12, kid: 22, cow: 30, buffalo: 34, camel: 6, goat: 34, dog: 12, mor: 10 };
     this.Q = {};
     for (const m of models.crowd) {
@@ -350,12 +352,12 @@ export class Life {
     }
     for (const te of bl('temple'))
       for (let i = 0; i < 4; i++) {
-        const [x, y] = loc(te, -2 + i * 1.3, 8.4);
+        const [x, y] = loc(te, [-3.6, -2.4, 2.3, 3.5][i], 8.4 - (i % 2) * 0.5); // the steps stay free
         this.put(pick(['woman', 'dada', 'man']), x, y, te.r + Math.PI, 'stand');
       }
     for (const te of [...bl('mandir'), ...bl('goga'), ...bl('dehri')])
       for (let i = 0; i < 2; i++) {
-        const [x, y] = loc(te, -0.6 + i * 1.3, te.d / 2 + 2.2 + i * 0.5);
+        const [x, y] = loc(te, i ? 2.3 : -2.1, te.d / 2 + 2.2 + i * 0.5);
         this.put(pick(['woman', 'dada', 'man']), x, y, te.r + Math.PI, 'stand');
       }
     const bs = bl('shelter')[0];
@@ -703,6 +705,13 @@ export class Life {
         const g = (me.s - v.s) * v.dir;
         if (g > -5 && g < 32) off += v.dir * 0.85;
       } // gives way on narrow roads
+      // goes round a vehicle you left standing on the road
+      if (me && me.park && me.park.road === r) {
+        const g = (me.park.s - v.s) * v.dir,
+          o = -me.park.lat,
+          w = (me.park.m === 'tractor' ? 2.4 : 1.9) + (v.kind === 'bus' || v.kind === 'truck' ? 0.7 : 0);
+        if (g > -6 && g < 34 && Math.abs(off - o) < w) off = Math.abs(o + w) < Math.abs(o - w) ? o + w : o - w;
+      }
       // slow down behind others and behind the rider
       for (const o of this.V)
         if (o !== v && o.road === r && o.dir === v.dir) {

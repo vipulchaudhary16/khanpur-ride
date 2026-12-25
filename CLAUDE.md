@@ -12,7 +12,7 @@ Ask Vipul for these. Never make them up.
 
 - The domain, and where its DNS is managed. Then fill in `YOUR-DOMAIN` in `site/index.html` and deploy.
 - Where his house really stands ("My house" is at a made-up spot on the farm track), and whether the Goga Maharaj temple on the village road is the one he means (its wall carries the name; Google also marks a "Goga Temple" further east).
-- Photos of the Shiv temple itself (only its pink gate is known), the Shenal Mataji and Naklang temples, the samadhi and the anganwadi. Their looks are guesses.
+- Photos of the Shiv temple itself (only its pink gate is known), the Shenal Mataji and Naklang temples, the samadhi and the anganwadi. Their looks are guesses. So is the inside of every temple, and the water tank's stair.
 - How it runs on a real phone. It has only been tested at phone size in a computer browser.
 
 ## Real and guessed
@@ -30,7 +30,7 @@ Ask Vipul for these. Never make them up.
   - No pictures exist for the expressway, field track, pond track, pond bank, farm track, Naklang road, north lane, the south-west lane, the lane into Bhajanpuri, most of South street, or the Naklang and Shenal Mataji temples. Vipul said to leave roads without pictures as they are.
   - Look only: never save its pictures into the project or measure positions from it.
   - Company adverts and phone numbers seen there are replaced with made-up plain boards. Keep it so.
-- Guesses: all other houses, fields, trees, the anganwadi's spot, the back of the school, "My house".
+- Guesses: all other houses, fields, trees, the anganwadi's spot, the back of the school, "My house", everything inside the temples, where their bells hang, the tank's stair and roof, and the people who ask for a lift.
 
 Keep the wording under settings, "What is real here, and credits", true when something changes. Both credits must stay: the Government Open Data License – India and "© OpenStreetMap contributors" (Open Database License).
 
@@ -41,11 +41,13 @@ Keep the wording under settings, "What is real here, and credits", true when som
 | `site/index.html` | all screens and styles |
 | `site/js/main.js` | start-up, frame loop, buttons, map, tour stops (`TOUR`, `STOP`, `lookAt`), picture quality (`LOW` for touch screens, `HIGH` for others) |
 | `site/js/core.js` | loading, sky and light by hour, haze, shadows, ground height `H(x, y)`, water depth `depth(x, y)`, both from `site/tex/relief.png` |
-| `site/js/build.js` | houses and landmarks, one builder per type: `T.temple`, `T.mandir` (small temples, colours in `STONE`), `T.vijay`, `T.panchayat`, `T.dairy`, `T.school`, `T.home` and so on. A new type also needs a roof colour in `RC` in `map/ground.py` |
+| `site/js/build.js` | houses and landmarks, one builder per type: `T.temple`, `T.mandir` (small temples, colours in `STONE`), `T.vijay`, `T.panchayat`, `T.dairy`, `T.school`, `T.home` and so on. A new type also needs a roof colour in `RC` in `map/ground.py`. `FEET` collects what matters on foot: `floors` (steps and platforms), `walls`, `bells`, `tank`. Solids marked `ride` stop only vehicles, `foot` only walkers, `thin` don't block the camera on foot |
 | `site/js/world.js` | land, roads, canal, water, crops, trees, poles, street lamps |
 | `site/js/life.js` | people, animals, traffic, birds |
 | `site/js/bullet.js` | the shape of the Bullet |
-| `site/js/ride.js` | speeds and handling of each vehicle (`SPEC`), riding, walking, collisions, self-riding, the three cameras, looking around (`look`; the drag and touchpad input is `peek` in `main.js`) |
+| `site/js/foot.js` | getting down and on (`getDown`, `getOn`), bells, the tank climb (`climb`, `aloft`, `descend`), lifts: where people wait (`WAIT`), where they go (`GOALS`), how they sit (`SEAT`). `acts()` lists the buttons that fit right now |
+| `site/js/pose.js` | extra poses for people: raised hand, ringing, sitting behind |
+| `site/js/ride.js` | speeds and handling of each vehicle (`SPEC`), riding, walking, collisions (`Solids`), finding the way out of a yard on foot (`toWay`), self-riding, the three cameras, looking around (`look`; the drag and touchpad input is `peek` in `main.js`) |
 | `site/js/sound.js` | every sound, made in the browser (the Bullet's beat is `thumper` and `bullet`). `mute(false)` stops the audio engine |
 | `site/data/village.json` | the layout: roads `roads` (`med` = stretches with a middle strip, `sand` = metres after which tar turns to sand), buildings `b`, named places `places`, fields, trees, ponds `waters`, `canals` (`hw` = half width), bridges (`br` on a road, metres along it), `walls` (`k` = `posts`, `block`, `old`, `brick` or `gate`, `sg` = painted board), `herd` |
 
@@ -69,7 +71,8 @@ The scripts need `pip install numpy shapely opencv-python-headless pillow`, and 
 - Serve `site/` and add these to the address: `?still` (no title screen, no motion), `&h=17.5` (hour, 8.75 to 18.4), `&x=&y=&r=` (where and which way), `&m=bullet`, `tractor` or `walk`, `&v=1` (view 0 to 2).
 - `KH` in the console holds everything: `KH.ride`, `KH.places`, `KH.R.info.render`.
 - Test both quality levels. `localStorage['khanpur.best']` is `true` or `false`.
-- After moving roads or buildings, let the full tour run once by scooter, Bullet and tractor, and check nobody gets stuck.
+- After moving roads or buildings, let the full tour run once by scooter, Bullet, tractor and on foot, and check nobody gets stuck.
+- After changing a temple or the tank, walk in and out, ring the bell, and climb up and down once.
 
 ## Not in this folder
 

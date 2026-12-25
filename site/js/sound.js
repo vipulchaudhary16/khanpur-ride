@@ -421,12 +421,12 @@ export class Sound {
       5,
     );
   }
-  bell(d = 1) {
+  bell(d = 1, f = 642) {
+    if (!this.c || !this.on) return;
     const c = this.c,
       t = c.currentTime + 0.03,
       g = this.voice(rnd(-0.3, 0.3), 0.2 * d, 1);
     g.gain.setValueAtTime(1, t);
-    const f = 642;
     for (const [m, a, k] of [
       [0.5, 0.35, 3.2],
       [1, 1, 2.6],
@@ -533,7 +533,7 @@ export class Sound {
     const q = places.goga;
     if (q && t > this.nt) {
       const e = Math.hypot(q.x - R.x, q.y - R.y);
-      if (e < 120) this.bell(Math.pow(1 - e / 120, 1.5));
+      if (e < 120) this.rung ? this.rung(Math.pow(1 - e / 120, 1.5)) : this.bell(Math.pow(1 - e / 120, 1.5));
       this.nt = t + rnd(3.5, 10);
     }
   }

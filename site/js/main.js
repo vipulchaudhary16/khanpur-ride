@@ -4,6 +4,7 @@ import { buildVillage, archMaterial, Mesher, L } from './build.js';
 import { Roads, buildLand, buildRoads, buildWater, buildCrops, buildPlants, buildPoles, buildGlow } from './world.js';
 import { Life } from './life.js';
 import { Rider, Solids, SPEC } from './ride.js';
+import { Foot } from './foot.js';
 import { Sound } from './sound.js';
 
 const $ = i => document.getElementById(i),
@@ -179,7 +180,7 @@ async function boot() {
   const env = environment(R, S),
     life = new Life(scene, village, models, roads, V, env.texture, q),
     solids = new Solids(V.solids, pl.trunks),
-    ride = new Rider(scene, models, roads, solids, life, life.vmat, village.canals),
+    ride = new Rider(scene, models, roads, solids, life, life.vmat, village.canals, V.feet.floors),
     sound = new Sound();
   W = {
     R,
@@ -204,6 +205,11 @@ async function boot() {
     q,
     scale: 1,
   };
+  W.foot = new Foot(scene, { ride, life, roads, solids, sound, places: W.places, feet: V.feet, crowd: models.crowd, stopFor, say });
+  W.foot.changed = shown;
+  // the bell that rings by itself at Goga Maharaj's temple swings too
+  const gb = W.foot.bells.find(b => Math.hypot(b.x - W.places.goga?.x, -b.z - W.places.goga?.y) < 12);
+  if (gb) sound.rung = d => W.foot.ring(gb, d, { x: gb.x - 1, y: -gb.z });
   window.KH = W;
   W.beam = buildGlow(scene, lamps, roads);
   ui();
@@ -221,6 +227,10 @@ async function boot() {
       if (!o || o.x === undefined) return;
       mode(o.m);
       ride.place(o.x, o.y, o.r);
+      if (o.p) {
+        ride.park = { ...o.p, road: null };
+        ride.me = ride.mes[o.p.m];
+      }
       setHour(o.h);
       view(o.v | 0);
       if (o.play) {
@@ -230,7 +240,13 @@ async function boot() {
         addEventListener('pointerdown', () => W.sound.start(), { once: true });
       }
     },
-    now = () => ({ x: ride.x, y: ride.y, r: ride.ry, m: ride.mode, h: W.hour, v: ride.view, play: W.play });
+    now = () => {
+      // from the top of the tank you come back at its foot
+      const { park: p, up } = ride,
+        T = V.feet.tank,
+        at = up ? { x: T.x, y: -T.z - 2 } : ride;
+      return { x: at.x, y: at.y, r: ride.ry, m: ride.mode, h: W.hour, v: ride.view, play: W.play, p: p && { ...p, road: 0 } };
+    };
   // reload and come back to the same spot
   W.again = () => {
     store.set('back', { ...now(), t: Date.now() });
@@ -508,6 +524,7 @@ export function step(dt) {
     ride.v = 0;
     ride.pose(dt);
   }
+  W.foot.update(dt);
   {
     const b = W.beam,
       s = Math.sin(ride.ry),
@@ -530,6 +547,7 @@ export function step(dt) {
     v: Math.abs(ride.v),
     road: ride.road,
     lat: ride.latr,
+    park: ride.park,
     avatar: W.play || W.still ? ride.avatar : null,
   });
   pl.update(e.x, e.y);
@@ -679,10 +697,17 @@ function say(big, small = '', t = 3.4) {
   msgT = t;
 }
 function autoTo(ids, text) {
+  if (W.ride.up) return say('પહેલા નીચે ઊતરો', 'Climb down from the tank first');
+  const L = W.foot.lift;
+  if (L && ids === TOUR) {
+    // with somebody on the back seat, take them where they want to go
+    ids = [L.to.id];
+    text = [L.to.gu + ' તરફ', 'Taking them to ' + L.to.en];
+  }
   const A = ids.filter(i => W.places[i]).map(i => ({ ...stopFor(W.places[i]), wait: 5.5, look: lookAt(i) }));
   W.ride.goTo(A, () => {
     setAuto(false);
-    say('Tour finished', 'Take the handlebar or pick a place on the map');
+    if (ids === TOUR || performance.now() - (W.foot.dropped || -1e9) > 9000) say(ids === TOUR ? 'Tour finished' : 'We are here', 'Take over, or pick a place on the map');
   });
   W.ride.auto.at = t => {
     const p = W.places[t.id];
@@ -699,14 +724,64 @@ function setAuto(on) {
   if (!on) W.ride.auto = null;
 }
 function mode(m) {
+  if (m === 'walk' && W.foot.lift) W.foot.drop();
   W.ride.setMode(m);
-  document.body.dataset.mode = m;
-  for (const b of document.querySelectorAll('[data-m]')) b.setAttribute('aria-pressed', b.dataset.m === m);
   store.set('mode', m);
+  shown();
+}
+// the buttons that belong to how you travel now
+function shown() {
+  const m = W.ride.mode;
+  if (W.foot.lift) W.foot.seat();
+  document.body.dataset.mode = m;
+  document.body.classList.toggle('lift', !!W.foot.lift);
+  for (const b of document.querySelectorAll('[data-m]')) b.setAttribute('aria-pressed', b.dataset.m === m);
   const w = m === 'walk';
-  $('ride').textContent = w ? 'Start walking' : 'Start riding';
-  $('tour').textContent = w ? 'Walk for me' : 'Ride for me';
+  if ($('ride')) {
+    // gone in ?still
+    $('ride').textContent = w ? 'Start walking' : 'Start riding';
+    $('tour').textContent = w ? 'Walk for me' : 'Ride for me';
+  }
   if (!W.ride.auto) setAuto(false);
+}
+// what can be done right here: up to two buttons above the pedals
+let actK = '';
+function acts() {
+  const L = W.foot.acts(),
+    k = L.map(a => a.id).join();
+  if (k === actK) return;
+  actK = k;
+  const box = $('acts');
+  box.innerHTML = '';
+  L.forEach((a, i) => {
+    const b = document.createElement('button');
+    b.textContent = a.t;
+    b.dataset.a = a.id;
+    if (a.alt) b.className = 'alt';
+    b.onclick = () => {
+      if (W.ride.auto) setAuto(false);
+      a.run();
+      acts();
+    };
+    box.append(b);
+  });
+}
+const act = alt => {
+  const a = W.foot.acts().find(a => !!a.alt === alt);
+  if (!a) return;
+  if (W.ride.auto) setAuto(false);
+  a.run();
+  acts();
+};
+// where the passenger wants to go, how far and which way
+function trip() {
+  const L = W.foot.lift,
+    r = W.ride;
+  if (!L) return;
+  const d = Math.max(0, Math.round(W.foot.left() / 10) * 10),
+    t = `${d} m · ${L.to.gu}`;
+  if ($('tripT').textContent !== t) $('tripT').textContent = t;
+  $('tripA').style.transform = `rotate(${(r.ry - Math.atan2(L.stop.x - r.x, r.y - L.stop.y)).toFixed(2)}rad)`;
 }
 function view(v) {
   W.ride.view = v;
@@ -759,6 +834,8 @@ function hud(dt) {
   }
   mini();
   me();
+  acts();
+  trip();
 }
 const mapI = new Image();
 mapI.src = './tex/map.webp';
@@ -853,6 +930,37 @@ function mini() {
   c.rotate(Math.PI + r.ry);
   if (mapI.complete && mapI.width)
     c.drawImage(mapI, (mx(r.x) * EXT.size - z) * k, (my(r.y) * EXT.size - z) * k, 2 * z * k, 2 * z * k, -S * 0.75, -S * 0.75, S * 1.5, S * 1.5);
+  // the vehicle you left, people waiting for a lift, and where the passenger gets down
+  const f = S * 0.75 / z,
+    mark = (x, y, col, R, icon) => {
+      const X = (x - r.x) * f,
+        Y = (r.y - y) * f,
+        d = Math.hypot(X, Y),
+        e = S * 0.42;
+      if (d > e && !icon) return;
+      const k = Math.min(1, e / (d || 1));
+      c.save();
+      c.translate(X * k, Y * k);
+      c.rotate(-Math.PI - r.ry);
+      c.beginPath();
+      c.arc(0, 0, R, 0, 7);
+      c.fillStyle = col;
+      c.fill();
+      c.lineWidth = S * 0.012;
+      c.strokeStyle = '#2a1408';
+      c.stroke();
+      if (icon !== 1 && icon) {
+        c.scale(R / 17, R / 17);
+        c.translate(-12, -12.5);
+        c.lineWidth = 2.6;
+        c.lineCap = c.lineJoin = 'round';
+        c.stroke(new Path2D(icon));
+      }
+      c.restore();
+    };
+  if (r.mode !== 'walk' && !W.foot.lift) for (const s of W.foot.spots) s.a && mark(s.x, s.y, '#fff3dc', S * 0.03);
+  if (W.foot.lift) mark(W.foot.lift.stop.x, W.foot.lift.stop.y, '#ff5a36', S * 0.045, 1);
+  if (r.park) mark(r.park.x, r.park.y, '#fff3dc', S * 0.075, ICON[r.park.m]);
   c.restore();
   badge(c, S / 2, S / 2, S * 0.115);
 }
@@ -880,6 +988,25 @@ function map() {
   g.fillRect(0, 0, w, h);
   g.imageSmoothingQuality = 'high';
   g.drawImage(mapI, px(EXT.x0), py(EXT.y1), EXT.size * sc, EXT.size * sc);
+  if (W.ride.park) {
+    // the vehicle you got down from
+    const p = W.ride.park;
+    g.save();
+    g.translate(px(p.x), py(p.y));
+    g.beginPath();
+    g.arc(0, 0, 14, 0, 7);
+    g.fillStyle = '#fff3dc';
+    g.fill();
+    g.lineWidth = 2;
+    g.strokeStyle = '#2a1408';
+    g.stroke();
+    g.scale(0.85, 0.85);
+    g.translate(-12, -12.5);
+    g.lineWidth = 2.2;
+    g.lineCap = g.lineJoin = 'round';
+    g.stroke(new Path2D(ICON[p.m]));
+    g.restore();
+  }
   // markers, each with its name where there is room for it
   const box = $('pins');
   box.innerHTML = '';
@@ -1174,6 +1301,8 @@ function ui() {
     keys();
     if (e.code === 'KeyC') $('cam').click();
     if (e.code === 'KeyH') horn();
+    if (e.code === 'KeyE') act(false);
+    if (e.code === 'KeyF') act(true);
     if (e.code === 'KeyM') sheet($('mapS').classList.contains('on') ? null : 'mapS');
     if (e.code === 'Escape') sheet(null);
   });

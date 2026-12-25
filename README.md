@@ -7,6 +7,16 @@ It is plain HTML and JavaScript, so there is nothing to install or build.
 - `site/` is the website, and the only folder that gets uploaded (10 MB).
 - `map/` has the scripts that lay out the village. You need it only to move houses, lanes or signboards.
 
+## What you can do
+
+- **Ride:** scooter, Bullet or tractor, or let it ride for you.
+- **Get down:** press "Get down" when slow, walk anywhere, then come back and press "Get on". The small map shows where the vehicle stands.
+- **Temples:** walk up the steps and in, and ring the bell.
+- **Water tank:** walk to the stair, climb up and look over the village.
+- **Give a lift:** stop beside a person with a raised hand (white dots on the small map), then take them where they ask. "Ride for me" goes there by itself.
+
+On a computer, E does the yellow button and F gets down or on.
+
 ## See it on your computer
 
 ```
@@ -65,7 +75,7 @@ Copy everything inside `site/` to the web folder. Turn on HTTPS, and gzip for `.
 
 - **Sound:** the speaker button mutes everything, and the page remembers it. On a computer, press N.
 - **Full screen on a phone:** open the site, then choose "Add to Home Screen" in the browser menu.
-- **What is real:** the highway, the village road, the Tharad–Nagla road, both canals, the expressway and the talav's shape. Lanes, landmarks and the main street are placed by eye from photos and street views. Most other houses, the fields and trees are guesses. The page says so under settings.
+- **What is real:** the highway, the village road, the Tharad–Nagla road, both canals, the expressway and the talav's shape. Lanes, landmarks and the main street are placed by eye from photos and street views. Most other houses, the fields and trees, the insides of the temples and the tank's stair are guesses. The page says so under settings.
 - **"My house":** the map shows a house marked મારું ઘર, drawn from a house plan. To take it out, see `CLAUDE.md`.
 - **Picture label:** most pictures (not the WhatsApp picture, ground, map or signboards) carry Content Credentials, a hidden label (about 6 KB each) saying Claude provided the file. Visitors don't see it, but some apps can read it.
 - **Credits:** keep the credits text in the settings screen. The licences of the road data and of OpenStreetMap ask for it.
