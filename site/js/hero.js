@@ -38,8 +38,9 @@ const mul = (A, B) => {
   I3 = X(0);
 
 /* ---------- bodies ---------- */
-// bones: 0 hips, 1 belly, 2 chest, 3 head, 4-6 left arm (+x), 7-9 right arm, 10-12 left leg, 13-15 right leg; the girl also has 16-18 plait, 19 hem
-const UP = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14, 3, 16, 17, 0];
+// bones: 0 hips, 1 belly, 2 chest, 3 head, 4-6 left arm (+x), 7-9 right arm, 10-12 left leg, 13-15 right leg; the girl also has 16-18 end of the odhni, 19-28 ghaghro, all round
+const RING = 10,
+  UP = [-1, 0, 1, 2, 2, 4, 5, 2, 7, 8, 0, 10, 11, 0, 13, 14, 2, 16, 17, ...Array(RING).fill(0)];
 function open(m) {
   const p = b64(m.p, Int16Array),
     c = b64(m.c, Uint8Array),
@@ -714,10 +715,15 @@ function seat(J, f, Jf, { lean = 0, elbow = 0, down = 0, back = 0, grip = [0, 0,
 }
 
 /* ---------- the girl ---------- */
-const KURTI = [196, 40, 92],
+// dressed as around Tharad: a wide ghaghro with worked bands and little mirrors, a blouse, and a dotted odhni over the head
+const GHAGHRO = [134, 16, 44],
+  BLOUSE = [16, 104, 84],
+  ODHNI = [226, 58, 34],
   GOLD = [226, 172, 66],
-  LEGGING = [240, 226, 196],
-  DUPATTA = [246, 178, 52],
+  GREEN = [22, 122, 84],
+  CREAM = [250, 236, 200],
+  GLASS = [226, 238, 246],
+  SILVER = [186, 192, 204],
   HAIR = [22, 15, 13];
 function girlBody(woman, man) {
   const W = open(woman),
@@ -745,23 +751,23 @@ function girlBody(woman, man) {
       p = add(p, [o[0] + d[0] * kx + d[1] * sh[0], o[1] + d[1] * ky, o[2] + d[2] * kz + d[1] * sh[1]], v.w[b]);
     }
     v.p = p;
-    v.c = dye(v, LEGGING);
+    v.c = v.p[1] < 0.4 ? SKIN : GHAGHRO.map(q => q >> 1);
     v.g = 0;
   }
   for (const v of legs.v) {
-    // slimmer where the kurti hides them
+    // slimmer where the ghaghro hides them
     const h = v.p[0] > 0 ? 10 : 13,
       k = 1 - 0.4 * ease(0.44, 0.6, v.p[1]),
       c = mix(J[h], J[h + 1], clamp((v.p[1] - J[h][1]) / (J[h + 1][1] - J[h][1]), 0, 1));
     v.p[0] = c[0] + (v.p[0] - c[0]) * k;
     v.p[2] = c[2] + (v.p[2] - c[2]) * k;
   }
-  const mojari = [12, 15].map(b => shoe(J[b], b, { z0: -0.06, z1: 0.178, wide: 0.039, high: 0.05, sole: 0.012, col: [150, 32, 50], base: [92, 56, 34], sock: LEGGING, up: [0.031, 0.034, 0.12], tip: 0.014 }));
+  const mojari = [12, 15].map(b => shoe(J[b], b, { z0: -0.06, z1: 0.178, wide: 0.039, high: 0.05, sole: 0.012, col: [150, 32, 50], base: [92, 56, 34], sock: SKIN, up: [0.031, 0.034, 0.12], tip: 0.014 }));
   const face = new Set(top_.v.filter(v => Math.max(...v.c) >= 40).map(spot));
   for (const v of top_.v) {
     const skin = v.g === 0,
       b = top(v);
-    if (v.g === 2 || (b === 1 && skin)) v.c = KURTI;
+    if (v.g === 2 || (b < 2 && skin)) v.c = BLOUSE;
     v.g = 0;
     // a little more hair on the head
     if (b === 3 && Math.max(...v.c) < 40 && v.p[1] > 1.42) {
@@ -783,10 +789,12 @@ function girlBody(woman, man) {
   // gold ends on the sleeves
   for (const a of [4, 7]) {
     const d = sub(J[a + 1], J[a]),
-      f = v => (share(v, [a, a + 1]) > 0.5 && v.c === KURTI ? dot(sub(v.p, J[a]), d) / dot(d, d) : -1),
+      f = v => (share(v, [a, a + 1]) > 0.5 && v.c === BLOUSE ? dot(sub(v.p, J[a]), d) / dot(d, d) : -1),
       end = Math.max(...top_.v.map(f));
     cut(top_, v => (f(v) < 0 ? -1 : f(v) - (end - 0.13)), () => GOLD);
   }
+  cut(top_, v => (share(v, [0, 1, 2]) > 0.5 ? 0.992 - v.p[1] : -1), () => GHAGHRO);
+  for (const v of top_.v) if (v.c === BLOUSE || v.c === GOLD) v.sleeve = 1; // not drawn when you look through her eyes
   // how far the body reaches at a height, to lay cloth on it
   const T = top_.t.map(q => q.map(i => top_.v[i])).filter(q => q.every(v => [0, 1, 2].includes(top(v)))),
     skinAt = (x, y, side) => {
@@ -803,94 +811,192 @@ function girlBody(woman, man) {
       return best;
     };
   const parts = [top_, legs, ...mojari],
-    HEM = 0.47,
-    WAIST = 1.0;
-  let waist;
-  const rad = y => {
-    const t = clamp((WAIST - y) / (WAIST - HEM), 0, 1);
-    return [waist[0] + 0.05 * ease(0, 0.42, t) + 0.055 * t, waist[1] + 0.045 * ease(0, 0.42, t) + 0.06 * t, t];
-  };
-  // the skirt of the kurti, flared, with folds that open towards the gold border
-  {
-    const N = 42,
-      R = 10,
-      at = T.flat().filter(v => Math.abs(v.p[1] - WAIST) < 0.03),
-      zf = Math.max(...at.map(v => v.p[2])),
-      zb = Math.min(...at.map(v => v.p[2]));
+    HEM = 0.08,
+    WAIST = 1.0,
+    at = T.flat().filter(v => Math.abs(v.p[1] - WAIST) < 0.03),
+    zf = Math.max(...at.map(v => v.p[2])),
+    zb = Math.min(...at.map(v => v.p[2])),
     waist = [Math.max(...at.map(v => v.p[0])) + 0.006, (zf - zb) / 2 + 0.006, (zf + zb) / 2];
-    const z0 = waist[2];
-    for (const inner of [0, 1]) {
+  // a cloth from a net of cells, each in one colour: f(u, v, lift) gives the points
+  const sheet = (f, us, vs, colour, { round, back, lift = 0 } = {}) => {
       const v = [],
-        t = [];
-      for (let r = 0; r <= R; r++) {
-        const y = r === R ? HEM : r === R - 1 ? HEM + 0.028 : WAIST + 0.012 - ((WAIST + 0.012 - HEM - 0.028) * r) / (R - 1),
-          [rx, rz, k] = rad(y);
-        for (let i = 0; i < N; i++) {
-          const a = (i / N) * TAU,
-            f = 1 + 0.055 * ease(0.1, 1, k) * Math.cos(a * 14) - inner * 0.02,
-            x = Math.cos(a) * rx * f,
-            z = Math.sin(a) * rz * f + z0,
-            l = ease(-0.09, 0.09, x),
-            lw = clamp(0.5 + x / 0.44, 0, 1),
-            leg = 0.4 * ease(0.15, 1, k),
-            hem = 0.45 * ease(0.05, 0.9, k);
-          v.push({
-            p: [x, y, z],
-            c: r >= R - 1 ? GOLD : r === 0 ? GOLD : KURTI.map(q => Math.round(q * (inner ? 0.55 : 1 - 0.07 * (1 - Math.cos(a * 14)) * k))),
-            g: 0,
-            w: { 0: 1 - leg - hem, 10: leg * lw, 13: leg * (1 - lw), 19: hem },
-            ride: { 0: 1 - ease(0.06, 0.3, k), 10: ease(0.06, 0.3, k) * l, 13: ease(0.06, 0.3, k) * (1 - l) },
-          });
-        }
-      }
-      for (let r = inner ? R - 4 : 0; r < R; r++)
-        for (let i = 0; i < N; i++) {
-          const a = r * N + i,
-            b = r * N + ((i + 1) % N),
-            c = a + N,
-            d = b + N;
-          inner ? t.push([a, c, b], [b, c, d]) : t.push([a, b, c], [b, d, c]);
+        t = [],
+        id = new Map(),
+        nu = us.length,
+        pt = (i, j, c) => {
+          const k = i + ',' + j + ',' + c;
+          if (!id.has(k)) {
+            const q = f(us[i], vs[j], lift);
+            id.set(k, v.length);
+            v.push({ ...q, c: c.map(a => clamp(Math.round(a * q.shade), 0, 255)), g: 0 });
+          }
+          return id.get(k);
+        };
+      for (let j = 0; j < vs.length - 1; j++)
+        for (let i = 0; i < nu - !round; i++) {
+          const c = colour(i, j),
+            n = (i + 1) % nu,
+            [a, b, d, e] = [pt(i, j, c), pt(n, j, c), pt(i, j + 1, c), pt(n, j + 1, c)];
+          back ? t.push([a, d, b], [b, d, e]) : t.push([a, b, d], [b, e, d]);
         }
       parts.push({ v, t });
-    }
-  }
-  // a plait down the back, thick to thin, with a golden tassel
-  const neck = [0, 1.425, -0.062],
-    tie = 0.52;
+    },
+    // small worked pieces sewn on a cloth: a list of corners in the same u, v
+    sewn = (f, list) => {
+      const v = [],
+        t = [];
+      for (const [c, back, ...P] of list) {
+        const n = v.length;
+        P.forEach(([u, w]) => v.push({ ...f(u, w, 0.0035), c, g: 0 }));
+        for (let i = 1; i < P.length - 1; i++) t.push(back ? [n, n + i + 1, n + i] : [n, n + i, n + i + 1]);
+      }
+      parts.push({ v, t });
+    },
+    gem = (u, w, du, dw, c, back) => [c, back, [u - du, w], [u, w + dw], [u + du, w], [u, w - dw]];
+  // the ghaghro at angle a and height y: gathered at the waist, wide at the hem, in deep folds
+  const FOLDS = 18,
+    size = y => {
+      const t = clamp((WAIST + 0.012 - y) / (WAIST + 0.012 - HEM), 0, 1);
+      return [waist[0] + 0.05 * ease(0, 0.2, t) + 0.155 * t, waist[1] + 0.055 * ease(0, 0.2, t) + 0.18 * t, t];
+    },
+    knee = [J[11], J[14]],
+    skirt = (a, y, lift = 0) => {
+      const [rx, rz, t] = size(y),
+        F = Math.cos(a * FOLDS),
+        k = ease(0.03, 0.7, t),
+        f = 1 + 0.05 * k * F,
+        g = ease(0, 0.13, t),
+        c = ((((a / TAU) * RING) % RING) + RING) % RING,
+        b = Math.floor(c),
+        h = c - b,
+        [ca, sa] = [Math.cos(a), Math.sin(a)],
+        p = [ca * (rx * f + lift), y, sa * (rz * f + lift) + waist[2]],
+        // on a seat it opens over the legs: each half wraps its own leg
+        S = ca > 0 ? 1 : -1,
+        leg = S > 0 ? 10 : 13,
+        kn = knee[S > 0 ? 0 : 1],
+        ys = WAIST - ((WAIST - y) * (WAIST - 0.2)) / (WAIST - HEM),
+        m = ys > kn[1] ? mix(J[leg], kn, clamp((J[leg][1] - ys) / (J[leg][1] - kn[1]), 0, 1)) : mix(kn, J[leg + 2], (kn[1] - ys) / (kn[1] - J[leg + 2][1])),
+        w = Math.atan2(sa, Math.abs(ca)) * 1.36,
+        q = (0.1 - 0.012 * ease(0.8, 0.5, ys) + 0.034 * ease(0.5, 0.2, ys)) * (1 + 0.07 * k * F) + lift,
+        o = ease(0.98, 0.82, ys),
+        G = ease(0.96, 0.82, ys),
+        s_ = ease(kn[1] + 0.08, kn[1] - 0.08, ys);
+      return {
+        p,
+        shade: 1 - 0.24 * k * (0.5 - 0.5 * F),
+        w: { 0: 1 - g, [19 + b]: g * (1 - h), [19 + ((b + 1) % RING)]: g * h },
+        sit: { p: mix([p[0], ys, p[2]], [m[0] + S * q * Math.cos(w), ys, m[2] + q * Math.sin(w)], o), w: { 0: 1 - G, [leg]: G * (1 - s_), [leg + 1]: G * s_ } },
+        side: ys < 0.76 ? S : 0,
+      };
+    };
   {
-    const N = 10,
-      R = 34,
-      v = [],
-      t = [];
-    let z = neck[2];
-    for (let r = 0; r <= R; r++) {
-      const k = r / R,
-        y = neck[1] + 0.02 - k * (tie + 0.02),
-        b = Math.min(skinAt(0, clamp(y, 1.0, 1.36), -1) ?? -0.09, y < 1.0 ? -0.1 - (1.0 - y) * 0.12 : 0),
-        lobe = Math.abs(Math.sin(k * Math.PI * 9)),
-        end = k > 0.86,
-        q = end ? 0.012 + 0.016 * Math.sin(((k - 0.86) / 0.14) * Math.PI * 0.8) : (0.027 - 0.011 * k) * (0.78 + 0.3 * lobe);
-      z += (Math.min(b - 0.024, -0.075) - z) * 0.35;
-      const s = k * 3,
-        w = k < 0.03 ? { 3: 1 } : s < 1 ? { 16: 1 - s * 0.5, 17: s * 0.5 } : s < 2 ? { 16: 0.5 - (s - 1) * 0.5, 17: 0.5, 18: (s - 1) * 0.5 } : { 17: 0.5 - (s - 2) * 0.5, 18: 0.5 + (s - 2) * 0.5 };
-      for (let i = 0; i < N; i++) {
-        const a = (i / N) * TAU,
-          sway = end ? 0 : 0.006 * Math.sin(k * Math.PI * 9) * (1 - k * 0.4);
-        v.push({
-          p: [Math.cos(a) * q * 1.25 + sway, y, z + Math.sin(a) * q * 0.9],
-          c: end ? (k > 0.9 ? [204, 44, 60] : GOLD) : HAIR.map(c => Math.round(c * (0.9 + 1.1 * lobe))),
-          g: 0,
-          w,
-        });
+    const N = FOLDS * 4,
+      us = Array.from({ length: N }, (_, i) => ((i + 0.5) / N) * TAU),
+      B = [
+        [WAIST + 0.012, GOLD],
+        [0.988, GHAGHRO],
+        [0.94, GHAGHRO],
+        [0.88, GHAGHRO],
+        [0.8, GHAGHRO],
+        [0.7, GHAGHRO],
+        [0.6, GHAGHRO],
+        [0.5, GHAGHRO],
+        [0.4, GHAGHRO],
+        [0.3, GOLD],
+        [0.291, [30, 40, 92]],
+        [0.232, GOLD],
+        [0.223, GREEN],
+        [0.15, GOLD],
+        [0.141, GHAGHRO],
+        [0.094, GOLD],
+        [HEM],
+      ];
+    sheet(skirt, us, B.map(b => b[0]), (i, j) => B[j][1], { round: 1 });
+    // the inside
+    sheet(skirt, Array.from({ length: 36 }, (_, i) => ((i + 0.25) / 36) * TAU), [0.95, 0.8, 0.62, 0.45, 0.28, HEM], () => GHAGHRO.map(q => q >> 1), { round: 1, back: 1, lift: -0.012 });
+    const L = [],
+      st = TAU / N,
+      ring_ = (n, y, f, o = 0) => {
+        for (let i = 0; i < n; i++) f(((i + o) / n) * TAU + st * 0.5, y, i);
+      };
+    // teeth, mirrors and flowers
+    ring_(36, 0.235, (a, y, i) => L.push([i % 2 ? [244, 132, 30] : CREAM, 0, [a - st * 0.9, y], [a, y + 0.05], [a + st * 0.9, y]]));
+    ring_(24, 0.186, (a, y) => L.push(gem(a, y, 0.075, 0.03, [214, 36, 92]), gem(a, y, 0.04, 0.0165, GLASS)));
+    ring_(24, 0.186, (a, y) => L.push(gem(a, y, 0.02, 0.024, GOLD)), 0.5);
+    ring_(36, 0.118, (a, y) => L.push(gem(a, y, 0.03, 0.011, CREAM)), 0.5);
+    [
+      [0.36, 18, 0.05, 0.022],
+      [0.46, 18, 0.05, 0.02],
+      [0.57, 14, 0.055, 0.019],
+      [0.68, 14, 0.055, 0.017],
+    ].forEach(([y, n, du, dv], j) => ring_(n, y, (a, y) => L.push(gem(a, y, du, dv, j % 2 ? [240, 150, 40] : GOLD), gem(a, y, du * 0.42, dv * 0.42, j % 2 ? CREAM : GLASS)), (j % 2) / 2));
+    sewn(skirt, L);
+  }
+  // the odhni: over the crown, behind the ears, off the shoulders and down the back; u goes across, v from the crown to the end
+  const headTop = Math.max(...top_.v.filter(v => top(v) === 3).map(v => v.p[1])),
+    wide = Math.max(...top_.v.filter(v => top(v) === 3 && v.p[1] > 1.46).map(v => v.p[0])) + 0.012,
+    hind = -Math.min(...top_.v.filter(v => top(v) === 3 && v.p[1] > 1.46).map(v => v.p[2])) + 0.014,
+    EAR = 1.485,
+    END = 0.7,
+    line = (y, L) => {
+      // a smooth curve through [y, value] from top to bottom
+      for (let i = 0; i < L.length - 1; i++) if (y >= L[i + 1][0]) return L[i][1] + (L[i + 1][1] - L[i][1]) * ease(L[i][0], L[i + 1][0], y);
+      return L[L.length - 1][1];
+    },
+    odhni = (u, v, lift = 0) => {
+      const dome = v < 0.26,
+        th = (v / 0.26) * (Math.PI / 2),
+        y = dome ? EAR + (headTop + 0.011 - EAR) * Math.cos(th) : EAR - ((v - 0.26) / 0.74) * (EAR - END),
+        s = dome ? Math.sin(th) : 1,
+        zc = line(y, [[1.6, 0.045], [1.5, 0.036], [1.4, 0.012], [1.33, -0.012], [1.2, -0.03], [0.7, -0.03]]),
+        hx = line(y, [[1.6, wide], [1.485, wide + 0.002], [1.42, wide + 0.012], [1.35, 0.155], [1.28, 0.178], [1.05, 0.168], [0.7, 0.2]]),
+        hz = line(y, [[1.6, hind], [1.485, hind], [1.4, hind + 0.012], [1.3, 0.135], [1.0, 0.13], [0.7, 0.13]]) + zc,
+        far = line(y, [[1.6, 1.7], [1.5, 1.62], [1.42, 1.3], [1.35, 1.5], [1.28, 1.15], [1.05, 1.05], [0.7, 1.05]]),
+        a = u * far,
+        fold = 0.006 * ease(1.3, 0.9, y) * Math.cos(u * 15),
+        x = Math.sin(a) * hx * s;
+      let z = zc - Math.cos(a) * hz * s;
+      if (y < 1.35) {
+        const b = y < WAIST ? null : skinAt(clamp(x, -0.13, 0.13), clamp(y, 1.0, 1.34), -1);
+        if (b !== null) z = Math.min(z, b - 0.016);
+        if (y < 1.06) {
+          const [rx, rz] = size(Math.min(y, WAIST));
+          z = Math.min(z, waist[2] - (rz * 1.05 + 0.014) * Math.sqrt(Math.max(0.06, 1 - (x / (rx * 1.06)) ** 2)));
+        }
+        z -= fold;
+      }
+      const c = ease(1.45, 1.33, y),
+        q = clamp((1.24 - y) / (1.24 - END), 0, 1) * 3,
+        n = unit([Math.sin(a), dome ? Math.cos(th) : 0, -Math.cos(a)]);
+      return {
+        p: add([x, y, z], n, lift),
+        // on a seat it falls close behind the back
+        sit: { p: add([x, Math.max(y, 0.8 + (y - 0.8) * 0.5), Math.max(z, mix([z], [-0.15 - fold], ease(1.15, 1.0, y))[0])], n, lift) },
+        shade: 1 - 0.13 * ease(1.36, 1.1, y) * (0.5 - 0.5 * Math.cos(u * 15)),
+        w: c < 1 ? { 3: 1 - c, 2: c } : q < 1 ? { 2: 1 - q, 16: q } : q < 2 ? { 16: 2 - q, 17: q - 1 } : { 17: 3 - q, 18: q - 2 },
+      };
+    };
+  {
+    const us = [-1, -0.955, -0.9, -0.88, -0.75, -0.6, -0.45, -0.3, -0.15, 0, 0.15, 0.3, 0.45, 0.6, 0.75, 0.88, 0.9, 0.955, 1],
+      vs = [0.012, 0.05, 0.09, 0.13, 0.17, 0.21, 0.26, 0.3, 0.34, 0.38, 0.42, 0.46, 0.5, 0.56, 0.62, 0.68, 0.74, 0.8, 0.86, 0.9, 0.935, 0.95, 0.985, 1],
+      n = us.length - 1,
+      m = vs.length - 1,
+      hue = (i, j) => (i === 0 || i === n - 1 || j === m - 1 ? GOLD : i === 1 || i === n - 2 || j === m - 2 ? GREEN : i === 2 || i === n - 3 || j === m - 3 ? GOLD : ODHNI);
+    sheet(odhni, us, vs, hue);
+    sheet(odhni, us, vs.filter((_, j) => !(j % 2) || j === m), () => ODHNI.map(q => Math.round(q * 0.6)), { back: 1, lift: -0.004 });
+    // bandhani dots, in rings of four with one in the middle
+    const L = [];
+    for (let j = 0; j < 12; j++) {
+      const v = 0.1 + j * 0.068,
+        k = v < 0.24 ? 3 : 5;
+      for (let i = 0; i < k; i++) {
+        const u = ((i + 0.5 + (j % 2 ? 0.25 : -0.25)) / k) * 1.6 - 0.8,
+          d = v < 0.24 ? 1.5 : 1;
+        for (const [a, b, c, r] of [[0, 0, [255, 206, 70], 1.25], [0.07, 0, CREAM, 0.8], [-0.07, 0, CREAM, 0.8], [0, 0.02, CREAM, 0.8], [0, -0.02, CREAM, 0.8]]) if (Math.abs(u + a * d) < 0.84) L.push(gem(u + a * d, v + b, 0.026 * r * d, 0.0075 * r, c, 1));
       }
     }
-    for (let r = 0; r < R; r++)
-      for (let i = 0; i < N; i++) {
-        const a = r * N + i,
-          b = r * N + ((i + 1) % N);
-        t.push([a, b, a + N], [b, b + N, a + N]);
-      }
-    parts.push({ v, t });
+    sewn(odhni, L);
   }
   const ball = (c, r, col, w, sy = 1, n = 7) => {
     const v = [],
@@ -909,19 +1015,103 @@ function girlBody(woman, man) {
       }
     parts.push({ v, t });
   };
-  // a knot of hair where the plait starts, with jasmine round it; earrings; bindi
-  ball([0, 1.47, -0.062], 0.034, HAIR, { 3: 1 }, 1.0, 9);
-  for (let i = 0; i < 11; i++) {
-    const a = (i / 11) * TAU;
-    ball([Math.cos(a) * 0.034, 1.462 + Math.sin(a) * 0.032, -0.083], 0.0088, [250, 248, 238], { 3: 1 }, 1, 4);
-  }
-  const headX = Math.max(...top_.v.filter(v => top(v) === 3 && v.p[1] > 1.43 && v.p[1] < 1.47).map(v => v.p[0]));
+  /* ornaments */
+  // a round cord through points, r thick
+  const cord = (P, r, col, w) => {
+    const K = 6,
+      v = [],
+      t = [];
+    P.forEach((q, i) => {
+      const d = unit(sub(P[Math.min(i + 1, P.length - 1)], P[Math.max(i - 1, 0)])),
+        a = unit(cross(d, Math.abs(d[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1])),
+        b = cross(d, a),
+        R = typeof r === 'function' ? r(i / (P.length - 1)) : r;
+      for (let j = 0; j < K; j++) v.push({ p: add(add(q, a, Math.cos((j / K) * TAU) * R), b, Math.sin((j / K) * TAU) * R), c: col, g: 0, w });
+    });
+    for (let i = 0; i < P.length - 1; i++)
+      for (let j = 0; j < K; j++) {
+        const a = i * K + j,
+          b = i * K + ((j + 1) % K);
+        t.push([a, b, a + K], [b, b + K, a + K]);
+      }
+    parts.push({ v, t });
+  };
+  const head = top_.v.filter(v => top(v) === 3),
+    headX = Math.max(...head.filter(v => v.p[1] > 1.43 && v.p[1] < 1.47).map(v => v.p[0])),
+    front = (y, x = 0) => Math.max(...head.filter(v => Math.abs(v.p[0] - x) < 0.02 && Math.abs(v.p[1] - y) < 0.012).map(v => v.p[2])),
+    H3 = { 3: 1 };
+  // dark eyes with kajal, red lips and a small smile
+  for (const v of head)
+    if (v.p[2] > 0.11 && v.p[1] > 1.39 && v.p[1] < 1.413) {
+      if (v.c[0] - v.c[1] > 43 && Math.abs(v.p[0]) < 0.0162 && v.p[2] > 0.124) v.c = [172, 50, 58];
+      v.p[1] += 0.0045 * ease(0.008, 0.024, Math.abs(v.p[0]));
+    }
   for (const s of [1, -1]) {
-    ball([s * (headX - 0.006), 1.425, 0.024], 0.007, GOLD, { 3: 1 });
-    ball([s * (headX - 0.006), 1.408, 0.024], 0.0115, GOLD, { 3: 1 }, 0.8);
+    const v = [{ p: [s * 0.0285, 1.4672, 0.1306], c: [16, 9, 8], g: 0, w: H3 }],
+      t = [];
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU;
+      v.push({ p: [s * 0.0285 + Math.cos(a) * 0.0058, 1.4672 + Math.sin(a) * 0.0052, 0.1299 - Math.abs(Math.cos(a)) * 0.0006], c: [52, 28, 18], g: 0, w: H3 });
+      t.push([0, 1 + i, 1 + ((i + 1) % 12)]);
+    }
+    v.push(...[[-0.0019, 0.0014], [0.0002, 0.0014], [-0.0008, 0.0032]].map(([x, y]) => ({ p: [s * 0.0285 + x, 1.4676 + y, 0.1311], c: [240, 240, 236], g: 0, w: H3 })));
+    t.push([13, 14, 15]);
+    parts.push({ v, t });
+    const lid = L => cord(L.map(([x, y, z]) => [s * x, y, z]), k => 0.0008 + 0.0009 * Math.sin(k * Math.PI), [14, 9, 9], H3);
+    lid([[0.0125, 1.4662, 0.1262], [0.017, 1.4712, 0.1283], [0.024, 1.474, 0.1302], [0.033, 1.474, 0.1288], [0.041, 1.4718, 0.1235], [0.049, 1.4705, 0.1155]]);
+    lid([[0.0125, 1.4662, 0.1262], [0.018, 1.4632, 0.1252], [0.026, 1.4612, 0.1266], [0.034, 1.4614, 0.1254], [0.043, 1.467, 0.1195]]);
   }
-  const brow = Math.max(...top_.v.filter(v => top(v) === 3 && Math.abs(v.p[0]) < 0.02 && Math.abs(v.p[1] - 1.505) < 0.012).map(v => v.p[2]));
-  ball([0, 1.503, brow - 0.001], 0.0052, [190, 24, 40], { 3: 1 }, 1, 6);
+  // jhumka in both ears
+  for (const s of [1, -1]) {
+    const x = s * (headX - 0.004);
+    ball([x, 1.427, 0.024], 0.0085, GOLD, H3);
+    ball([x, 1.4, 0.024], 0.0155, GOLD, H3, 0.85, 9);
+    ball([x, 1.392, 0.024], 0.0135, [214, 36, 92], H3, 0.6, 7);
+    for (let i = 0; i < 6; i++) ball([x + Math.cos((i / 6) * TAU) * 0.0125, 1.386, 0.024 + Math.sin((i / 6) * TAU) * 0.0125], 0.0034, CREAM, H3, 1, 4);
+  }
+  // bor on the forehead with its chain along the parting, and the bindi
+  ball([0, 1.503, front(1.505) - 0.001], 0.0052, [190, 24, 40], H3, 1, 6);
+  ball([0, 1.53, front(1.53) + 0.004], 0.0105, GOLD, H3, 1.1, 8);
+  ball([0, 1.518, front(1.518) + 0.004], 0.0042, CREAM, H3, 1, 5);
+  for (let i = 0; i < 7; i++) {
+    const y = 1.542 + 0.032 * Math.sin((i / 6) * 1.35),
+      z = front(Math.min(y, headTop - 0.012));
+    ball([0, Math.min(y, headTop) + 0.003, Math.max(0.05, z - i * 0.004) + 0.006 * Math.sin((i / 6) * Math.PI)], 0.0042, GOLD, H3, 1, 4);
+  }
+  // nathni: a gold ring in the left side of the nose
+  {
+    const tip = head.filter(v => Math.abs(v.p[0]) < 0.02 && v.p[1] > 1.43 && v.p[1] < 1.49).reduce((a, b) => (a.p[2] > b.p[2] ? a : b)).p,
+      c = [0.0138, tip[1] - 0.0085, tip[2] - 0.0095];
+    cord(Array.from({ length: 13 }, (_, i) => add(c, [Math.cos((i / 12) * TAU) * 0.0064, Math.sin((i / 12) * TAU) * 0.008, -Math.cos((i / 12) * TAU) * 0.0048])), 0.0014, GOLD, H3);
+    ball(add(c, [0.003, -0.0085, 0]), 0.0026, [214, 36, 92], H3, 1, 5);
+  }
+  // round the neck: a silver hansdi, and a long gold haar with a pendant
+  const lie = (x, y, up) => {
+      // over the end of the odhni where that covers the chest
+      const e = -0.034 + 0.18 * clamp((1.325 - y) / 0.32, 0, 1) ** 1.15;
+      return [x, y, (skinAt(x, y, 1) ?? skinAt(x * 0.9, y - 0.01, 1) ?? 0.03) + up + 0.014 * ease(e + 0.022, e - 0.004, x) * ease(1.325, 1.3, y)];
+    },
+    W2 = { 2: 1 },
+    bow = (n, w, y0, y1, up) => Array.from({ length: n }, (_, i) => {
+      const a = (i / (n - 1)) * Math.PI;
+      return lie(Math.cos(a) * w, y0 - (y0 - y1) * Math.sin(a) ** 0.8, up);
+    });
+  cord(bow(17, 0.088, 1.335, 1.285, 0.006), k => 0.0045 + 0.0055 * Math.sin(k * Math.PI), SILVER, W2);
+  cord(bow(19, 0.08, 1.33, 1.2, 0.004), 0.0032, GOLD, W2);
+  bow(13, 0.08, 1.33, 1.2, 0.007).forEach((q, i) => i > 1 && i < 11 && ball(add(q, [0, -0.008, 0]), 0.0058, i % 2 ? [214, 36, 92] : GOLD, W2, 1.2, 5));
+  ball(add(lie(0, 1.185, 0.006), [0, 0, 0]), 0.0135, GOLD, W2, 1.2, 8);
+  ball(add(lie(0, 1.185, 0.014), [0, 0, 0]), 0.0075, GREEN, W2, 1.2, 6);
+  // kandoro: a silver belt with drops
+  {
+    const N = 48,
+      L = [];
+    sheet((a, y, l) => skirt(a, y, l), Array.from({ length: N }, (_, i) => (i / N) * TAU), [0.982, 0.962], () => SILVER, { round: 1, lift: 0.007 });
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * TAU;
+      L.push(gem(a, 0.972, 0.05, 0.007, i % 2 ? GOLD : [214, 36, 92]), [SILVER, 0, [a - 0.09, 0.962], [a, 0.94], [a + 0.09, 0.962]]);
+    }
+    sewn((a, y) => skirt(a, y, 0.0095), L);
+  }
   // anklets that chime, and bangles
   const ring = (c, r, h, col, w, tilt = I3) => {
     const N = 14,
@@ -945,15 +1135,22 @@ function girlBody(woman, man) {
     parts.push({ v, t });
   };
   for (const h of [11, 14]) {
-    ring([J[h + 1][0], J[h + 1][1] + 0.03, J[h + 1][2] - 0.002], 0.04, 0.007, [222, 224, 230], { [h]: 1 });
+    // heavy silver kadla
+    for (const [y, r, q] of [
+      [0.034, 0.043, 0.01],
+      [0.052, 0.041, 0.006],
+    ])
+      ring([J[h + 1][0], J[h + 1][1] + y, J[h + 1][2] - 0.002], r, q, SILVER, { [h]: 1 });
   }
   for (const a of [5, 8]) {
     const d = unit(sub(J[a + 1], J[a])),
       tilt = swing([0, 1, 0], d);
     for (const [k, col] of [
-      [0.03, GOLD],
-      [0.046, [200, 40, 60]],
-      [0.062, GOLD],
+      [0.028, SILVER],
+      [0.043, [214, 36, 92]],
+      [0.057, CREAM],
+      [0.071, [214, 36, 92]],
+      [0.086, SILVER],
     ]) {
       const c = add(J[a + 1], d, -k),
         L = top_.v.filter(v => (top(v) === a || top(v) === a + 1) && Math.abs(dot(sub(v.p, c), d)) < 0.02);
@@ -961,71 +1158,113 @@ function girlBody(woman, man) {
       ring(c, clamp(r + 0.003, 0.024, 0.034), 0.006, col, { [a]: 1 }, tilt);
     }
   }
-  // the dupatta: over both shoulders, a low curve in front, two ends hanging behind
-  {
-    const path = [],
-      put = (x, y, side, wide, up = 0) => path.push({ x, y, side, wide, up });
-    for (let i = 0; i <= 11; i++) put(0.09, 0.8 + (1.32 - 0.8) * (i / 11), -1, [0.043, 0]);
-    for (const g of [0.75, 0.5, 0.25]) put(0.09, 1.335, 0, [0.04, 0], g * Math.PI);
-    for (let i = 1; i <= 8; i++) {
-      const a = (i / 9) * (Math.PI / 2);
-      put(0.088 * Math.cos(a) ** 0.9, 1.33 - 0.15 * Math.sin(a), 1, [0.034 * Math.cos(a) + 0.004, -0.036 * Math.sin(a)]);
-    }
-    const half = path.length;
-    put(0, 1.18, 1, [0, -0.037]);
-    for (let i = half - 1; i >= 0; i--) path.push({ ...path[i], x: -path[i].x, wide: [-path[i].wide[0], path[i].wide[1]] });
-    const C = 6;
-    for (const back of [0, 1]) {
-      const v = [],
-        t = [];
-      path.forEach((q, n) => {
-        for (let j = 0; j <= C; j++) {
-          const u = (j / C) * 2 - 1,
-            x = q.x + u * q.wide[0],
-            y = q.y + u * q.wide[1];
-          let z,
-            Yy = y;
-          if (q.up) {
-            // over the shoulder in a small arch
-            const A = skinAt(x, 1.32, 1) ?? 0.04,
-              B = skinAt(x, 1.32, -1) ?? -0.04,
-              H = Math.max(...T.flat().filter(o => Math.abs(o.p[0] - x) < 0.03).map(o => o.p[1]), 1.34);
-            z = (A + B) / 2 + ((A - B) / 2 + 0.012) * Math.cos(q.up);
-            Yy = 1.32 + (H + 0.007 - 1.32) * Math.sin(q.up);
-          } else if (y < 1.0) {
-            const [rx, rz] = rad(y);
-            z = waist[2] - rz * Math.sqrt(Math.max(0.05, 1 - (x / rx) ** 2)) * 1.07;
-          } else z = skinAt(x, clamp(y, 1.0, 1.345), q.side) ?? skinAt(x * 0.85, clamp(y, 1, 1.32), q.side) ?? 0.04 * q.side;
-          const lift = 0.011 + 0.004 * Math.cos(u * 9);
-          const s = q.up ? 0 : q.side,
-            low_ = y < 1.02 && q.side < 0;
-          v.push({
-            p: [x, Yy, z + s * (low_ ? lift + 0.004 : lift) - back * s * 0.002],
-            c: (n < 2 || n > path.length - 3 ? GOLD : DUPATTA).map(c => Math.round(c * (0.9 + 0.1 * Math.cos(u * 9)) * (n < 2 || n > path.length - 3 ? 0.85 : 1))),
-            g: 0,
-            w: low_ ? { 1: ease(0.8, 1.02, y), 0: 0.6 * (1 - ease(0.8, 1.02, y)), 19: 0.4 * (1 - ease(0.8, 1.02, y)) } : { 2: ease(0.98, 1.12, y), 1: 1 - ease(0.98, 1.12, y) },
-          });
-        }
-      });
-      const K = C + 1;
-      for (let n = 0; n < path.length - 1; n++)
-        for (let j = 0; j < C; j++) {
-          const a = n * K + j;
-          back ? t.push([a, a + 1, a + K], [a + 1, a + K + 1, a + K]) : t.push([a, a + K, a + 1], [a + 1, a + K, a + K + 1]);
-        }
-      parts.push({ v, t });
+  // bajubandh over the sleeves
+  for (const a of [4, 7]) {
+    const d = unit(sub(J[a + 1], J[a])),
+      tilt = swing([0, 1, 0], d);
+    for (const [k, col, r] of [
+      [0.112, SILVER, 0.0062],
+      [0.122, GOLD, 0.0036],
+      [0.102, GOLD, 0.0036],
+    ]) {
+      // follows the sleeve all round
+      const c = add(J[a], d, k),
+        L = top_.v.filter(v => (top(v) === a || top(v) === a + 1) && Math.abs(dot(sub(v.p, c), d)) < 0.03).map(v => sub(v.p, c)),
+        m = L.reduce((s, v) => add(s, v, 1 / L.length), [0, 0, 0]);
+      cord(
+        Array.from({ length: 15 }, (_, i) => {
+          const u = app(tilt, [Math.cos((i / 14) * TAU), 0, Math.sin((i / 14) * TAU)]),
+            far = Math.max(...L.map(v => dot(sub(v, m), u)));
+          return add(add(c, add(m, d, -dot(m, d))), u, far * 0.97 + 0.002);
+        }),
+        r,
+        col,
+        { [a]: 1 },
+      );
+      parts[parts.length - 1].v.forEach(v => (v.sleeve = 1));
     }
   }
-  J[16] = neck;
-  J[17] = [0, neck[1] - tie * 0.33, -0.1];
-  J[18] = [0, neck[1] - tie * 0.66, -0.11];
-  J[19] = [0, WAIST, 0.03];
+  // the other end: from the right shoulder across the front, tucked in at the left of the waist
+  {
+    const over = (u, v, lift = 0) => {
+      // v 0 to 0.22 goes over the shoulder from behind, then down across
+      const t = clamp((v - 0.22) / 0.78, 0, 1),
+        x = -0.1 + 0.18 * t ** 1.15 + u * (0.05 + 0.012 * Math.sin(t * Math.PI)) * (1 - 0.25 * t),
+        y0 = 1.325 - 0.32 * t + u * 0.075 * ease(0, 0.35, t) * (1 - 0.35 * t),
+        y = clamp(y0, 0.985, 1.34),
+        fold = 0.004 * Math.cos(u * 11);
+      let z,
+        Y_ = y;
+      if (v < 0.22) {
+        const A = skinAt(x, 1.32, 1) ?? 0.04,
+          B = skinAt(x, 1.32, -1) ?? -0.04,
+          H = Math.max(...T.flat().filter(o => Math.abs(o.p[0] - x) < 0.03).map(o => o.p[1]), 1.34),
+          g = Math.PI * (1 - v / 0.22);
+        z = (A + B) / 2 + ((A - B) / 2 + 0.013) * Math.cos(g);
+        Y_ = 1.32 + (H + 0.009 - 1.32) * Math.sin(g);
+      } else z = (skinAt(x, clamp(y, 1.0, 1.33), 1) ?? skinAt(x * 0.85, clamp(y, 1.0, 1.32), 1) ?? 0.05) + 0.012 + fold + 0.007 * u * u * ease(0.45, 0.8, t);
+      const k = ease(0.99, 1.12, y);
+      return { p: [x, Y_, z + (v < 0.22 ? 0 : lift)], shade: 1 - 0.13 * (0.5 - 0.5 * Math.cos(u * 11)), w: { 2: k, 1: 1 - k } };
+    };
+    const us = [-1, -0.84, -0.78, -0.5, -0.22, 0.06, 0.34, 0.62, 0.78, 0.84, 1],
+      vs = [0, 0.055, 0.11, 0.165, 0.22, 0.29, 0.36, 0.43, 0.5, 0.57, 0.64, 0.71, 0.78, 0.85, 0.92, 1];
+    sheet(over, us, vs, i => (i === 0 || i === 9 ? GOLD : i === 1 || i === 8 ? GREEN : ODHNI), { back: 1 });
+    const L = [];
+    for (let j = 0; j < 7; j++) for (const u of j % 2 ? [-0.45, 0.45] : [0]) for (const [a, b, c] of [[0, 0, [255, 206, 70]], [0.17, 0, CREAM], [-0.17, 0, CREAM], [0, 0.028, CREAM], [0, -0.028, CREAM]]) L.push(gem(u + a, 0.32 + j * 0.095 + b, 0.07, 0.013, c));
+    sewn(over, L);
+  }
+  J[16] = [0, 1.24, -0.1];
+  J[17] = [0, 1.06, -0.11];
+  J[18] = [0, 0.88, -0.13];
+  for (let b = 0; b < RING; b++) J[19 + b] = skirt((b / RING) * TAU, WAIST - 0.02).p;
   for (const M of parts) smooth(M);
-  return { M: join(...parts), J, Jm, mojari };
+  return { M: join(...parts), J, Jm, mojari, skirt, WAIST, HEM };
+}
+// The ghaghro hangs straight down from the hips. Where a leg pushes it goes out, and it falls back slowly; P = the poses of one round
+function drape(P, { skirt, WAIST, HEM }, swish = () => [0, 0]) {
+  const N = P.length,
+    need = P.map(p => {
+      p.solve();
+      const yaw = (p.yaw = Math.atan2(p.R[0][2], p.R[0][8])),
+        L = [];
+      for (const h of [10, 13])
+        for (const [i, r] of [
+          [0, 0.075],
+          [1, 0.056],
+        ])
+          for (const k of [0.25, 0.5, 0.75, 0.97]) L.push([mix(p.at[h + i], p.at[h + i + 1], k), r - 0.012 * k]);
+      return Array.from({ length: RING }, (_, b) => {
+        const a = (b / RING) * TAU,
+          q = p.at[19 + b],
+          u = app(Y(yaw), [Math.cos(a), 0, Math.sin(a)]);
+        let D = -0.05;
+        for (const [l, r] of L) {
+          const d = q[1] - l[1];
+          if (d < 0.2) continue;
+          const o = sub(skirt(a, Math.max(WAIST - d, HEM)).p, p.J[19 + b]);
+          D = Math.max(D, Math.asin(clamp((dot(sub(l, q), u) + r + 0.012 - (o[0] * Math.cos(a) + o[2] * Math.sin(a))) / d, -0.5, 0.9)));
+        }
+        return D;
+      });
+    });
+  for (let b = 0; b < RING; b++) {
+    const a = (b / RING) * TAU,
+      D = need.map((n, i) => Math.max(n[b], swish(i, Math.cos(a), Math.sin(a))[0]));
+    for (let n = 0; n < 2; n++) for (let i = 0; i < N; i++) D[i] = Math.max(D[i], D[(i + N - 1) % N] - 0.045);
+    for (let i = 0; i < N; i++) {
+      const p = P[i],
+        d = Math.max(need[i][b], (D[(i + N - 1) % N] + 2 * D[i] + D[(i + 1) % N]) / 4),
+        turn = Y(p.yaw * 0.6 + swish(i, 0, 0)[1]),
+        u = app(turn, [Math.cos(a), 0, Math.sin(a)]);
+      p.R[19 + b] = mul(about(unit(cross([0, -1, 0], u)), d), turn);
+    }
+  }
+  return P.map(p => p.frame());
 }
 function girl(cr) {
   const { woman, man, dada } = cr,
-    { M, J, Jm, mojari } = girlBody(woman, man),
+    dress = girlBody(woman, man),
+    { M, J, Jm, mojari } = dress,
     Jw = J.slice(0, 16),
     Jd = jointsOf(dada, open(dada)),
     F = [],
@@ -1040,37 +1279,44 @@ function girl(cr) {
     a0 = (foot.reduce((b, f, i) => (f[12][2] > foot[b][12][2] ? i : b), 0) / N) * TAU;
   clip(
     'walk',
-    walk.map((f, i) => {
-      const P = new Pose(J, f, Jw),
-        a = (i / N) * TAU - a0,
-        s = beat(a - Math.PI / 2), // weight on the left foot
-        g = Math.cos(a); // left foot forward
-      // thumak: the hip goes out and up over the foot that carries, the shoulders answer the other way
-      P.root = add(P.root, [0.048 * s, -0.014 - 0.01 * Math.cos(2 * a), 0]);
-      P.turn([0, 19], mul(Y(-0.18 * g), Z(0.2 * s)));
-      P.turn([1], Z(0.05 * s));
-      P.turn(TORSO, mul(Y(0.1 * g), Z(-0.085 * s)));
-      P.turn([3, 16, 17, 18], mul(Y(-0.07 * g), Z(0.12 * s)));
-      // arms light, wrists turned out
-      P.turn(LA, mul(X(-0.05 * g), Z(0.12))).turn(RA, mul(X(0.05 * g), Z(-0.12)));
-      P.turn([5, 6], mul(Z(0.1), X(0.2 - 0.12 * g))).turn([8, 9], mul(Z(-0.1), X(0.2 + 0.12 * g)));
-      P.turn([6], Z(0.42)).turn([9], Z(-0.42));
-      // plait and hem swing after the hips
-      const l = t => Math.cos(a - Math.PI / 2 - t);
-      P.R[16] = mul(Z(-0.1 * l(0.7)), P.R[2]);
-      P.R[17] = mul(Z(-0.22 * l(1.1)), P.R[2]);
-      P.R[18] = mul(Z(-0.34 * l(1.5)), P.R[2]);
-      P.R[19] = mul(mul(X(0.05 * Math.cos(2 * a)), Z(-0.13 * l(0.9))), P.R[19]);
-      for (const [h, S] of [
-        [10, 1],
-        [13, -1],
-      ]) {
-        // one foot in front of the other
-        const p = foot[i][h + 2];
-        P.stand(h, [p[0] * 0.42, p[1], along(foot, i, a0, h) * 1.2], [0.05 * S, 0.2, 1], mojari[h === 10 ? 0 : 1]);
-      }
-      return P.frame();
-    }),
+    drape(
+      walk.map((f, i) => {
+        const P = new Pose(J, f, Jw),
+          a = (i / N) * TAU - a0,
+          s = beat(a - Math.PI / 2), // weight on the left foot
+          g = Math.cos(a); // left foot forward
+        // thumak: the hip goes out and up over the foot that carries, the shoulders answer the other way
+        P.root = add(P.root, [0.048 * s, -0.014 - 0.01 * Math.cos(2 * a), 0]);
+        P.turn([0], mul(Y(-0.18 * g), Z(0.2 * s)));
+        P.turn([1], Z(0.05 * s));
+        P.turn(TORSO, mul(Y(0.1 * g), Z(-0.085 * s)));
+        P.turn([3], mul(Y(-0.07 * g), Z(0.12 * s)));
+        // arms light, wrists turned out
+        P.turn(LA, mul(X(-0.05 * g), Z(0.2))).turn(RA, mul(X(0.05 * g), Z(-0.2)));
+        P.turn([5, 6], mul(Z(0.1), X(0.2 - 0.12 * g))).turn([8, 9], mul(Z(-0.1), X(0.2 + 0.12 * g)));
+        P.turn([6], Z(0.42)).turn([9], Z(-0.42));
+        // the end of the odhni swings after the hips
+        const l = t => Math.cos(a - Math.PI / 2 - t);
+        P.R[16] = mul(Z(-0.03 * l(0.7)), P.R[2]);
+        P.R[17] = mul(mul(X(0.05), Z(-0.09 * l(1.1))), P.R[2]);
+        P.R[18] = mul(mul(X(0.1 + 0.05 * Math.cos(2 * a - 1)), Z(-0.17 * l(1.5))), P.R[2]);
+        for (const [h, S] of [
+          [10, 1],
+          [13, -1],
+        ]) {
+          // one foot in front of the other
+          const p = foot[i][h + 2];
+          P.stand(h, [p[0] * 0.42, p[1], along(foot, i, a0, h) * 1.2], [0.05 * S, 0.2, 1], mojari[h === 10 ? 0 : 1]);
+        }
+        return P;
+      }),
+      dress,
+      // and the whole skirt sways and turns a little late
+      (i, x) => {
+        const l = Math.cos((i / N) * TAU - a0 - Math.PI / 2 - 1.1);
+        return [0.03 - 0.11 * l * x, 0.12 * Math.cos((i / N) * TAU - a0 - 1)];
+      },
+    ),
   );
   const base = frameOf(woman, 'stand', 0),
     ft = new Pose(Jw, base).solve().at,
@@ -1079,13 +1325,11 @@ function girl(cr) {
       const P = new Pose(J, base, Jw),
         s = -0.75 + 0.18 * Math.sin(a);
       P.root = add(P.root, [0.04 * s, -0.012, 0]);
-      P.turn([0, 19], Z(0.13 * s));
+      P.turn([0], Z(0.13 * s));
       P.turn(TORSO, Z(-0.07 * s - 0.01 * Math.sin(a)));
-      P.turn([3, 16, 17, 18], mul(Y(0.16 * Math.sin(a)), Z(0.1 * s)));
+      P.turn([3], mul(Y(0.16 * Math.sin(a)), Z(0.1 * s)));
       P.turn(LA, Z(0.1)).turn([5, 6], mul(Z(0.06), X(-0.2))).turn([6], Z(0.35));
-      P.R[16] = mul(Z(0.03 * Math.sin(a - 0.6)), P.R[2]);
-      P.R[17] = mul(Z(0.06 * Math.sin(a - 0.9)), P.R[2]);
-      P.R[18] = mul(Z(0.09 * Math.sin(a - 1.2)), P.R[2]);
+      for (const [b, k] of [[16, 0.01], [17, 0.02], [18, 0.035]]) P.R[b] = mul(Z(k * Math.sin(a - b)), P.R[2]);
       P.stand(10, add(ft[12], [-0.05, 0, 0.075]), [0.12, 0.2, 1], mojari[0]).stand(13, add(ft[15], [0.055, 0, 0]), [-0.05, 0.2, 1], mojari[1]);
       return P;
     },
@@ -1096,29 +1340,27 @@ function girl(cr) {
       P.R[9] = mul(mul(Z(0.5), X(-0.5)), P.R[8]);
       return P;
     };
-  clip('stand', Array.from({ length: 16 }, (_, i) => hip(still((i / 16) * TAU)).frame()));
+  clip('stand', drape(Array.from({ length: 16 }, (_, i) => hip(still((i / 16) * TAU))), dress, i => [0, 0.02 * Math.sin((i / 16) * TAU - 0.8)]));
   {
     const P = still(0);
     P.R[7] = mul(mul(Z(0.12), X(-2.5)), base.R[7]);
     P.R[8] = mul(X(-2.7), base.R[8]);
     P.R[9] = [...P.R[8]];
-    clip('bell', [P.frame()]);
+    clip('bell', drape([P], dress));
   }
   clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.05, down: 0.02, back: -0.05, elbow: -0.02, grip: [0, -0.016, 0.012] })]);
   clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: 0.03, down: 0.02, back: -0.03 })]);
-  const m = pack('girl', M, F, clips, 20, { cyc: 1.06, pace: 1.3, near: 0.262, plant: [a0 / TAU, a0 / TAU + 0.5] });
-  // on a seat the kurti lies over the knees
-  const kr = m.k.slice(),
-    wr = m.w.slice();
-  M.v.forEach((v, i) => {
-    if (!v.ride) return;
-    const L = Object.entries(v.ride);
-    for (let j = 0; j < 3; j++) {
-      kr[i * 3 + j] = +L[j][0];
-      wr[i * 3 + j] = Math.round(L[j][1] * 255);
-    }
-  });
-  m.seat = { k: kr, w: wr };
+  const m = pack('girl', M, F, clips, 19 + RING, { cyc: 1.06, pace: 1.3, near: 0.2, away: Uint8Array.from(M.v, v => (v.sleeve ? 1 : 0)), plant: [a0 / TAU, a0 / TAU + 0.5] });
+  // on a seat the ghaghro lies over the legs, one half to each side
+  const sat = {
+    v: M.v.map(v => ({ ...v, ...v.sit })),
+    t: M.t.filter(q => {
+      const S = q.map(i => M.v[i].side || 0);
+      return !(S.includes(1) && S.includes(-1));
+    }),
+  };
+  const { p, n, k, w, i, s } = pack('', smooth(sat), [], {}, 0);
+  m.seat = { p, n, k, w, i, s };
   return m;
 }
 const made = {};

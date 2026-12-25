@@ -9,7 +9,7 @@ It is plain HTML and JavaScript, so there is nothing to install or build.
 
 ## What you can do
 
-- **Boy or girl:** choose who rides and walks, on the first screen or in settings.
+- **Boy or girl:** choose who rides and walks, on the first screen or in settings. She wears a ghaghro, odhni, blouse and ornaments.
 - **Ride:** scooter, Bullet or tractor, or let it ride for you.
 - **Get down:** press "Get down" when slow, walk anywhere, then come back and press "Get on". The small map shows where the vehicle stands.
 - **Temples:** walk up the steps and in, and ring the bell.

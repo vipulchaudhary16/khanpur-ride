@@ -21,14 +21,14 @@ export const SPEC = {
 };
 // turns one frame of a jointed body into a plain mesh for the seat
 export function bakePose(m, clip, colours, noHead) {
-  const p = b64(m.p, Int16Array),
-    n = b64(m.n, Int8Array),
+  const on = m.seat && (clip === 'ride' || clip === 'drive') ? { ...m, ...m.seat } : m, // cloth lies differently on a seat
+    p = b64(on.p, Int16Array),
+    n = b64(on.n, Int8Array),
     c = b64(m.c, Uint8Array),
-    on = m.seat && (clip === 'ride' || clip === 'drive') ? m.seat : m, // cloth lies differently on a seat
     k = b64(on.k, Uint8Array),
     w = b64(on.w, Uint8Array),
     q = m.q || b64(m.m, Int16Array),
-    I = b64(m.i, Uint16Array);
+    I = b64(on.i, Uint16Array);
   let f = 0;
   for (const [a, l] of Object.entries(m.clips)) {
     if (a === clip) break;
@@ -42,9 +42,9 @@ export function bakePose(m, clip, colours, noHead) {
     head = new Uint8Array(N),
     T = f * (m.bones || 16) * 12;
   for (let i = 0; i < N; i++) {
-    const x = p[i * 3] * m.s,
-      y = p[i * 3 + 1] * m.s,
-      z = p[i * 3 + 2] * m.s,
+    const x = p[i * 3] * on.s,
+      y = p[i * 3 + 1] * on.s,
+      z = p[i * 3 + 2] * on.s,
       a = n[i * 3] / 127,
       b = n[i * 3 + 1] / 127,
       d = n[i * 3 + 2] / 127;
@@ -65,7 +65,7 @@ export function bakePose(m, clip, colours, noHead) {
       P.set(o, i * 3);
       R.set(e, i * 3);
     } else if (skirt) P[i * 3 + 1] -= 0.25;
-    if (Math.abs(x) < (m.near || 0)) head[i] = 1; // this close to the eyes it only gets in the way
+    if (Math.abs(x) < (m.near || 0) || (m.away && m.away[i])) head[i] = 1; // this close to the eyes it only gets in the way
     const t = c[i * 4 + 3],
       u = t ? colours[t - 1] : [1, 1, 1];
     for (let r = 0; r < 3; r++) C[i * 3 + r] = Math.pow(c[i * 4 + r] / 255, 2.2) * u[r];

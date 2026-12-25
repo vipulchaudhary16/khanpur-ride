@@ -30,7 +30,7 @@ Ask Vipul for these. Never make them up.
   - No pictures exist for the expressway, field track, pond track, pond bank, farm track, Naklang road, north lane, the south-west lane, the lane into Bhajanpuri, most of South street, or the Naklang and Shenal Mataji temples. Vipul said to leave roads without pictures as they are.
   - Look only: never save its pictures into the project or measure positions from it.
   - Company adverts and phone numbers seen there are replaced with made-up plain boards. Keep it so.
-- Guesses: all other houses, fields, trees, the anganwadi's spot, the back of the school, "My house", everything inside the temples, where their bells hang, the tank's stair and roof, and the people who ask for a lift.
+- Guesses: all other houses, fields, trees, the anganwadi's spot, the back of the school, "My house", everything inside the temples, where their bells hang, the tank's stair and roof, the people who ask for a lift, and the girl's dress and ornaments (drawn after pictures of north Gujarat's ghaghro, odhni and blouse; nothing was found that shows Khanpur's own style, so ask Vipul for a photo).
 
 Keep the wording under settings, "What is real here, and credits", true when something changes. Both credits must stay: the Government Open Data License – India and "© OpenStreetMap contributors" (Open Database License).
 
@@ -45,7 +45,7 @@ Keep the wording under settings, "What is real here, and credits", true when som
 | `site/js/world.js` | land, roads, canal, water, crops, trees, poles, street lamps |
 | `site/js/life.js` | people, animals, traffic, birds |
 | `site/js/bullet.js` | the shape of the Bullet |
-| `site/js/hero.js` | the boy and the girl who ride and walk: shape, clothes, walk (`cyc` = metres per stride, `pace` = walking speed), and how they sit on each vehicle. `setWho` in `ride.js` puts them on. They wear no helmet, so that you can see them |
+| `site/js/hero.js` | the boy and the girl who ride and walk: shape, clothes, walk (`cyc` = metres per stride, `pace` = walking speed), and how they sit on each vehicle. `setWho` in `ride.js` puts them on. They wear no helmet, so that you can see them. The girl's cloth is made in `girlBody` (`skirt`, `odhni`, `over`, then her ornaments); `drape` swings the ghaghro on its own ten bones and keeps the legs inside, `m.seat` is its shape on a vehicle, and `away` marks the sleeves left out in "Rider's eyes" |
 | `site/js/foot.js` | getting down and on (`getDown`, `getOn`), bells, the tank climb (`toStair` walks there by itself, then `climb`, `aloft`, `descend`), the view from above (`topView`, `zoomTop`), lifts: where people wait (`WAIT`), where they go (`GOALS`), how they sit (`SEAT`). `acts()` lists the buttons that fit right now |
 | `site/js/pose.js` | extra poses for people: raised hand, ringing, sitting behind |
 | `site/js/ride.js` | speeds and handling of each vehicle (`SPEC`), riding, walking, collisions (`Solids`), finding the way out of a yard on foot (`toWay`), self-riding, the three cameras, looking around (`look`; the drag and touchpad input is `peek` in `main.js`) |
