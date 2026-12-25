@@ -230,7 +230,6 @@ async function boot() {
       ride.place(o.x, o.y, o.r);
       if (o.p) {
         ride.park = { ...o.p, road: null };
-        ride.me = ride.mes[o.p.m];
       }
       setHour(o.h);
       view(o.v | 0);
