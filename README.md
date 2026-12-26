@@ -41,6 +41,34 @@ npx vercel deploy --prod
 - The DNS of `vipulchaudhary.in` is at GoDaddy. The subdomain needs one record there: type `CNAME`, name `khanpur`, value `5ce989c853b36f71.vercel-dns-017.com`.
 - On a new computer, run `npx vercel link --project khanpur-ride` in `site/` first. It also writes `.env.local` with a login token there: delete that file, nothing here needs it.
 
+## Staging
+
+A second copy of the site, for testing on a phone before a change goes live. All work goes to the `staging` branch first.
+
+- Address: https://khanpur-staging.vipulchaudhary.in (also https://khanpur-staging.vercel.app). Anyone with the link can open it.
+- It is its own Vercel project, `khanpur-staging`, in the same account, so it cannot change the live site.
+- DNS at GoDaddy: type `CNAME`, name `khanpur-staging`, value `27e818ef462ef962.vercel-dns-017.com`.
+
+To put the `staging` branch on staging, start in this folder:
+
+```
+git switch staging
+cd site
+VERCEL_ORG_ID=team_ZUHlrid4a4VTRVBvHY8kY5ry VERCEL_PROJECT_ID=prj_B9Wvhf8MNdgKfo8dTzsMhFoCEKdd npx --yes vercel@latest deploy --prod --yes
+```
+
+Keep both ids in the command. They choose the staging project for that one command. Without them, `site/` is linked to the live project and the change goes live. The ids are not secret.
+
+To go live, only after Vipul has tested staging and said OK, start in this folder:
+
+```
+git switch main
+git merge staging
+git push
+cd site
+npx vercel deploy --prod
+```
+
 ## Put it somewhere else
 
 1. In `site/index.html`, replace `khanpur.vipulchaudhary.in` with the new address. It appears twice. WhatsApp needs it to show the picture with your link.
