@@ -1426,8 +1426,6 @@ function ui() {
     pad.setPointerCapture(id);
     const b = pad.getBoundingClientRect();
     ox = b.left + b.width / 2;
-    // steering starts mostly from where the thumb lands, so it need not hit the middle
-    if (W.ride.mode !== 'walk') ox += (e.clientX - ox) * 0.6;
     oy = b.top + b.height / 2;
     mv(e);
   };
