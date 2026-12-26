@@ -164,6 +164,19 @@ export function vehicleGeo(m) {
       c = v.m,
       a = b64(c, Uint8Array);
     g.setAttribute('aM', new THREE.BufferAttribute(a, 3));
+    if (m.name === 'tractor' && k === 'body') {
+      // the steering wheel was drawn along its column; here it is turned square to it
+      const P = g.attributes.position,
+        N = g.attributes.normal;
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i),
+          y = P.getY(i) - 1.41,
+          z = P.getZ(i) - 0.01;
+        if (Math.abs(x) < 0.019 || Math.hypot(x, y, z) > 0.23 || Math.abs(y + z) > 0.09) continue;
+        P.setXYZ(i, x, 1.41 + z, 0.01 - y);
+        N.setXYZ(i, N.getX(i), N.getZ(i), -N.getY(i));
+      }
+    }
     G[k] = g;
   }
   return G;

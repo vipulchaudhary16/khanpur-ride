@@ -48,7 +48,7 @@ export class Sound {
     rg.gain.value = 0.35;
     this.rev.connect(rg);
     rg.connect(this.out);
-    this.scooter = this.loop(this.engine(25, [96, 210, 415, 800], [0.9, 0.7, 0.45, 0.25], 0.03, 0.12));
+    this.scooter = this.loop(this.engine(25, [96, 210, 415, 800], [0.9, 0.7, 0.45, 0.25], 0.03, 0.05));
     this.tractor = this.loop(this.engine(11, [52, 104, 190, 420], [1.0, 0.8, 0.5, 0.28], 0.05, 0.25));
     this.truck = this.loop(this.engine(24, [60, 120, 240, 520], [0.8, 0.8, 0.5, 0.3], 0.034, 0.2));
     this.thumper();
@@ -128,7 +128,7 @@ export class Sound {
             0.85 * ring(t, f1 * 1.72, 0.027, 0.5) +
             0.7 * ring(t, f1 * 2.9, 0.018, 0.1) +
             0.42 * ring(t, f1 * 4.7, 0.011, 0.8) +
-            lp * (0.9 + hard * 1.5) * Math.exp(-t / (0.008 + hard * 0.012));
+            lp * (0.22 + hard * 0.9) * Math.exp(-t / (0.008 + hard * 0.012));
           return Math.tanh(v * (1.5 + hard)) * Math.min(1, t / 0.0012);
         });
     let lp = 0,

@@ -4,7 +4,7 @@ import { THREE, H, U, b64, depth } from './core.js';
 import { vehicleGeo } from './life.js';
 import { onBridge, onMedian, kindAt } from './world.js';
 import { BULLET, bulletGeo } from './bullet.js';
-import { hero } from './hero.js';
+import { hero, holding } from './hero.js';
 import { seatSkirt } from './pose.js';
 const { Vector3: V3 } = THREE;
 const clamp = (v, a, b) => Math.min(Math.max(v, a), b),
@@ -22,7 +22,7 @@ export const SPEC = {
 };
 // turns one frame of a jointed body into a plain mesh for the seat
 export function bakePose(m, clip, colours, noHead) {
-  const on = m.seat && (clip === 'ride' || clip === 'drive') ? { ...m, ...m.seat } : m, // cloth lies differently on a seat
+  const on = m.seat && clip !== 'pillion' ? { ...m, ...m.seat } : m, // cloth lies differently on a seat, and the hands are closed
     p = b64(on.p, Int16Array),
     n = b64(on.n, Int8Array),
     c = b64(m.c, Uint8Array),
@@ -66,18 +66,43 @@ export function bakePose(m, clip, colours, noHead) {
       P.set(o, i * 3);
       R.set(e, i * 3);
     } else if (skirt) P[i * 3 + 1] -= 0.25;
-    if (Math.abs(x) < (m.near || 0) || (m.away && m.away[i])) head[i] = 1; // this close to the eyes it only gets in the way
     const t = c[i * 4 + 3],
       u = t ? colours[t - 1] : [1, 1, 1];
     for (let r = 0; r < 3; r++) C[i * 3 + r] = Math.pow(c[i * 4 + r] / 255, 2.2) * u[r];
   }
-  const J = noHead
-      ? I.filter((_, i) => {
-          const t = i - (i % 3);
-          return !(head[I[t]] || head[I[t + 1]] || head[I[t + 2]]);
-        })
-      : I,
-    g = new THREE.BufferGeometry();
+  let J = I;
+  if (noHead) {
+    const cut = new Set(),
+      at = i => [0, 1, 2].map(r => Math.round(P[i * 3 + r] * 5000)).join(),
+      sides = [4, 7].map(a => ({ a, all: [0, 0, 0], n: 0, rim: new Map() }));
+    J = [];
+    for (let i = 0; i < I.length; i += 3) {
+      const t = [I[i], I[i + 1], I[i + 2]];
+      if (t.some(j => head[j])) t.forEach(j => cut.add(at(j)));
+      else J.push(...t);
+    }
+    // the arms end at the shoulder: close them there, or you look into an empty sleeve
+    for (const i of new Set(J))
+      for (const S of sides) {
+        if (k[i * 3] < S.a || k[i * 3] > S.a + 2) continue;
+        for (let r = 0; r < 3; r++) S.all[r] += P[i * 3 + r];
+        S.n++;
+        const q = at(i);
+        if (cut.has(q)) S.rim.set(q, Object.assign(new V3().fromArray(P, i * 3), { i }));
+      }
+    for (const { all, n, rim } of sides) {
+      const L = [...rim.values()];
+      if (L.length < 3) continue;
+      const c = L.reduce((s, v) => s.add(v), new V3()).divideScalar(L.length),
+        up = c.clone().sub(new V3(...all).divideScalar(n)).normalize(),
+        x = L[0].clone().sub(c).cross(up).normalize(),
+        y = new V3().crossVectors(up, x);
+      L.forEach(v => (v.a = Math.atan2(v.clone().sub(c).dot(y), v.clone().sub(c).dot(x))));
+      L.sort((a, b) => a.a - b.a);
+      for (let i = 1; i < L.length - 1; i++) J.push(L[0].i, L[i].i, L[i + 1].i);
+    }
+  }
+  const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(R, 3));
   g.setAttribute('color', new THREE.BufferAttribute(C, 3));
@@ -85,8 +110,58 @@ export function bakePose(m, clip, colours, noHead) {
   return g;
 }
 
+// keeps the hands of a baked rider on the bars: returns a function that moves the arms to an angle of the bars
+function follow(m, clip, geo, bars) {
+  const on = { ...m, ...m.seat },
+    { p, n, k, w, s } = on,
+    at = holding(on, clip, bars),
+    N = p.length / 3,
+    pos = geo.attributes.position,
+    nor = geo.attributes.normal,
+    arm = b => b > 3 && b < 10,
+    V = [],
+    runs = []; // the parts of the buffers that change
+  for (let i = 0; i < N; i++)
+    if ([0, 1, 2].some(j => w[i * 3 + j] && arm(k[i * 3 + j]))) {
+      V.push(i);
+      const r = runs[runs.length - 1];
+      if (r && i - r[1] < 60) r[1] = i;
+      else runs.push([i, i]);
+    }
+  let was = null;
+  return a => {
+    if (was !== null && Math.abs(a - was) < 0.003) return;
+    was = a;
+    const F = at(a);
+    for (const i of V)
+      for (let r = 0; r < 3; r++) {
+        let x = 0,
+          y = 0;
+        for (let j = i * 3; j < i * 3 + 3; j++)
+          if (w[j]) {
+            const e = k[j] * 12 + r * 4,
+              g = w[j] / 255;
+            x += g * ((F[e] * p[i * 3] + F[e + 1] * p[i * 3 + 1] + F[e + 2] * p[i * 3 + 2]) * s + F[e + 3]);
+            y += (g * (F[e] * n[i * 3] + F[e + 1] * n[i * 3 + 1] + F[e + 2] * n[i * 3 + 2])) / 127;
+          }
+        pos.array[i * 3 + r] = x;
+        nor.array[i * 3 + r] = y;
+      }
+    for (const t of [pos, nor]) {
+      if (!t.updateRanges.length) for (const [c, d] of runs) t.addUpdateRange(c * 3, (d - c + 1) * 3);
+      t.needsUpdate = true;
+    }
+  };
+}
+
 /* ---------- walls, trunks and vehicles you cannot pass through ---------- */
-const YARD = { w: 0.01, k: 'lane' }; // stands in for a road on the way out of a yard
+// where the left hand holds on, see holding in hero.js
+export const GRIP = {
+    scooter: { at: [0.3, 1.037, 0.197], up: [-0.12, -0.006, 0.037], f: [0, 0, 1], on: [0, 0.56, 0.49], ax: [0, 0.93, -0.36] },
+    bullet: { at: [0.302, 1.025, 0.306], up: [-0.133, 0.017, 0.051], f: [0, 0, 1], on: [0, ...BULLET.pivot], ax: BULLET.ax },
+    tractor: { at: [0.2, 0.3, 0.52], up: [0, 1, 1], f: [0.5, -0.6, 0.6], on: [0, 0.31, 0.53], ax: [0, 1, -1] },
+  },
+  YARD = { w: 0.01, k: 'lane' }; // stands in for a road on the way out of a yard
 export class Solids {
   constructor(list, trunks) {
     this.t = trunks;
@@ -363,7 +438,29 @@ export class Rider {
         G = vehicleGeo(by.tractor),
         a = lin(0xb3201a),
         b = a;
+      // the steering wheel turns by itself: everything round the head of its column
+      const P = G.body.attributes.position,
+        wheel = [],
+        rest = [],
+        ix = G.body.index.array;
+      for (let i = 0; i < ix.length; i += 3) {
+        const t = [ix[i], ix[i + 1], ix[i + 2]],
+          x = t.map(j => Math.abs(P.getX(j))),
+          y = t.map(j => P.getY(j) - 1.41),
+          z = t.map(j => P.getZ(j) - 0.01);
+        (Math.max(...x) > 0.019 && t.every((_, j) => Math.hypot(x[j], y[j], z[j]) < 0.23) ? wheel : rest).push(...t);
+      }
+      const rim = G.body.clone();
+      rim.setIndex(wheel);
+      G.body.setIndex(rest);
       s.add(mk(G.body, a, b));
+      s.wheel = new THREE.Group();
+      s.wheel.position.set(0, 1.41, 0.01);
+      const r = mk(rim, a, b);
+      r.position.set(0, -1.41, -0.01);
+      s.wheel.add(r);
+      s.add(s.wheel);
+      s.ax = new V3(0, 1, -1).normalize();
       s.w = {};
       for (const [k, [x, y, z]] of Object.entries({
         fl: [0.56, 0.36, 1.12],
@@ -401,19 +498,24 @@ export class Rider {
     const m = (this.hero = hero(who, this.crowd)),
       w = [1, 1, 1];
     this.life.cast(m);
-    for (const [s, clip] of [
-      [this.sc, 'ride'],
-      [this.bu, 'ride'],
-      [this.tr, 'drive'],
-    ])
+    for (const [s, clip, grip] of [
+      [this.sc, 'ride', GRIP.scooter],
+      [this.bu, 'bullet', GRIP.bullet],
+      [this.tr, 'drive', GRIP.tractor],
+    ]) {
       for (const [b, noHead] of [
         [s.man, false],
         [s.arms, true],
       ]) {
         b.geometry.dispose();
         b.geometry = bakePose(m, clip, [w, w, w], noHead);
-        if (noHead) b.material = this.armMat;
       }
+      // both show the same points, only the triangles differ
+      for (const a of ['position', 'normal', 'color']) s.arms.geometry.setAttribute(a, s.man.geometry.attributes[a]);
+      s.arms.material = this.armMat;
+      s.hold = follow(m, clip, s.man.geometry, grip);
+      s.hold(0);
+    }
     this.me = this.life.agent(who, { c1: w, c2: w, c3: w, s: 1, ph: 0 });
   }
   place(x, y, ry) {
@@ -938,6 +1040,7 @@ export class Rider {
       sc.rear.rotation.x = this.odo / sc.R[0];
       sc.front.rotation.x = this.odo / sc.R[1];
       sc.steer.quaternion.setFromAxisAngle(sc.ax, -this.st * 0.9);
+      sc.hold(-this.st * 0.9);
       sc.man.visible = !eye;
       sc.arms.visible = eye;
     }
@@ -949,6 +1052,8 @@ export class Rider {
         if (k[0] === 'f') o.rotation.y = -this.st;
         i.rotation.x = this.odo / (k[0] === 'f' ? 0.36 : 0.7);
       }
+      tr.wheel.quaternion.setFromAxisAngle(tr.ax, -this.st * 0.9);
+      tr.hold(-this.st * 0.9);
       tr.man.visible = !eye;
       tr.arms.visible = eye;
     }

@@ -216,6 +216,12 @@ function pack(name, M, frames, clips, bones, more) {
   return o;
 }
 
+// the shape of a body while it rides
+const seated = M => {
+  const { p, n, k, w, i, s } = pack('', M, [], {}, 0);
+  return { p, n, k, w, i, s };
+};
+
 /* ---------- skeletons ---------- */
 const frameOf = (m, clip, i = 0) => {
   const q = b64(m.m, Int16Array);
@@ -295,6 +301,7 @@ class Pose {
     for (let b = 1; b < this.J.length; b++) {
       const a = UP[b];
       this.at[b] = add(app(this.R[a], this.J[b]), t[a]);
+      if (this.slip && this.slip[b]) this.at[b] = add(this.at[b], this.slip[b]); // a shoulder that goes along
       t[b] = sub(this.at[b], app(this.R[b], this.J[b]));
     }
     this.t = t;
@@ -373,6 +380,7 @@ function curl(M, J, a, by) {
   if (palm[1] > 0) palm = palm.map(v => -v);
   const axis = cross(d, palm);
   for (const v of L) {
+    v.flat = v.p; // the open hand, for fist
     const r = sub(v.p, J[a]),
       t = dot(r, d) / R;
     let q = r;
@@ -389,6 +397,97 @@ function curl(M, J, a, by) {
       }
     v.p = add(J[a], q);
   }
+  return { a, o: J[a], d, palm, up: a === 6 ? cross(palm, d) : cross(d, palm), R };
+}
+const HOLD = 0.018; // radius of a grip
+// the same body with its hands closed round a grip: fingers over the top and down the far side, thumb under it
+function fist(M, hands) {
+  const v = M.v.map(q => ({ ...q })),
+    near = new Set();
+  for (const h of hands) {
+    const L = v.filter(q => q.flat && top(q) === h.a).map(q => {
+        const r = sub(q.flat, h.o);
+        return { q, u: dot(r, h.d), w: dot(r, h.up), h: dot(r, h.palm) }; // along the fingers, towards the thumb, towards the palm
+      }),
+      u0 = 0.5 * h.R,
+      flesh = L.filter(p => p.u > 0.6 * h.R),
+      edge = Math.max(...flesh.map(p => p.w)), // where the first finger ends and the thumb begins
+      hold = L.filter(p => Math.abs(p.u - u0) < 0.12 * h.R && p.w < edge),
+      face = Math.max(...hold.map(p => p.h)),
+      c = face + HOLD;
+    h.g = add(add(add(h.o, h.d, u0), h.palm, c), h.up, hold.reduce((s, p) => s + p.w, 0) / hold.length); // the middle of the grip
+    for (const p of L) {
+      let { u, w, h: z } = p;
+      const t = u / h.R;
+      if (w > edge) {
+        // the thumb
+        const k = w - edge,
+          g = 0.95 * ease(0, 0.03, k);
+        w = edge + k * Math.cos(g);
+        z += k * Math.sin(g);
+      } else w *= 1 - 0.3 * ease(0.45, 0.85, t);
+      if (u > u0 && p.w <= edge) {
+        const r = c - z,
+          g = Math.min((u - u0) / (HOLD + 0.009), 3.7);
+        u = u0 + r * Math.sin(g);
+        z = c - r * Math.cos(g);
+      }
+      p.q.p = add(add(add(h.o, h.d, u), h.up, w), h.palm, z);
+      near.add(p.q);
+    }
+  }
+  const n = v.map(q => q.n),
+    t = M.t.filter(q => q.some(i => near.has(v[i])));
+  smooth({ v, t });
+  v.forEach((q, i) => near.has(q) || (q.n = n[i]));
+  return { v, t: M.t };
+}
+/* The arms of a rider, for any turn of the bars. m = a body with its hands closed, bars = { at: middle of the left grip, up: where that thumb points,
+   f: where its fingers start to go, on: a point of the axis the bars turn about, ax: that axis }; the right side is its mirror image.
+   Gives a function that returns the frame of all bones. */
+export function holding(m, clip, { at, up, f, on, ax }) {
+  let i = 0;
+  for (const [c, l] of Object.entries(m.clips)) {
+    if (c === clip) break;
+    i += l;
+  }
+  const o = i * m.bones * 12,
+    e = [0, 1, 2, 4, 5, 6, 8, 9, 10],
+    F = { R: [], t: [] },
+    basis = (a, b, c) => [a[0], b[0], c[0], a[1], b[1], c[1], a[2], b[2], c[2]],
+    flip = v => [-v[0], v[1], v[2]];
+  for (let b = 0; b < m.bones; b++) {
+    const q = Array.from(m.q.subarray(o + b * 12, o + b * 12 + 12), v => v / 8192);
+    F.R.push(e.map(j => q[j]));
+    F.t.push([q[3], q[7], q[11]]);
+  }
+  const sides = m.hands.map(h => {
+    const S = h.a === 6 ? v => v : flip,
+      u = unit(S(up)),
+      d = unit(add(S(f), u, -dot(S(f), u))),
+      palm = h.a === 6 ? cross(d, u) : cross(u, d),
+      A = basis(h.d, h.up, h.palm),
+      B = basis(d, u, palm),
+      T = [A[0], A[3], A[6], A[1], A[4], A[7], A[2], A[5], A[8]];
+    return { h, R: mul(B, T), p: S(at) };
+  });
+  return turn => {
+    const P = new Pose(m.J, F),
+      Q = about(unit(ax), turn);
+    for (const { h, R, p } of sides) {
+      const r = mul(Q, R),
+        g = add(on, app(Q, sub(p, on))),
+        w = sub(g, app(r, sub(h.g, h.o))),
+        s = h.a - 2,
+        far = sub(w, P.solve().at[s]),
+        more = len(far) - 0.985 * (len(sub(m.J[s + 1], m.J[s])) + len(sub(m.J[s + 2], m.J[s + 1])));
+      // the last bit comes from the shoulder
+      if (more > 0) (P.slip = P.slip || {})[s] = unit(far).map(v => v * Math.min(more, 0.05));
+      P.reach(s, w);
+      P.R[h.a] = r;
+    }
+    return P.frame();
+  };
 }
 // a shoe round the ankle j: [half width, height] from heel to toe, then a sock or cuff up the leg
 function shoe(j, bone, { z0, z1, wide, high, sole, col, base, sock, up, tip = 0 }) {
@@ -545,8 +644,7 @@ function boyBody(man) {
   }
   for (const b of [4, 5, 6]) J[b][0] += out;
   for (const b of [7, 8, 9]) J[b][0] -= out;
-  curl(M, J, 6, 1);
-  curl(M, J, 9, 1);
+  const hands = [curl(M, J, 6, 1), curl(M, J, 9, 1)];
   const vest = [44, 46, 54],
     track = [92, 98, 108],
     shirt = v => v.g === 1,
@@ -617,11 +715,11 @@ function boyBody(man) {
     }
   });
   const kicks = [12, 15].map(b => shoe(J[b], b, { z0: -0.075, z1: 0.205, wide: 0.05, high: 0.088, sole: 0.026, col: [232, 232, 230], base: [206, 58, 42], sock: [40, 41, 46], up: [0.047, 0.056, 0.125] }));
-  return { M: join(smooth(join(S, O)), smooth(band), ...kicks), J, kicks };
+  return { M: join(smooth(join(S, O)), smooth(band), ...kicks), J, kicks, hands };
 }
 function boy(cr) {
   const { man, dada } = cr,
-    { M, J, kicks } = boyBody(man),
+    { M, J, kicks, hands } = boyBody(man),
     Jm = jointsOf(man, open(man)),
     Jd = jointsOf(dada, open(dada)),
     F = [],
@@ -695,12 +793,13 @@ function boy(cr) {
     P.R[9] = [...P.R[8]];
     clip('bell', [P.frame()]);
   }
-  clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: -0.05, elbow: 0.12 })]);
-  clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: -0.05, elbow: 0.1 })]);
-  return pack('boy', M, F, clips, 16, { cyc: 1.62, pace: 1.7, plant: [a0 / TAU, a0 / TAU + 0.5] });
+  clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: -0.03, elbow: 0.12, back: -0.01 })]);
+  clip('bullet', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.07, elbow: 0.12, back: -0.045 })]);
+  clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: 0.03, elbow: 0.1, back: -0.02 })]);
+  return pack('boy', M, F, clips, 16, { J, hands, seat: seated(fist(M, hands)), cyc: 1.62, pace: 1.7, plant: [a0 / TAU, a0 / TAU + 0.5] });
 }
 // sitting like somebody else: hands and feet stay where that person has them
-function seat(J, f, Jf, { lean = 0, elbow = 0, down = 0, back = 0, grip = [0, 0, 0] }) {
+function seat(J, f, Jf, { lean = 0, elbow = 0, down = 0, back = 0 }) {
   const from = new Pose(Jf, f).solve(),
     P = new Pose(J, f, Jf);
   P.root = add(P.root, [0, -down, -back]);
@@ -709,7 +808,7 @@ function seat(J, f, Jf, { lean = 0, elbow = 0, down = 0, back = 0, grip = [0, 0,
     [4, 1],
     [7, -1],
   ])
-    P.reach(a, add(from.at[a + 2], grip), add(sub(from.at[a + 1], from.at[a]), [elbow * S, 0, 0]));
+    P.reach(a, from.at[a + 2], add(sub(from.at[a + 1], from.at[a]), [elbow * S, 0, 0]));
   for (const h of [10, 13]) P.reach(h, from.at[h + 2]);
   return P.frame();
 }
@@ -784,8 +883,7 @@ function girlBody(woman, man) {
       v.p[2] = 0.025 + (v.p[2] - 0.025) * (1 - 0.12 * k);
     }
   }
-  curl(top_, J, 6, 0.55);
-  curl(top_, J, 9, 0.55);
+  const hands = [curl(top_, J, 6, 0.55), curl(top_, J, 9, 0.55)];
   // gold ends on the sleeves
   for (const a of [4, 7]) {
     const d = sub(J[a + 1], J[a]),
@@ -794,7 +892,6 @@ function girlBody(woman, man) {
     cut(top_, v => (f(v) < 0 ? -1 : f(v) - (end - 0.13)), () => GOLD);
   }
   cut(top_, v => (share(v, [0, 1, 2]) > 0.5 ? 0.992 - v.p[1] : -1), () => GHAGHRO);
-  for (const v of top_.v) if (v.c === BLOUSE || v.c === GOLD) v.sleeve = 1; // not drawn when you look through her eyes
   // how far the body reaches at a height, to lay cloth on it
   const T = top_.t.map(q => q.map(i => top_.v[i])).filter(q => q.every(v => [0, 1, 2].includes(top(v)))),
     skinAt = (x, y, side) => {
@@ -1181,7 +1278,6 @@ function girlBody(woman, man) {
         col,
         { [a]: 1 },
       );
-      parts[parts.length - 1].v.forEach(v => (v.sleeve = 1));
     }
   }
   // the other end: from the right shoulder across the front, tucked in at the left of the waist
@@ -1218,7 +1314,7 @@ function girlBody(woman, man) {
   J[18] = [0, 0.88, -0.13];
   for (let b = 0; b < RING; b++) J[19 + b] = skirt((b / RING) * TAU, WAIST - 0.02).p;
   for (const M of parts) smooth(M);
-  return { M: join(...parts), J, Jm, mojari, skirt, WAIST, HEM };
+  return { M: join(...parts), J, Jm, mojari, skirt, WAIST, HEM, hands };
 }
 // The ghaghro hangs straight down from the hips. Where a leg pushes it goes out, and it falls back slowly; P = the poses of one round
 function drape(P, { skirt, WAIST, HEM }, swish = () => [0, 0]) {
@@ -1264,7 +1360,7 @@ function drape(P, { skirt, WAIST, HEM }, swish = () => [0, 0]) {
 function girl(cr) {
   const { woman, man, dada } = cr,
     dress = girlBody(woman, man),
-    { M, J, Jm, mojari } = dress,
+    { M, J, Jm, mojari, hands } = dress,
     Jw = J.slice(0, 16),
     Jd = jointsOf(dada, open(dada)),
     F = [],
@@ -1348,9 +1444,10 @@ function girl(cr) {
     P.R[9] = [...P.R[8]];
     clip('bell', drape([P], dress));
   }
-  clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.05, down: 0.02, back: -0.05, elbow: -0.02, grip: [0, -0.016, 0.012] })]);
-  clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: 0.03, down: 0.02, back: -0.03 })]);
-  const m = pack('girl', M, F, clips, 19 + RING, { cyc: 1.06, pace: 1.3, near: 0.2, away: Uint8Array.from(M.v, v => (v.sleeve ? 1 : 0)), plant: [a0 / TAU, a0 / TAU + 0.5] });
+  clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.1, down: 0.02, back: -0.075, elbow: 0.14 })]);
+  clip('bullet', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.17, down: 0.02, back: -0.12, elbow: 0.14 })]);
+  clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: 0.12, down: 0.02, back: -0.06 })]);
+  const m = pack('girl', M, F, clips, 19 + RING, { J, hands, cyc: 1.06, pace: 1.3, plant: [a0 / TAU, a0 / TAU + 0.5] });
   // on a seat the ghaghro lies over the legs, one half to each side
   const sat = {
     v: M.v.map(v => ({ ...v, ...v.sit })),
@@ -1359,8 +1456,7 @@ function girl(cr) {
       return !(S.includes(1) && S.includes(-1));
     }),
   };
-  const { p, n, k, w, i, s } = pack('', smooth(sat), [], {}, 0);
-  m.seat = { p, n, k, w, i, s };
+  m.seat = seated(fist(smooth(sat), hands));
   return m;
 }
 const made = {};
