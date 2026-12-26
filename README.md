@@ -28,46 +28,24 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. Opening `index.html` directly will not work, because browsers block 3D files that way.
 
-## The live site
+## Staging and live
 
-It is a Vercel project called `khanpur-ride`, in the personal account `vipulchaudhary16`. To put a change live:
+Both sites update by themselves from GitHub, in about a minute. No deploy command is needed.
 
-```
-cd site
-npx vercel deploy --prod
-```
+| | Branch | Address | Vercel project |
+| --- | --- | --- | --- |
+| Staging, for testing | `staging` | https://khanpur-staging.vercel.app and https://khanpur-staging.vipulchaudhary.in | `khanpur-staging` |
+| Live | `main` | https://khanpur.vipulchaudhary.in and https://khanpur-ride.vercel.app | `khanpur-ride` |
 
-- Address: https://khanpur.vipulchaudhary.in (also https://khanpur-ride.vercel.app).
-- The DNS of `vipulchaudhary.in` is at GoDaddy. The subdomain needs one record there: type `CNAME`, name `khanpur`, value `5ce989c853b36f71.vercel-dns-017.com`.
-- On a new computer, run `npx vercel link --project khanpur-ride` in `site/` first. It also writes `.env.local` with a login token there: delete that file, nothing here needs it.
+1. Commit to `staging` and push. The staging site updates.
+2. Test it on a phone.
+3. On GitHub, open a pull request from `staging` into `main` and merge it. The live site updates. Merging is the OK, so never push to `main` directly.
 
-## Staging
+If a change turns out bad, open the project on vercel.com, choose the earlier deployment and press "Instant Rollback". Then undo the change in the code too.
 
-A second copy of the site, for testing on a phone before a change goes live. All work goes to the `staging` branch first.
-
-- Address: https://khanpur-staging.vipulchaudhary.in (also https://khanpur-staging.vercel.app). Anyone with the link can open it.
-- It is its own Vercel project, `khanpur-staging`, in the same account, so it cannot change the live site.
-- DNS at GoDaddy: type `CNAME`, name `khanpur-staging`, value `27e818ef462ef962.vercel-dns-017.com`.
-
-To put the `staging` branch on staging, start in this folder:
-
-```
-git switch staging
-cd site
-VERCEL_ORG_ID=team_ZUHlrid4a4VTRVBvHY8kY5ry VERCEL_PROJECT_ID=prj_B9Wvhf8MNdgKfo8dTzsMhFoCEKdd npx --yes vercel@latest deploy --prod --yes
-```
-
-Keep both ids in the command. They choose the staging project for that one command. Without them, `site/` is linked to the live project and the change goes live. The ids are not secret.
-
-To go live, only after Vipul has tested staging and said OK, start in this folder:
-
-```
-git switch main
-git merge staging
-git push
-cd site
-npx vercel deploy --prod
-```
+- Both projects are in the personal account `vipulchaudhary16`. Their root folder is `site`, and each ignores every other branch.
+- The DNS of `vipulchaudhary.in` is at GoDaddy, with one `CNAME` record for each: name `khanpur`, value `5ce989c853b36f71.vercel-dns-017.com`, and name `khanpur-staging`, value `27e818ef462ef962.vercel-dns-017.com`.
+- `index.html` names the live address, so a staging link shared on WhatsApp shows the live picture.
 
 ## Put it somewhere else
 
