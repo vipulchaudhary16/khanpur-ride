@@ -358,6 +358,15 @@ export class Life {
       for (let i = 0; i < 4; i++) this.put(i === 1 ? 'man' : 'dada', ...loc(pg, -1.25 + i * 0.85, pg.d / 2 + 0.72), pg.r + rnd(-0.35, 0.35), 'sit', { up: 0 });
       this.put('man', ...loc(pg, -2.6, pg.d / 2 + 1.8), pg.r + 0.6, 'stand');
     }
+    // men on the benches under the tree in the Chamunda temple's yard, one standing, and a woman at the shrine
+    bl('bench').forEach((b, i) => {
+      for (const x of [[-0.42, 0.4], [0.3], [-0.35]][i] || []) this.put(x > 0.35 ? 'dada' : 'man', ...loc(b, x, 0.02), b.r + rnd(-0.12, 0.12), 'sit');
+    });
+    const ch = bl('chamunda')[0];
+    if (ch) {
+      this.put('man', ...loc(ch, 5.2, 10.4), ch.r + 0.5, 'stand');
+      this.put('woman', ...loc(ch, 3.4, 2.5), ch.r + Math.PI, 'stand');
+    }
     for (const te of bl('temple'))
       for (let i = 0; i < 4; i++) {
         const [x, y] = loc(te, [-3.6, -2.4, 2.3, 3.5][i], 8.4 - (i % 2) * 0.5); // the steps stay free
@@ -487,6 +496,9 @@ export class Life {
       ['vijay', 1.4, 1.5, 1.2, 'bike', 0],
       ['vijay', 7.1, -1.2, 0.5, 'bike', 3],
       ['vijay', -14, 1.7, 1.45, 'jeep', 0],
+      ['dwar', 3.7, 1.5, 0.5, 'bike', 1],
+      ['dwar', 5.0, 2.5, 1.0, 'bike', 4],
+      ['dwar', 5.6, 1.0, 0.2, 'bike', 2],
       ['panchayat', 7.4, 1.4, 1.3, 'bike', 1],
       ['dairy', 3.4, 2.4, 2.9, 'bike', 2],
       ['dairy', 4.6, 2.1, 2.7, 'bike', 4],
@@ -794,7 +806,11 @@ export class Life {
         at(v.cam, 2.6, 0);
       }
     }
-    for (const p of this.parked) if (Math.hypot(p.x - eye.x, p.y - eye.y) < this.q.parkRange) this.fleet.add(p.kind, p);
+    // the nearest first, because only 16 of each kind can be drawn
+    const by = [];
+    for (const p of this.parked) if ((p.dd = Math.hypot(p.x - eye.x, p.y - eye.y)) < this.q.parkRange) by.push(p);
+    by.sort((a, b) => a.dd - b.dd);
+    for (const p of by) this.fleet.add(p.kind, p);
     if (me && me.avatar) K[me.avatar.k].add(me.avatar);
     close.sort((a, b) => a.dd - b.dd);
     for (const a of close) (K[a.k].n < K[a.k].cap ? K : Lo)[a.k].add(a); // nearest people get the detailed body

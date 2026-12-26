@@ -751,7 +751,7 @@ function tickClock(dt) {
 }
 
 /* ---------- buttons, map and messages ---------- */
-const TOUR = ['shenal', 'parlour', 'goga', 'shiv', 'hanuman', 'school', 'dairy', 'naklang', 'vijay', 'bapu', 'home', 'chowk'];
+const TOUR = ['shenal', 'parlour', 'goga', 'shiv', 'hanuman', 'school', 'dairy', 'naklang', 'vijay', 'chamunda', 'bapu', 'home', 'chowk'];
 const STOP = {
   canal: ['nh', 440, 1476],
   shenal: ['main', 290, 426],
@@ -767,6 +767,7 @@ const STOP = {
   panch: ['gali', -101, 82],
   anganwadi: ['gali', -178, 72],
   vijay: ['bazaar', -77, 18],
+  chamunda: ['east', -40.6, -4],
   sachiyar: ['bazaar', -80, -22],
   naklang: ['naklang', -300, 308],
   pond: ['west', -272, 3],
@@ -1389,7 +1390,7 @@ function zoom(z) {
   $('zoom').setAttribute('aria-label', z ? 'Show the village' : 'Show the roads around');
   return map();
 }
-const RANK = ['home', 'hanuman', 'naklang', 'shiv', 'goga', 'shenal', 'bapu', 'parlour', 'vijay', 'school', 'chowk', 'dairy', 'sikotar', 'sachiyar', 'panch', 'tank', 'pond', 'anganwadi', 'canal'];
+const RANK = ['home', 'hanuman', 'naklang', 'shiv', 'goga', 'shenal', 'chamunda', 'bapu', 'parlour', 'vijay', 'school', 'chowk', 'dairy', 'sikotar', 'sachiyar', 'panch', 'tank', 'pond', 'anganwadi', 'canal'];
 function placeList() {
   const box = $('list');
   for (const p of [...W.village.places].sort((a, b) => RANK.indexOf(a.id) - RANK.indexOf(b.id))) {

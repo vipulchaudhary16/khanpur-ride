@@ -25,7 +25,7 @@ const TELL = {
   g_new: ['', 'અભિનંદન!', 'This is yours now'],
   g_next: ['', 'નવો મહિનો', 'A new month begins. Let us get to work'],
 };
-const BELLS = ['shenal', 'goga', 'sikotar', 'hanuman', 'shiv', 'sachiyar', 'naklang', 'bapu'];
+const BELLS = ['shenal', 'goga', 'sikotar', 'hanuman', 'shiv', 'sachiyar', 'chamunda', 'naklang', 'bapu'];
 
 export class Talk {
   constructor(sound, ride, say) {

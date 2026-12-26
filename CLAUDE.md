@@ -11,7 +11,7 @@ Plain ES modules and three.js r170 (`site/lib`). No packages, no build step.
 Ask Vipul for these. Never make them up.
 
 - Where his house really stands ("My house" is at a made-up spot on the farm track), and whether the Goga Maharaj temple on the village road is the one he means (its wall carries the name; Google also marks a "Goga Temple" further east).
-- Photos of the Shiv temple itself (only its pink gate is known), the Shenal Mataji and Naklang temples, the samadhi and the anganwadi. Their looks are guesses. So is the inside of every temple, and the water tank's stair.
+- Photos of the Shiv temple itself (only its pink gate is known), the Shenal Mataji and Naklang temples, the samadhi and the anganwadi. Their looks are guesses. So is the inside of every temple, and the water tank's stair. The Chamunda temple was only seen from the lane, over its wall: a close photo would help, above all of the writing over its door.
 - The village game (part 1 of 4 is built: a working month). Which work is missing or wrong for Khanpur, the real prices of a used scooter, a Bullet, a buffalo, a year's field rent and a month's fodder, and whether the owner of Vijay store is fine with the shop giving work in the game. Next parts: home and buffalo; field and tractor; village life (respect, festivals).
 - How it runs on a real phone. It has only been tested at phone size in a computer browser.
 
@@ -25,7 +25,8 @@ Ask Vipul for these. Never make them up.
   - Village: Goga Maharaj temple, Sikotar shrine, Sachiyar Mataji shrine, stall by the school gate, cream hall and small shrine by the Shiv temple, mobile tower.
   - Corner by the dairy: gram panchayat, dairy, tin shelter with the generator, garage, old yellow building and pink hut in front of the school, the school's walls and two-storey block.
   - Main street down to y = -80: Vijay store (from a picture Vipul gave), every wall and gate, white hut, pillared hall, round canopy, house with the tea wall, cream house. There is no row of shops: `PLOTS` in `map/layout.py` keeps guessed houses off the open ground, and `SEEN` keeps guessed trees out from in front of the real places.
-  - First part of East street and the lane south of it: block walls, open plots, yellow house at the corner.
+  - Lane opposite Vijay store (start of East street, `east`), added on 26 December 2026 with five pictures from Vipul: open ground full of footprints, tiled post and mud wall, baval, heaps of earth and dung, tin-roofed shed, and the temple of kuldevi Chamunda (Vipul's words) in its walled yard with gate, big tree and benches. In Street View the gate is shut; here it stands open so that people can go in. All of it is the last block of `map/layout.py`, with its own random numbers.
+  - Rest of the first part of East street and the lane south of it: block walls, open plots, yellow house at the corner.
   - Roads: divided NH 68 with lights in the middle, tea stall at the turn-off, baval along the Tharad–Nagla and Bhajanpuri roads, sandy end of the village road, open fields by outer East street and Patelvas road, roadside water, and the three white shrines and pink tower near Bhajanpuri.
   - No pictures exist for the expressway, field track, pond track, pond bank, farm track, Naklang road, north lane, the south-west lane, the lane into Bhajanpuri, most of South street, or the Naklang and Shenal Mataji temples. Vipul said to leave roads without pictures as they are.
   - Look only: never save its pictures into the project or measure positions from it.
@@ -43,7 +44,7 @@ Keep the wording under settings, "What is real here, and credits", true when som
 | `site/js/main.js` | start-up, frame loop, buttons, map, tour stops (`TOUR`, `STOP`, `lookAt`), icons (`ART`, `KIND`), the numbers on the dial (`dial`), the time in Khanpur (`now`, `hourThere`, always UTC + 5:30), the speed check (`gauge`, `tune`, `less`) |
 | `site/js/look.js` | picture quality: the levels (`LEVELS`: low, medium, high, ultra), choosing one for the device (`probe`, `choose`), and what makes the picture look real: skin, cloth, gold and fur (`BODY`), shade under feet and wheels (`Contact`), stones, far shadows and shade beside walls (`Wide`), reflections in the ponds (`Mirror`), glow, soft corners and sun rays (`Post`) |
 | `site/js/core.js` | loading, sky and light by hour (`Sky.set`, 0 to 24; `uNight` is how much it is night), haze, shadows, ground height `H(x, y)`, water depth `depth(x, y)`, both from `site/tex/relief.png` |
-| `site/js/build.js` | houses and landmarks, one builder per type: `T.temple`, `T.mandir` (small temples, colours in `STONE`), `T.vijay`, `T.panchayat`, `T.dairy`, `T.school`, `T.home` and so on. A new type also needs a roof colour in `RC` in `map/ground.py`. `FEET` collects what matters on foot: `floors` (steps and platforms), `walls`, `bells`, `tank`. Solids marked `ride` stop only vehicles, `foot` only walkers, `thin` don't block the camera on foot |
+| `site/js/build.js` | houses and landmarks, one builder per type: `T.temple`, `T.mandir` (small temples, colours in `STONE`), `T.chamunda` and its gate `T.dwar`, `T.vijay`, `T.panchayat`, `T.dairy`, `T.school`, `T.home` and so on. A new type also needs a roof colour in `RC` in `map/ground.py`. `FEET` collects what matters on foot: `floors` (steps and platforms), `walls`, `bells`, `tank`. Solids marked `ride` stop only vehicles, `foot` only walkers, `thin` don't block the camera on foot |
 | `site/js/world.js` | land, roads, canal, water, crops, trees, poles, street lamps |
 | `site/js/life.js` | people, animals, traffic, birds |
 | `site/js/bullet.js` | the shape of the Bullet |
@@ -55,7 +56,7 @@ Keep the wording under settings, "What is real here, and credits", true when som
 | `site/js/book.js` | the red account book: one method per page (`work`, `now`, `slip`, `done`, `eve`, `new`, `sent`). `door`, `live`, `got` and `purse` in `main.js` connect it to the first screen and the ride |
 | `site/js/talk.js` | who talks and when: the guide (`TELL`, `start`, `near`) and people who want a lift (`person`). The voices are recordings, `site/voice/<man, dada, woman or guide>/<line>.m4a`; `list.json` says which exist. A missing one stays silent. The rest of the sound goes quieter meanwhile (`duck`) |
 | `site/js/sound.js` | every other sound, made in the browser (the Bullet's beat is `thumper` and `bullet`). `mute(false)` stops the audio engine |
-| `site/data/village.json` | the layout: roads `roads` (`med` = stretches with a middle strip, `sand` = metres after which tar turns to sand), buildings `b`, named places `places`, fields, trees, ponds `waters`, `canals` (`hw` = half width), bridges (`br` on a road, metres along it), `walls` (`k` = `posts`, `block`, `old`, `brick` or `gate`, `sg` = painted board), `herd` |
+| `site/data/village.json` | the layout: roads `roads` (`med` = stretches with a middle strip, `sand` = metres after which tar turns to sand), buildings `b`, named places `places`, fields, trees, ponds `waters`, `canals` (`hw` = half width), bridges (`br` on a road, metres along it), `walls` (`k` = `posts`, `block`, `rough`, `iron` (rough with iron posts), `old`, `mud`, `brick`, `bars` or `gate`, `sg` = painted board), `herd`, `trod` (open ground with footprints and litter, value 11 in `mask.png`) |
 
 ## Directions
 

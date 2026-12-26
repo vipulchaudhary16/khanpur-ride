@@ -22,7 +22,7 @@ const WAIT = [
   ['main', 330, -160, 1],
 ];
 // where they want to go: each has a recording "to_..." in site/voice
-const GOALS = ['canal', 'shenal', 'parlour', 'goga', 'sikotar', 'chowk', 'hanuman', 'shiv', 'tank', 'dairy', 'school', 'panch', 'anganwadi', 'vijay', 'sachiyar', 'naklang', 'bapu', 'pond'];
+const GOALS = ['canal', 'shenal', 'parlour', 'goga', 'sikotar', 'chowk', 'hanuman', 'shiv', 'tank', 'dairy', 'school', 'panch', 'anganwadi', 'vijay', 'chamunda', 'sachiyar', 'naklang', 'bapu', 'pond'];
 const CYCLE = { man: 1.42, dada: 1.12, woman: 0.98 };
 
 export class Foot {

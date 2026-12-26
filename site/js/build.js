@@ -278,6 +278,8 @@ export function archMaterial() {
       float ft=smoothstep(.9,0.,vL2.y+(ns-.5)*.8); alb=mix(alb,vec3(.40,.285,.18)*(.65+.6*n2),ft*.45);
       vec3 wn=inverseTransformDirection(normalize(vNormal),viewMatrix); float wa=1.-smoothstep(.3,.6,abs(wn.y)); vec2 aw=vec2(dot(vW.xz,vec2(wn.z,-wn.x)),vW.y);
       vec4 s1=texture2D(uNoise,aw*vec2(.23,.016)),s2=texture2D(uNoise,aw*vec2(.93,.05)),s3=texture2D(uNoise,aw*.17),s4=texture2D(uNoise,vW.xz*.0065);
+      if(ly_>18.5&&ly_<19.5&&wa>.5){ vec2 b_=vec2(vU.x*2.3+.05*(n2-.5),vU.y*6.+.22*(s3.g-.5)); float ro=floor(b_.y); b_.x+=.5*mod(ro,2.)+.13*sin(ro*7.3); vec2 f_=fract(b_),i_=floor(b_); float e_=min(min(f_.x,1.-f_.x)*.42,min(f_.y,1.-f_.y)*.21),fw_=fwidth(vU.y)*1.05,k_=1.-smoothstep(.05,.14,fw_);
+        alb*=1.+k_*(.26*(fract(sin(dot(mod(i_,64.),vec2(12.99,78.23)))*437.58)-.5)-.30*(1.-smoothstep(.0,.020+fw_,e_+(n2-.5)*.03))); }
       // rain has run down the walls, and they are damp and dark at the foot
       float ru=(smoothstep(.50,.78,s1.b)*.55+smoothstep(.55,.80,s2.r)*.45)*wa; alb*=1.-ru*vec3(.26,.29,.34); alb*=1.-wa*.30*smoothstep(.55,.0,vL2.y+(s3.g-.5)*.9);
       // here and there the plaster has come off and the bricks show
@@ -652,7 +654,8 @@ T.pucca = (m, b, r) => {
     p = 0.42,
     oz = d - (1.7 + r() * 0.5),
     h = p + 3.05,
-    wall = pick(r, PAINT),
+    wall_ = pick(r, PAINT),
+    wall = b.pw || wall_, // pw = a wall colour chosen by hand
     band = pick(r, BAND),
     col = pick(r, DOOR),
     cap = r() < 0.5 ? band : [240, 238, 230],
@@ -703,7 +706,8 @@ T.tall = (m, b, r) => {
     f = 3.15,
     h1 = p + f,
     h2 = h1 + f,
-    wall = pick(r, PAINT),
+    wall_ = pick(r, PAINT),
+    wall = b.pw || wall_,
     band = pick(r, BAND),
     col = pick(r, DOOR),
     oz = d - 1.7,
@@ -3339,6 +3343,310 @@ T.home = (m, b, r, S, F, G) => {
   // garden on the west
   for (let i = 0; i < 9; i++) m.box(-w - 9.5, -w - 0.6, 0, 0.16, -d + 1 + i * 1.95, -d + 1.12 + i * 1.95, L.brick, WHITE, { skip: 'u' });
 };
+/* ---------- the lane opposite Vijay store: the Chamunda temple in its yard ---------- */
+// one leaf of a gate made of upright bars with points on top, from 0 to n along x; low = sheet iron up to this height
+const barLeaf = (m, n, h, c, low = 0) => {
+  const N = Math.max(3, Math.round(n / 0.135)),
+    k = c.map(v => v * 0.82);
+  for (const x of [0.03, n - 0.03]) m.box(x - 0.03, x + 0.03, 0.08, h, -0.025, 0.025, L.flat, c);
+  for (const y of [0.1, h * 0.5, h - 0.2]) m.box(0, n, y, y + 0.05, -0.022, 0.022, L.flat, k);
+  if (low) m.box(0.04, n - 0.04, 0.12, low, -0.008, 0.008, L.metal, c);
+  for (let i = 1; i < N; i++) {
+    const x = (i * n) / N;
+    m.box(x - 0.012, x + 0.012, low || 0.12, h - 0.02, -0.012, 0.012, L.flat, c, { skip: 'tu' });
+    m.fine(() => {
+      for (const s of [0, Math.PI]) m.sub(x, h - 0.02, 0, s, () => m.tri([-0.028, 0, 0], [0.028, 0, 0], [0, 0.11, 0], L.flat, c));
+    });
+  }
+};
+T.chamunda = (m, b, r, S, F) => {
+  // low cream building: the shrine on the right behind an iron grill, under a painted roof wall and a tin porch; a store room
+  // with yellow doors on the left. The outside is from the pictures, the inside and the bell are guesses
+  const w = b.w / 2,
+    zb = -b.d / 2,
+    zf = 1.0,
+    xc = w - 2.15,
+    C = [242, 206, 186],
+    s0 = 2.15,
+    p = 0.3,
+    h = 2.75;
+  // store room
+  m.box(-w, xc - s0, 0, 2.42, zb, zf, L.plaster, C, { ao0: 0.6, skip: 'rt' });
+  m.quad([-w - 0.12, 2.42, zf + 0.22], [xc - s0, 2.42, zf + 0.22], [xc - s0, 2.62, zb - 0.1], [-w - 0.12, 2.62, zb - 0.1], L.sheet, [214, 206, 198], 1);
+  m.box(-w - 0.12, xc - s0, 2.36, 2.42, zf, zf + 0.22, L.sheet, [196, 188, 180], { ao0: 0.6 });
+  m.sub(-w * 0.645, 0.1, zf + 0.012, 0, () => {
+    const Y = [228, 166, 66],
+      B = [120, 66, 34];
+    m.box(-0.68, 0.68, 0, 2.06, -0.01, 0.025, L.planks, [206, 146, 58], { rot: true });
+    for (const q of [-1, 1])
+      for (const y of [0.1, 1.06]) {
+        const x0 = q < 0 ? -0.62 : 0.03,
+          x = x0 + 0.295,
+          Y1 = y + 0.45;
+        m.box(x0, x0 + 0.59, y, y + 0.9, 0.025, 0.04, L.planks, Y, { rot: true });
+        m.fine(() => {
+          for (const [k, c, z] of [[1, B, 0.044], [0.68, Y, 0.048], [0.3, B, 0.052]]) m.quad([x - 0.19 * k, Y1, z], [x, Y1 - 0.31 * k, z], [x + 0.19 * k, Y1, z], [x, Y1 + 0.31 * k, z], L.flat, c);
+        });
+      }
+    m.box(-0.012, 0.012, 0.06, 2.0, 0.03, 0.055, L.flat, B);
+  });
+  // the shrine room, open in front, with the grill
+  m.box(xc - s0, w, 0, p, zb, zf, L.plaster, [206, 176, 160], { ao0: 0.6, lt: L.floor, tt: [240, 232, 220] });
+  m.sub(xc, 0, 0, 0, () => {
+    const a = 1.72,
+      G = [240, 220, 180],
+      K = [146, 96, 72],
+      z = zf - 0.1;
+    shrineRoom(m, s0, p, h, zf - s0, a, 2.32, L.plaster, C, [248, 226, 206]);
+    sanctum(m, 'chamunda', p, zb + 0.2, s0 - 0.2, 2.6);
+    for (const q of [-1, 1]) {
+      m.box(q * (a + 0.2) - 0.2, q * (a + 0.2) + 0.2, 0, 2.62, zf, zf + 0.05, L.oldplaster, [226, 190, 172], { skip: 'b' });
+      const x0 = q < 0 ? -a : 0.62,
+        x1 = q < 0 ? -0.62 : a;
+      for (const x of [x0 + 0.03, x1 - 0.03]) m.box(x - 0.04, x + 0.04, p, 2.32, z - 0.03, z + 0.03, L.flat, G);
+      for (const y of [p, p + 0.95, 2.24]) m.box(x0, x1, y, y + 0.08, z - 0.03, z + 0.03, L.flat, G);
+      for (let i = 1; i < 9; i++) m.box(x0 + ((x1 - x0) * i) / 9 - 0.011, x0 + ((x1 - x0) * i) / 9 + 0.011, p, 2.3, z - 0.012, z + 0.012, L.flat, K, { skip: 'tu' });
+      stop(m, x0, x1, z - 0.06, z + 0.06, { thin: 1 });
+      // the two leaves of the door stand open, inwards
+      m.sub(q * 0.6, 0, z - 0.02, q * 1.45, () => {
+        for (const x of [0.03, 0.54]) m.box(-q * x - 0.03, -q * x + 0.03, p + 0.04, 2.22, -0.02, 0.02, L.flat, G);
+        for (const y of [p + 0.04, p + 1.0, 2.14]) m.box(Math.min(0, -q * 0.57), Math.max(0, -q * 0.57), y, y + 0.07, -0.02, 0.02, L.flat, G);
+        for (let i = 1; i < 5; i++) m.box(-q * (0.03 + i * 0.105) - 0.01, -q * (0.03 + i * 0.105) + 0.01, p + 0.05, 2.2, -0.01, 0.01, L.flat, K, { skip: 'tu' });
+      });
+    }
+    m.box(-0.8, 0.8, 0.14, p, zf, zf + 0.36, L.floor, [250, 246, 240]);
+    floor(m, -s0 + 0.2, s0 - 0.2, zb + 0.2, zf, p, p, 2.6);
+    floor(m, -0.8, 0.8, zf, zf + 0.5, p, 0.14);
+    // garland over the door
+    mala(m, [-0.62, 2.2, zf + 0.08], [0.62, 2.2, zf + 0.08], 0.16, 14);
+  });
+  // painted roof wall
+  const y0 = h,
+    y1 = h + 0.94,
+    e = 0.14;
+  m.box(xc - s0 - e, w + e, y0 - 0.02, y1, zb - e, zf + e, L.plaster, C, { ao0: 0.8, skip: 'u', lt: L.concrete, tt: [226, 214, 202] });
+  m.box(xc - s0 - e - 0.03, w + e + 0.03, y1, y1 + 0.05, zb - e - 0.03, zf + e + 0.03, L.plaster, [246, 214, 198]);
+  S('chamunda', xc, (y0 + y1) / 2, zf + e + 0.012, 4.3, 0.94, m);
+  for (const [x, a] of [[w + e + 0.012, Math.PI / 2], [xc - s0 - e - 0.012, -Math.PI / 2]]) m.sub(x, 0, (zb + zf) / 2, a, () => S('chambaj', 0, (y0 + y1) / 2, 0, 4.3, 0.94, m));
+  // tin porch on thin posts, a low wall on its right
+  const P0 = xc - s0 - 0.35,
+    P1 = w + 0.75,
+    z1 = b.d / 2 + 0.1,
+    I = [140, 140, 144];
+  m.box(P0, P1, 0, 0.14, zf, z1 - 0.15, L.concrete, [222, 200, 176], { ao0: 0.6 });
+  m.quad([P0 - 0.1, 2.4, z1], [P1 + 0.1, 2.4, z1], [P1 + 0.1, 2.68, zf + 0.1], [P0 - 0.1, 2.68, zf + 0.1], L.tin, [206, 200, 194], 1);
+  m.quad([P1 + 0.1, 2.37, z1], [P0 - 0.1, 2.37, z1], [P0 - 0.1, 2.65, zf + 0.1], [P1 + 0.1, 2.65, zf + 0.1], L.tin, [150, 140, 132], 0.5);
+  for (const x of [P0 + 0.1, P1 - 0.1]) {
+    m.pole([x, 0.1, z1 - 0.25], [x, 2.4, z1 - 0.25], 0.035, L.flat, I, 6);
+    m.pole([x, 0.1, zf + 0.25], [x, 2.62, zf + 0.25], 0.03, L.flat, I, 5);
+    m.pole([x, 2.38, z1 - 0.1], [x, 2.62, zf + 0.12], 0.022, L.flat, I, 4);
+    stop(m, x - 0.06, x + 0.06, z1 - 0.31, z1 - 0.19, { thin: 1 });
+  }
+  m.pole([P0, 2.36, z1 - 0.25], [P1, 2.36, z1 - 0.25], 0.025, L.flat, I, 4);
+  m.pole([P0, 2.5, zf + 1.1], [P1, 2.5, zf + 1.1], 0.022, L.flat, I, 4);
+  m.box(P1 - 0.32, P1 - 0.14, 0, 0.92, zf, z1 - 0.4, L.oldplaster, [214, 194, 178], { ao0: 0.6 });
+  stop(m, P1 - 0.34, P1 - 0.12, zf, z1 - 0.4, { thin: 1 });
+  stop(m, -w, xc - s0, zb, zf);
+  floor(m, P0, P1, zf, z1 - 0.15, 0.14, 0.14, 2.4);
+  floor(m, P0, P1, z1 - 0.15, z1 + 0.35, 0.14, 0);
+  bell(m, xc, 2.49, zf + 1.1, 2.06, 0.85);
+};
+T.dwar = (m, b, r) => {
+  // the yard's gate: two white posts with pink tops and painted zigzags, both leaves open
+  const X = b.w / 2 - 0.32,
+    W = [246, 240, 232];
+  for (const q of [-1, 1]) {
+    const x = q * X;
+    m.box(x - 0.32, x + 0.32, 0, 2.1, -0.26, 0.26, L.plaster, W, { ao0: 0.6 });
+    m.box(x - 0.4, x + 0.4, 2.1, 2.24, -0.34, 0.34, L.plaster, [236, 160, 152]);
+    m.box(x - 0.36, x + 0.36, 2.24, 2.36, -0.3, 0.3, L.plaster, [226, 142, 136]);
+    for (const s of [0, Math.PI])
+      m.sub(x, 0, 0, s, () => {
+        for (const e of [-0.25, 0.25]) m.box(e - 0.018, e + 0.018, 0.1, 2.08, 0.26, 0.266, L.flat, [160, 142, 70], { skip: 'b' });
+        for (let i = 0; i < 9; i++) {
+          const y = 0.22 + i * 0.2;
+          for (const g of [-1, 1]) {
+            const A = [g * 0.2, y + 0.16, 0.268],
+              B = [0, y, 0.268],
+              C_ = [0, y + 0.05, 0.268],
+              D = [g * 0.2, y + 0.21, 0.268];
+            g > 0 ? m.quad(B, A, D, C_, L.flat, i % 3 === 1 ? [226, 142, 136] : [150, 140, 138]) : m.quad(A, B, C_, D, L.flat, i % 3 === 1 ? [226, 142, 136] : [150, 140, 138]);
+          }
+        }
+      });
+    m.sub(q * (X - 0.34), 0.05, -0.05, q > 0 ? Math.PI / 2 + 0.12 : Math.PI / 2 - 0.12, () => barLeaf(m, X - 0.36, 1.9, [214, 210, 204]));
+  }
+};
+T.bench = (m, b, r) => {
+  // moulded cement bench; name plates are left out
+  const w = b.w / 2,
+    C = [244, 230, 212],
+    P = [232, 150, 140];
+  for (const s of [-1, 1]) {
+    m.box(s * (w - 0.28) - 0.09, s * (w - 0.28) + 0.09, 0, 0.4, -0.2, 0.2, L.plaster, C, { ao0: 0.6 });
+    m.box(s * (w - 0.05) - 0.05, s * (w - 0.05) + 0.05, 0.38, 0.66, -0.26, 0.24, L.plaster, C);
+  }
+  m.box(-w, w, 0.38, 0.45, -0.26, 0.26, L.plaster, C, { ao0: 0.8 });
+  m.quad([-w, 0.45, -0.2], [w, 0.45, -0.2], [w, 0.98, -0.36], [-w, 0.98, -0.36], L.plaster, C);
+  m.quad([w, 0.38, -0.27], [-w, 0.38, -0.27], [-w, 0.98, -0.43], [w, 0.98, -0.43], L.plaster, C, 0.85);
+  m.quad([-w, 0.98, -0.36], [w, 0.98, -0.36], [w, 0.98, -0.43], [-w, 0.98, -0.43], L.plaster, C);
+  for (const s of [-1, 1]) {
+    const a = [s * w, 0.4, -0.2],
+      c = [s * w, 0.98, -0.36],
+      d = [s * w, 0.98, -0.43],
+      e = [s * w, 0.4, -0.27];
+    s > 0 ? m.quad(a, e, d, c, L.plaster, C, 0.8) : m.quad(e, a, c, d, L.plaster, C, 0.8);
+  }
+  m.fine(() => m.quad([w * 0.7, 0.55, -0.322], [-w * 0.7, 0.55, -0.322], [-w * 0.7, 0.86, -0.405], [w * 0.7, 0.86, -0.405], L.flat, P));
+};
+T.kothar = (m, b, r) => {
+  // small shed of bare cement, its end walls higher than the tin roof between them
+  const w = b.w / 2,
+    d = b.d / 2,
+    G = [190, 182, 174],
+    h = 2.15,
+    t = 3.0;
+  m.wall(-w, w, 0, h, d, L.concrete, G, [hole(0.2, 1.45, 0.95, 0.24)]);
+  m.quad([-0.3, 1.43, d - 0.12], [0.7, 1.43, d - 0.12], [0.7, 1.72, d - 0.12], [-0.3, 1.72, d - 0.12], L.flat, [34, 30, 30], 0.6);
+  m.sub(0, 0, -d, Math.PI, () => m.wall(-w, w, 0, h, 0, L.concrete, G));
+  for (const s of [1, -1])
+    m.sub(s * w, 0, 0, (s * Math.PI) / 2, () => {
+      for (const [z, a] of [[0.06, 0], [-0.16, Math.PI]])
+        m.sub(0, 0, z, a, () => {
+          m.wall(-d, d, 0, h, 0, L.concrete, [204, 194, 184]);
+          m.quad([-d, h, 0], [d, h, 0], [0.25, t + 0.18, 0], [-0.25, t + 0.18, 0], L.concrete, [204, 194, 184]);
+        });
+      m.quad([d, h, 0.06], [d, h, -0.16], [0.25, t + 0.18, -0.16], [0.25, t + 0.18, 0.06], L.concrete, [214, 204, 194]);
+      m.quad([-d, h, -0.16], [-d, h, 0.06], [-0.25, t + 0.18, 0.06], [-0.25, t + 0.18, -0.16], L.concrete, [214, 204, 194]);
+      m.quad([-0.25, t + 0.18, 0.06], [0.25, t + 0.18, 0.06], [0.25, t + 0.18, -0.16], [-0.25, t + 0.18, -0.16], L.concrete, [214, 204, 194]);
+    });
+  m.quad([-w, h - 0.06, d + 0.3], [w, h - 0.06, d + 0.3], [w, t, 0], [-w, t, 0], L.tin, [222, 220, 220]);
+  m.quad([w, h - 0.06, -d - 0.3], [-w, h - 0.06, -d - 0.3], [-w, t, 0], [w, t, 0], L.tin, [222, 220, 220]);
+  m.quad([w, h - 0.09, d + 0.3], [-w, h - 0.09, d + 0.3], [-w, h + 0.06, d], [w, h + 0.06, d], L.tin, [120, 112, 106], 0.45);
+};
+T.thambh = m => {
+  // old tiled post with a stepped top and a lotus on its side
+  const C = [206, 188, 166],
+    D = [160, 140, 120];
+  m.box(-0.3, 0.3, 0, 1.5, -0.3, 0.3, L.plaster, C, { ao0: 0.55 });
+  m.fine(() => {
+    for (const a of [0, 1, 2, 3])
+      m.sub(0, 0, 0, (a * Math.PI) / 2, () => {
+        for (let i = 1; i < 9; i++) m.box(-0.3, 0.3, i * 0.165, i * 0.165 + 0.012, 0.3, 0.304, L.flat, D, { skip: 'b' });
+        for (let i = -1; i < 2; i++) m.box(i * 0.15 - 0.006, i * 0.15 + 0.006, 0.02, 1.48, 0.3, 0.304, L.flat, D, { skip: 'b' });
+      });
+    m.sub(0.31, 0.95, 0, Math.PI / 2, () => {
+      for (let i = -2; i < 3; i++) m.quad([-0.02 + i * 0.02, 0, 0.004], [0.02 + i * 0.02, 0, 0.004], [i * 0.075 + 0.02, 0.2 - Math.abs(i) * 0.035, 0.004], [i * 0.075 - 0.02, 0.2 - Math.abs(i) * 0.035, 0.004], L.flat, [196, 160, 96]);
+    });
+  });
+  for (const [a, y0, y1] of [[0.37, 1.5, 1.6], [0.3, 1.6, 1.69], [0.23, 1.69, 1.77]]) m.box(-a, a, y0, y1, -a, a, L.plaster, C);
+  m.lathe([[0.2, 1.77], [0.19, 1.83], [0.12, 1.88], [0, 1.9]], 0, 0, 8, L.plaster, C);
+};
+T.dhag = (m, b, r) => {
+  // a low heap: 0 = earth and stones with dry grass, 1 = dung and ash, 2 = broken blocks and bricks
+  const k = b.c || 0,
+    T_ = [[224, 190, 166], [176, 138, 112], [214, 194, 176]][k],
+    top = [0.42, 0.7, 0.4][k] + 0.04 * Math.min(b.w, 8),
+    A = [...Array(5)].map(() => r() * 6.28),
+    hgt = (x, z) => {
+      const e = Math.hypot(x / (b.w / 2), z / (b.d / 2)) * (1 + 0.1 * Math.sin(Math.atan2(z, x) * 3 + A[4]));
+      if (e >= 1) return -0.05;
+      return -0.05 + top * (1 - e * e) ** 1.3 * (0.86 + 0.13 * Math.sin(x * 1.1 + A[0]) * Math.sin(z * 1.3 + A[1]) + 0.06 * Math.sin(x * 2.9 + z * 2.1 + A[2]) + 0.035 * Math.sin(x * 6.1 - z * 5.3 + A[3]));
+    },
+    R = 9,
+    N = 26,
+    I = [];
+  for (let i = 0; i <= R; i++)
+    for (let j = 0; j <= N; j++) {
+      const e = i / R,
+        a = (j / N) * 6.2832,
+        x = (Math.cos(a) * e * b.w) / 2,
+        z = (Math.sin(a) * e * b.d) / 2,
+        n = [hgt(x - 0.15, z) - hgt(x + 0.15, z), 0.3, hgt(x, z - 0.15) - hgt(x, z + 0.15)],
+        q = Math.hypot(...n);
+      I.push(m.v([x, hgt(x, z), z], n.map(v => v / q), x / 2.2, z / 2.2, T_.map(v => v * (0.9 + 0.14 * Math.sin(x * 2.3 + z * 3.1 + A[2]))), 0.94, k === 1 ? L.soil : L.sand));
+    }
+  const G = (i, j) => I[i * (N + 1) + j];
+  for (let i = 0; i < R; i++) for (let j = 0; j < N; j++) m.J.push(G(i, j), G(i + 1, j + 1), G(i + 1, j), G(i, j), G(i, j + 1), G(i + 1, j + 1));
+  const at = q => {
+    const a = r() * 6.28,
+      e = Math.sqrt(r()) * q,
+      x = (Math.cos(a) * e * b.w) / 2,
+      z = (Math.sin(a) * e * b.d) / 2;
+    return [x, Math.max(0, hgt(x, z)), z];
+  };
+  // dry grass and a few weeds grow on it
+  const tuft = (n, big) => {
+    for (let i = 0; i < n; i++) {
+      const [x, y, z] = at(1.12),
+        green = r() < 0.22,
+        c = pick(r, green ? [[112, 132, 58], [132, 146, 70]] : [[214, 158, 84], [196, 138, 72], [222, 178, 108]]),
+        h = (big ? 0.24 : 0.14) + r() * 0.2;
+      for (let j = 0; j < (big ? 7 : 5); j++) {
+        const g = r() * 6.28,
+          s = 0.012 + r() * 0.016,
+          l = h * (0.25 + r() * 0.6),
+          p = [x + (r() - 0.5) * 0.16, y - 0.02, z + (r() - 0.5) * 0.16],
+          a = [p[0] - Math.sin(g) * s, p[1], p[2] + Math.cos(g) * s],
+          d = [p[0] + Math.sin(g) * s, p[1], p[2] - Math.cos(g) * s],
+          o = [p[0] + Math.cos(g) * l, p[1] + h * (0.7 + r() * 0.5), p[2] + Math.sin(g) * l];
+        m.tri(a, d, o, L.flat, c, 0.95);
+        m.tri(d, a, o, L.flat, c, 0.8);
+      }
+    }
+  };
+  if (k !== 1) tuft(26, 1);
+  m.fine(() => {
+    if (k !== 1) tuft(Math.round(b.w * 13), 0);
+    for (let i = 0; i < [60, 40, 90][k]; i++) {
+      const [x, y, z] = at(1.1);
+      if (k === 1) {
+        const l = 0.12 + r() * 0.24,
+          g = r() * 6.28;
+        m.pole([x, y + 0.01, z], [x + Math.cos(g) * l, y + 0.03 + r() * 0.05, z + Math.sin(g) * l], 0.006, L.flat, pick(r, [[204, 160, 96], [176, 128, 78], [150, 96, 60]]), 3);
+      } else {
+        const g = k === 2 ? 0.06 + r() * 0.12 : 0.025 + r() * 0.06;
+        m.sub(x, y - 0.02, z, r() * 6.28, () => m.box(-g, g, 0, g * (0.5 + r() * 0.6), -g * 0.6, g * 0.6, k === 2 ? L.concrete : L.flat, pick(r, k === 2 ? [[204, 190, 178], [186, 172, 164], [196, 132, 104]] : [[168, 144, 122], [186, 162, 138], [146, 122, 102]]), { skip: 'u' }));
+      }
+    }
+  });
+};
+T.kanta = (m, b, r) => {
+  // cut baval lying dry: thin grey limbs, a low tangle of twigs, brown leaves
+  const w = b.w / 2,
+    d = b.d / 2,
+    seg = (x, y, z, g, l, h, t, c, n) => {
+      // one bent branch with side twigs
+      let q = [x, y, z],
+        a = g;
+      for (let i = 1; i <= n; i++) {
+        a += (r() - 0.5) * 0.7;
+        const e = [q[0] + (Math.cos(a) * l) / n, Math.max(0.04, y + h * Math.sin((i / n) * 2.7) + (r() - 0.5) * 0.08), q[2] + (Math.sin(a) * l) / n];
+        m.pole(q, e, t * (1.1 - i / n), t > 0.03 ? L.bark : L.flat, c, t > 0.03 ? 5 : 3);
+        if (t > 0.012) for (let k = 0; k < 2; k++) seg(e[0], e[1], e[2], a + (k ? 1 : -1) * (0.5 + r() * 0.6), l * (0.28 + r() * 0.22), 0.1 + r() * 0.3, t * 0.42, c, 2);
+        q = e;
+      }
+    },
+    C = () => pick(r, [[168, 136, 108], [190, 156, 124], [146, 112, 86]]);
+  for (let i = 0; i < 9; i++) seg((r() - 0.5) * w * 1.3, 0.05, (r() - 0.5) * d * 1.3, r() * 6.28, 1.6 + r() * 1.6, 0.25 + r() * 0.5, 0.03 + r() * 0.018, C(), 4);
+  m.fine(() => {
+    for (let i = 0; i < 520; i++) {
+      const a = r() * 6.28,
+        e = Math.sqrt(r()),
+        x = Math.cos(a) * e * w,
+        z = Math.sin(a) * e * d,
+        y = 0.03 + r() * 0.75 * (1 - e * e * 0.9),
+        s = 0.02 + r() * 0.03,
+        g = r() * 6.28,
+        p = [x - Math.cos(g) * s, y, z - Math.sin(g) * s],
+        q = [x + Math.cos(g) * s, y + (r() - 0.5) * 0.05, z + Math.sin(g) * s],
+        o = [x + (r() - 0.5) * 0.05, y + s * 2.2, z + (r() - 0.5) * 0.05],
+        c = pick(r, [[190, 126, 66], [164, 106, 58], [206, 150, 86]]);
+      m.tri(p, q, o, L.flat, c, 0.9);
+      m.tri(q, p, o, L.flat, c, 0.7);
+    }
+  });
+};
 export { T as TYPES };
 
 /* ---------- put everything on the ground ---------- */
@@ -3411,6 +3719,11 @@ export function buildVillage(data, signRects) {
       solid(b, 0.86, 0.86, s * 2.32, 0);
       solid(b, 1.5, 0.3, s * 3.4, 0);
     }
+    else if (b.t === 'dwar') for (const s of [-1, 1]) {
+      const X = b.w / 2 - 0.32;
+      solid(b, 0.68, 0.56, s * X, 0);
+      solid(b, 0.12, X - 0.4, s * (X - 0.22), -0.1 - (X - 0.4) / 2);
+    } else if (b.t === 'dhag' || b.t === 'kanta') solid(b, b.w * 0.72, b.d * 0.72);
     else if (b.t === 'temple' || b.t === 'school') {
       const w = b.w,
         d = b.d,
@@ -3431,20 +3744,20 @@ export function buildVillage(data, signRects) {
     } else if (b.t === 'home') {
       solid(b, 13.2, 18.8);
       solid(b, 12.6, 18.6, 13.4, 0);
-    } else solid(b, b.w, b.d, 0, 0, ['mandir', 'goga', 'dehri', 'sikotar', 'samadhi'].includes(b.t) ? 1 : 0);
+    } else solid(b, b.w, b.d, 0, 0, ['mandir', 'goga', 'dehri', 'sikotar', 'samadhi', 'chamunda'].includes(b.t) ? 1 : 0);
     if (b.t === 'shed' && b.s % 3) {
       const q = m.w(((b.s % 7) - 3) * 0.5, 0, 0.4);
       cattle.push([q[0], -q[2]]);
     }
   }
-  const LOOK = { brick: L.brick, block: L.sandstone, old: L.oldplaster };
+  const LOOK = { brick: L.brick, block: L.sandstone, iron: L.sandstone, rough: L.sandstone, old: L.oldplaster, mud: L.oldplaster };
   for (const { p, h, c, k: kind, sg } of data.walls || [])
     for (let i = 0; i + 1 < p.length; i++) {
       const [ax, ay] = p[i],
         [bx, by] = p[i + 1],
         n = Math.hypot(bx - ax, by - ay),
         a = Math.atan2(by - ay, bx - ax),
-        N = kind === 'gate' || sg ? 1 : Math.max(1, Math.round(n / (kind === 'posts' ? 3.8 : 9)));
+        N = kind === 'gate' || sg ? 1 : Math.max(1, Math.round(n / ({ posts: 3.8, iron: 3.3 }[kind] || 9)));
       for (let k = 0; k < N; k++) {
         const x = ax + ((bx - ax) * k) / N,
           y = ay + ((by - ay) * k) / N,
@@ -3452,10 +3765,30 @@ export function buildVillage(data, signRects) {
           q = n / N;
         m.at(x, Math.min(H(x, y), H(x + ((bx - ax) * 1) / N, y + ((by - ay) * 1) / N)) - 0.05, -y, a);
         if (kind === 'gate') metalGate(m, q, h, c);
-        else {
-          wallRun(m, 0, 0, q, 0, h, LOOK[kind] ?? L.plaster, c, { cap: c.map(v => v * 0.86), cl: L.plaster, s: kind === 'block' ? 1.05 : 0 });
+        else if (kind === 'bars') {
+          for (const g of [0, q]) m.box(g - 0.2, g + 0.2, 0, h + 0.2, -0.2, 0.2, L.concrete, [176, 164, 154], { ao0: 0.6 });
+          for (const g of [0.22, q / 2 + 0.02]) m.sub(g, 0, 0, 0, () => barLeaf(m, q / 2 - 0.24, h, c, h * 0.34));
+        } else {
+          const bare = kind === 'iron' || kind === 'rough'; // cement blocks all over, no plaster anywhere
+          wallRun(m, 0, 0, q, 0, h, LOOK[kind] ?? L.plaster, c, { cap: c.map(v => v * 0.86), cl: bare ? L.sandstone : L.plaster, s: ['block', 'iron', 'rough'].includes(kind) ? 1.05 : 0 });
+          if (kind === 'mud')
+            m.fine(() => {
+              // the top has crumbled
+              for (let i = 0, g = rng(x * 31 + y); i < q / 0.24; i++) m.box(i * 0.24, i * 0.24 + 0.16 + g() * 0.08, h, h + 0.05 + g() * 0.09, -0.12, 0.12, L.mud, dim(c, 0.95 + g() * 0.2), { skip: 'u', u: g() });
+            });
+          if (bare)
+            m.fine(() => {
+              // the last row is uneven
+              for (let u = 0.1, g = rng(x * 17 + y * 5); u < q - 0.5; u += 0.42 + g() * 0.5) m.box(u, u + 0.3 + g() * 0.12, h, h + 0.05 + g() * 0.055, -0.1, 0.1, L.sandstone, dim(c, 0.86 + g() * 0.2), { skip: 'u', u: g(), s: 1.05 });
+            });
+          if (kind === 'iron') {
+            // brown angle irons stand up out of the wall, waiting for a fence
+            m.box(-0.03, 0.03, h, h + 0.85, -0.03, 0.03, L.flat, [104, 54, 44], { skip: 'u' });
+            if (k % 2 === 0) m.fine(() => m.box(-0.17, 0.19, h - 0.13, h + 0.1, -0.15, 0.15, L.brick, [220, 200, 190], { skip: 'u' }));
+          }
           const e = kind === 'posts' ? 0.16 : 0.1;
-          m.box(-e, e, 0, h + 0.06, -0.14, 0.14, L.plaster, kind === 'block' || kind === 'old' ? c.map(v => v * 0.9) : [190, 104, 84]);
+          if (bare) m.box(-0.15, 0.15, 0, h + 0.03, -0.12, 0.12, L.sandstone, c.map(v => v * 0.94), { s: 1.05, ao0: 0.6, skip: 'lr' });
+          else m.box(-e, e, 0, h + 0.06, -0.14, 0.14, L.plaster, ['block', 'old', 'mud'].includes(kind) ? c.map(v => v * 0.9) : [190, 104, 84]);
         }
         // boards read from the right-hand side of the wall, walking from its first point to its last
         if (sg) sign(sg, q / 2, h * 0.5, 0.105, q - 0.4, h - 0.12, m);

@@ -125,6 +125,9 @@ cv2.fillPoly(mask, [px(np.array(L['SAND'].exterior.coords), 0.5)], 0, cv2.LINE_8
 for q in V['yards']:  # trodden ground in front of the shop and the temple by the road
     poly(np.array(q), (196, 158, 114), 4.0, 0.95, 0.06)
     cv2.fillPoly(mask, [px(np.array(q), 0.5)], 0, cv2.LINE_8, 4)
+for q in V.get('trod', []):  # 11 = sand with footprints and litter
+    poly(np.array(q), (194, 156, 114), 3.0, 0.9, 0.07)
+    cv2.fillPoly(mask, [px(np.array(q), 0.5)], 11, cv2.LINE_8, 4)
 ring = lambda g: [np.array(q.exterior.coords) for q in (g.geoms if g.geom_type == 'MultiPolygon' else [g])]
 for w in L['WATER']:
     for q in ring(w.buffer(7)):
@@ -237,6 +240,13 @@ RC = dict(
     minar=(232, 196, 178),
     dhaba=(170, 140, 100),
     home=(228, 214, 196),
+    chamunda=(240, 206, 188),
+    dwar=(236, 214, 206),
+    bench=(236, 226, 210),
+    kothar=(170, 172, 172),
+    thambh=(190, 172, 150),
+    kanta=(156, 120, 88),
+    dhag=(140, 104, 78),
 )
 
 

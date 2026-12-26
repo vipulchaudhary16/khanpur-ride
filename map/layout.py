@@ -961,6 +961,85 @@ for a_, b_ in ((sj - 700, sj - 20), (sj + 24, sj + 900)):
 poles('east', 4, 4.6, 1, 200, RL['east'].length - 6, 2)
 poles('east', 4, 4.6, -1, 200, RL['east'].length - 6, 2)
 poles('main', 4, 6.6, -1, 2144, 2346, 2)
+# ---- the lane opposite Vijay store, and the yard of the Chamunda temple ---
+# By eye, from the pictures Vipul gave on 26 December 2026. It comes last and has its own random
+# numbers, so nothing else in the village moves when you change something here.
+r2 = np.random.default_rng(26)
+er = [r for r in R if r['id'] == 'east'][0]
+old_ = er['p'][er['p'][:, 0] > -13]
+er['p'] = np.vstack([smooth([(-76.7, 12.6), (-65, 10.4), (-55, 4), (-46, -1.6), (-37, -5.3), (-27, -8.6), (-18, -11.4), tuple(old_[0][:2])], 4)[:-1], old_])
+RL['east'] = LineString(er['p'][:, :2])
+GA, GB = (-38.6, -8.6), (-41.3, -12.1)  # the two posts of the yard's gate
+IRON_, MUD_, GREY = [172, 162, 168], [186, 158, 136], [186, 176, 168]
+ln_ = RL['east']
+on_ = lambda x: min(np.arange(0, 90, 0.25), key=lambda q: abs(ln_.interpolate(q).x - x))
+ROUND = [(-9.2, -16.7), (-6.2, -18), (-4.3, -20.6), (-3.5, -24)]  # the wall goes round the corner into the next lane
+north_ = [GA] + [q for q in shifted(ln_, on_(-36.4), on_(-12.5), -3.5).coords] + ROUND + [(-3.5, -43.5)]
+YARD = Polygon(north_ + [(-46.5, -43.5), (-46, -32), (-43.4, -20), GB])
+OPENG = Polygon([(-73, 26), (-72.6, 14), (-65, 8), (-56, 1), (-47, -5), (-42, -8), (-43, -14), (-46, -18), (-52, -19), (-62, -15), (-74, -13), (-75, 6)])  # sand between the street, the lane and the yard
+NPLOT = Polygon([(-72.8, 25), (-71.5, 14.5), (-64, 13), (-57, 8.6), (-46.5, 2), (-46, 12), (-56, 21)])  # and north of the lane
+AREA = unary_union([YARD.buffer(1.2), OPENG, NPLOT, ln_.intersection(box(-78, -20, -13, 20)).buffer(5.5), Polygon([(-72, 26), (-62, 36), (-40, 36), (-36, 6), (-12, 3), (-12, -9), (-46, 2)])])
+gone = lambda x, y: AREA.contains(Point(x, y))
+WALLS = [w for w in WALLS if not all(-73 < a < -3 and -17.5 < b < 3.2 for a, b in w['p'])]
+B = [b for b in B if not (b['t'] in kinds and foot(b['x'], b['y'], b['w'], b['d'], b['r']).intersects(AREA))]
+TR = [t for t in TR if not gone(t[1], t[2])]
+BU = [t for t in BU if not gone(t[1], t[2])]
+dots = lambda q: [[round(float(a), 1), round(float(b), 1)] for a, b in q]
+line_ = lambda a, b, d: dots(shifted(ln_, on_(a), on_(b), d).simplify(0.12).coords)
+WALLS += [
+    dict(p=dots(LineString(north_).simplify(0.12).coords), h=1.5, c=IRON_, k='iron'),
+    dict(p=dots([GB, (-43.4, -20), (-46, -32), (-46.5, -43.5)]), h=1.5, c=IRON_, k='iron'),
+    dict(p=dots([(-46.5, -43.5), (-26, -43.8), (-3.5, -43.5)]), h=1.9, c=GREY, k='old'),
+    dict(p=line_(-56.8, -45.2, 3.5), h=1.15, c=MUD_, k='mud'),
+    dict(p=[line_(-39.6, -35.4, 3.5)[i] for i in (0, -1)], h=1.7, c=[150, 78, 50], k='bars'),
+    dict(p=line_(-34.8, -24, 3.5), h=1.3, c=MUD_, k='mud'),
+    dict(p=line_(-23.6, -12.6, 3.5), h=1.35, c=IRON_, k='rough'),
+    dict(p=dots([(-12.2, -9.4), (-10.6, -4), (-10.4, 6)]), h=1.35, c=IRON_, k='rough'),
+]
+
+
+def thing(t, x, y, r, w, d, **k):
+    B.append(dict(t=t, x=x, y=y, r=round(r, 4), w=w, d=d, s=int(r2.integers(1, 99999)), **k))
+
+
+thing('chamunda', -39.4, -30, face(1, 0.04), 8.4, 6.6)
+place('chamunda', 'Chamunda Mataji temple', 'ચામુંડા માતાજી મંદિર', -39.4, -30)
+thing('dwar', round((GA[0] + GB[0]) / 2, 2), round((GA[1] + GB[1]) / 2, 2), face(GB[1] - GA[1], GA[0] - GB[0]), 5.1, 0.6)
+for x, y, fx, fy in ((-34.4, -25.4, 0.1, 1), (-31.4, -22.4, -1, 0.15), (-37.0, -24.2, 0.8, 0.6)):  # benches under the tree
+    thing('bench', x, y, face(fx, fy), 1.7, 0.6)
+thing('kothar', -50, -16.4, face(0.22, 1), 4.8, 3.4)  # shed with a tin roof beside the gate
+thing('thambh', -57.6, 8.1, face(-0.6, -0.8), 0.66, 0.66)  # the old tiled post where the lane begins
+thing('kanta', -68.6, 23.6, 0.5, 6.4, 3.2)  # heap of cut thorn branches at the end of the wall
+for x, y, r, w, d, c in (
+    (-55.2, -6.0, -0.5, 9.0, 4.4, 0), (-60.6, -3.4, 0.3, 2.8, 2.4, 1), (-50.2, -8.8, -0.5, 5.6, 3.4, 2), (-64.0, -8.8, 0.1, 6.4, 3.6, 0),
+    (-66.6, -25.8, 0.2, 7.0, 4.4, 1), (-60.6, -23.4, 0.9, 5.0, 3.6, 1), (-17, -41.4, 0.1, 5.4, 2.6, 2), (-58, 18.4, 0.4, 5.0, 2.6, 0),
+):  # heaps of earth, dung and rubble
+    thing('dhag', x, y, r, w, d, c=c)
+for b in B:  # the houses behind the yard: one white, one of bare cement
+    if b['t'] == 'tall' and abs(b['x'] + 23.3) < 1 and abs(b['y'] + 50.1) < 1:
+        b['pw'] = [240, 238, 234]
+    if b['t'] == 'pucca' and abs(b['x'] + 9.2) < 1 and abs(b['y'] + 52.8) < 1:
+        b['pw'] = [190, 182, 178]
+# trees: the big one with the benches, two beside the lane, and thorn bushes round the open ground
+for q, a, b_, z in ((1, -34.6, -21.4, 1.2), (2, -30.2, -3.0, 1.6), (1, -20.5, -3.6, 1.35), (0, -59.5, -9.6, 0.95), (0, -54.6, -11.4, 0.7), (0, -65.5, 29.5, 0.95), (0, -49.5, 15.5, 0.85), (1, -26, -38.6, 0.5)):
+    TR.append((q, a, b_, z, r2.random()))
+THORN = unary_union([
+    Polygon([(-72, 28), (-62, 24), (-54, 20), (-48, 14), (-46.5, 7), (-45.6, 4.4), (-43, 5), (-41.5, 11), (-42.5, 22), (-50, 32), (-71, 35)]),
+    Polygon([(-67.5, -10.5), (-62, -5.6), (-56.5, -8.4), (-52.6, -11), (-53.4, -14.6), (-60, -14.2)]),
+])
+bare_ = unary_union([foot(b['x'], b['y'], b['w'], b['d'], b['r'], 0.1) for b in B if b['t'] in ('thambh', 'kanta', 'kothar', 'dhag', 'huti')] + [ln_.buffer(4.3)] + [LineString(w['p']).buffer(0.5) for w in WALLS])
+for g in THORN.geoms:
+    x0, y0, x1, y1 = g.bounds
+    for _ in range(int((x1 - x0) * (y1 - y0) / 3.4)):
+        x, y = r2.uniform(x0, x1), r2.uniform(y0, y1)
+        if g.contains(Point(x, y)) and not bare_.contains(Point(x, y)):
+            BU.append((int(r2.choice([0, 1], p=[0.7, 0.3])), x, y, r2.uniform(0.7, 1.35), r2.random()))
+            if r2.random() < 0.1:
+                TR.append((0, x, y, r2.uniform(0.45, 0.7), r2.random()))
+HERD += [('cow', -61.8, 2.2), ('buffalo', -36.5, 1.6), ('buffalo', -33.4, 3.4), ('cow', -39, 5.2), ('buffalo', -19, 0.8)]
+i_ = [i for i, run in enumerate(PO) if any(abs(q[0] - 100) < 30 and abs(q[1]) < 12 for q in run['p']) and run['k'] == 1][0]
+PO[i_]['p'] = [[-69.6, 14.4, round(face(0.8, -0.6), 3)], [-39.4, -7.5, round(face(0.93, -0.36), 3)], [-10.4, -8.6, round(face(0.98, -0.1), 3)]] + [q for q in PO[i_]['p'] if q[0] > 5]
+TROD = [YARD, OPENG, NPLOT]  # sand full of footprints, with litter
 # ---- write ------------------------------------------------------------
 b64 = lambda a: base64.b64encode(np.asarray(a).tobytes()).decode()
 
@@ -999,6 +1078,7 @@ OUT = dict(
     walls=WALLS,
     yards=[[[round(v, 1) for v in q] for q in GY.exterior.coords[:-1]], [(-157, 180), (-136, 178), (-136, 198), (-158, 200)], [(274, 326), (288.5, 326), (288.5, 357), (274, 357)], [(270, 412), (287, 412), (287, 432), (270, 432)]],
     herd=HERD,
+    trod=[f1(g.exterior.coords[:-1]) for g in TROD],
     banyan=[round(v, 1) for v in BAN],
     chowk=[-106, 112],
     core=f1(core.simplify(2).exterior.coords[:-1]),

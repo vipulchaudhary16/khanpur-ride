@@ -1,6 +1,6 @@
 """Paints the Gujarati signboards: site/tex/signs.webp and site/data/signs.json.
 
-Each s(...) line is one board: id, x, y, width, height on a 1024 x 1730 sheet, background,
+Each s(...) line is one board: id, x, y, width, height on a 1024 x 2010 sheet, background,
 text colour, then the lines of text with their sizes. Keep the ids: the page looks boards up by id.
 Uses the Google Chrome already installed on the computer, through Playwright.
 """
@@ -118,7 +118,22 @@ wave = '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="104"><rect 
 s('netw', 0, 1446, 1024, 104, bg(wave), '#fff', [('નેટવર્ક હવે ખાનપુરમાં', 58)], 'padding-left:170px;')
 cup = '<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="180"><rect width="1024" height="180" fill="#ecd2dc"/><rect y="166" width="1024" height="14" fill="#6f2163"/><rect width="14" height="180" fill="#6f2163"/><rect x="1010" width="14" height="180" fill="#6f2163"/><g fill="#74206a"><path d="M150 72h124c2 44-18 74-62 74s-64-30-62-74z"/><ellipse cx="212" cy="152" rx="84" ry="7"/></g><path d="M274 84c40-8 44 38-6 40" fill="none" stroke="#74206a" stroke-width="11"/><g fill="none" stroke="#74206a" stroke-width="7" stroke-linecap="round"><path d="M186 60c-14-14 12-20 0-38M212 58c-14-14 12-22 0-42M238 60c-14-14 12-20 0-38"/></g></svg>'
 s('chai', 0, 1550, 1024, 180, bg(cup), '#74206a', [('કડક મીઠી ચા', 100)], 'padding-left:200px;')
-HT = 1730
+# the painted roof wall of the Chamunda temple: small pillars, a flower at each end, zigzags; the second one, for the sides, has no name
+for id_, y_, t_ in (('chamunda', 1730, [('શ્રી ચામુંડા માં', 46)]), ('chambaj', 1870, [])):
+    rw = '<svg xmlns="http://www.w3.org/2000/svg" width="640" height="140"><rect width="640" height="140" fill="#f2c9b6"/><rect x="78" y="14" width="484" height="50" fill="#d9a07c"/>'
+    for a in range(23):
+        X = 82 + a * 21
+        rw += f'<path d="M{X} 64V52q-2 -8 3 -14q3 -5 0 -12V14h10v12q-3 7 0 12q5 6 3 14v12z" fill="#f8dd9c"/>'
+    for X in (40, 600):
+        rw += f'<g fill="none" stroke="#cf5f5c" stroke-width="5"><circle cx="{X}" cy="40" r="25"/><circle cx="{X}" cy="40" r="13"/></g><circle cx="{X}" cy="40" r="6" fill="#c23c3a"/>'
+    for a in range(33):
+        X = a * 20 - 10
+        rw += f'<path d="M{X} 126l10 -20l10 20" fill="none" stroke="#c9514e" stroke-width="6"/><path d="M{X} 106l10 -20l10 20" fill="none" stroke="#fbe6d6" stroke-width="5"/>'
+    rw += '<rect y="132" width="640" height="8" fill="#e58a86"/><rect y="70" width="640" height="6" fill="#e9a29c"/>'
+    if t_:
+        rw += '<rect x="176" y="74" width="288" height="56" rx="6" fill="#f6d6c4"/>'
+    s(id_, 0, y_, 640, 140, bg(rw + '</svg>'), '#a81418', t_, 'padding-top:66px;')
+HT = 2010
 CONE = f'<div style="left:{s_cone[0]}px;top:{s_cone[1]}px;width:60px;height:90px;background:{bg(cone)}"></div><div style="left:530px;top:520px;width:110px;height:50px;color:#fff;font-size:30px">આઈસ્ક્રીમ</div>'
 h = f"<style>{css}*{{margin:0;box-sizing:border-box}}body{{width:1024px;height:{HT}px;background:#888;position:relative}}div{{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;line-height:1.12;white-space:pre;font-family:Baloo0,Baloo1,Hind2,Hind3}}i{{font-style:normal}}</style>"
 for id, x, y, w, hh, bg, fg, L, e in S:

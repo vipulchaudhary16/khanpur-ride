@@ -161,6 +161,12 @@ export function groundMaterial(road, lite) {
     float id=floor(texture2D(tMask,mp+(nf.rg-.5)*.0007).r*255.+.5); float l=14.; vec3 mean=vec3(.552,.392,.231); bool crop=(id>.5&&id<5.5)||(id>7.5&&id<8.5); if(crop){ l=15.; mean=vec3(.342,.209,.112); } else if(id>5.5&&id<6.5){ l=17.; mean=vec3(.305,.188,.102); } else if((id>6.5&&id<7.5)||(id>8.5&&id<9.5&&ns.r>.56)){ l=16.; mean=vec3(.413,.314,.162); }
     if(crop) mac=mix(vec3(.335,.225,.135)*(.80+.45*ns.b),mac,smoothstep(16.,44.,D));
     vec3 dt=det(P,l,mean); vec3 alb=mac*mix(vec3(1.),dt,.92); alb*=.90+.22*nf.b; gUV=P/2.7; gN=texture(tSurfN,vec3(gUV,l)).xyz; gRo=gN.z; gN=vec3(gN.x*2.-1.,1.-gN.y*2.,1.); float bs=1.5;
+    ${lite ? '' : `if(id>10.5&&id<11.5){ // open ground: the prints of feet and hooves, and bits of litter
+      float n_=1.-smoothstep(7.,32.,D); if(n_>0.){ float pr=0.; vec2 tl=vec2(0.);
+        for(int i=0;i<4;i++){ float f=float(i); vec2 g=P*mat2(.8,.6,-.6,.8)*(1.5+.55*f)+f*7.31+(ns.rg-.5)*1.4,c=mod(floor(g),97.); vec2 h=fract(sin(vec2(dot(c,vec2(12.9898,78.233)),dot(c,vec2(39.346,11.135)))+f*5.1)*437.585); vec2 q=fract(g)-.5-(h-.5)*.55; float a=h.x*6.28,ca=cos(a),sa=sin(a); vec2 w=vec2(q.x*ca+q.y*sa,q.y*ca-q.x*sa)/vec2(.15+.07*h.y,.24); float k=exp(-dot(w,w)*1.6)*(.35+.65*h.y); k*=1.-smoothstep(.3,.5,max(abs(q.x),abs(q.y))); pr+=k; tl+=q*k*(3.6-.4*f); }
+        alb*=1.+(.10-.20*pr)*n_; gN.xy+=tl*n_*vec2(1.,-1.)*.75;
+        float gr=smoothstep(.56,.74,texture2D(uNoise,P*.043).g*.6+ns.g*.4); alb=mix(alb,alb*vec3(.80,.84,.62),gr*.6);
+        vec2 g=P*1.3+3.7,c=mod(floor(g),89.); vec2 h=fract(sin(vec2(dot(c,vec2(26.65,9.373)),dot(c,vec2(17.41,61.17))))*437.585); if(h.x>.80-.25*smoothstep(.45,.7,ns.g)){ vec2 q=fract(g)-.5-(h.yx-.5)*.7; float a=h.y*40.,ca=cos(a),sa=sin(a); vec2 w=abs(vec2(q.x*ca+q.y*sa,q.y*ca-q.x*sa)); float t=step(w.x,.03+.07*h.y)*step(w.y,.02+.05*fract(h.y*7.)); float u=fract(h.y*13.); vec3 col=u<.55?vec3(.72,.69,.64):u<.68?vec3(.20,.36,.58):u<.78?vec3(.58,.16,.13):u<.86?vec3(.70,.55,.15):vec3(.22,.15,.10); alb=mix(alb,col,t*.85*n_); } } }`}
     ${
       road
         ? `{ float k=floor(vR.w+.5),u=vR.x,au=abs(u),hw=vR.z,v=vR.y; if(k<5.5){ float sh=(1.-smoothstep(hw+.5,hw+2.2,au))*smoothstep(.0,.12,vLift+(ns.a-.5)*.05); vec3 sm_=vec3(.505,.355,.212)*(.82+.36*ns.b); alb=mix(alb,sm_*mix(vec3(1.),${lite ? 'dt' : 'det(P,14.,vec3(.552,.392,.231))'},.92)*(.90+.22*nf.b),sh); } float rg=k<.5?.14:k<1.5?.55:k<2.5?.7:k<3.5?.30:1.1; float on=1.-smoothstep(-.16,.16,au-hw+((nf.r-.5)*.9+(ns.g-.5)*.9)*rg); if(k>5.5) on=0.;
@@ -933,6 +939,7 @@ export function buildPlants(scene, data, meta, leafT, farT, q, roads) {
     const kn = b64(k.n, Int8Array),
       KN = new Float32Array(kn.length);
     for (let i = 0; i < kn.length; i++) KN[i] = kn[i] / 127;
+    for (let i = 0; i < kn.length; i += 3) if (!kn[i] && !kn[i + 1] && !kn[i + 2]) KN[i + 1] = 1; // a corner without a direction would draw as a broken, glowing pixel
     const h = new THREE.BufferGeometry();
     h.setAttribute('position', new THREE.BufferAttribute(KP, 3));
     h.setAttribute('normal', new THREE.BufferAttribute(KN, 3));
@@ -1105,7 +1112,16 @@ export function buildPoles(scene, data, V, roads) {
       const big = run.k === 0,
         h = big ? 8.6 : 7.4;
       m.at(p[0], g - 0.3, -p[1], p[2] + Math.PI / 2);
-      m.box(-0.11, 0.11, 0, h, -0.075, 0.075, L.concrete, [226, 220, 208], { ao0: 0.7 });
+      if (big) m.box(-0.11, 0.11, 0, h, -0.075, 0.075, L.concrete, [226, 220, 208], { ao0: 0.7 });
+      else {
+        // the village poles look like a ladder: two legs with holes between them
+        const C = [214, 204, 192];
+        m.box(-0.13, 0.13, 0, 1.9, -0.07, 0.07, L.concrete, C, { ao0: 0.7 });
+        for (const s of [-1, 1]) m.box(s * 0.1 - 0.035, s * 0.1 + 0.035, 1.9, h, -0.06, 0.06, L.concrete, C, { ao0: 1, skip: 'u' });
+        m.fine(() => {
+          for (let y = 2.35; y < h; y += 0.66) m.box(-0.07, 0.07, y, y + 0.2, -0.05, 0.05, L.concrete, C, { ao0: 0.9, skip: 'lr' });
+        });
+      }
       const arm = (y, w) => m.box(-w, w, y, y + 0.07, -0.04, 0.04, L.flat, [96, 92, 90]),
         ins = [];
       if (big) {
