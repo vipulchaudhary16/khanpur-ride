@@ -5,7 +5,8 @@ const S = 8192;
 const ARM = [7, 8, 9], // right arm: upper, lower, hand (-x is the right side)
   LARM = [4, 5, 6],
   LEG = [10, 11, 12],
-  RLEG = [13, 14, 15];
+  RLEG = [13, 14, 15],
+  TOP = [1, 2, 3, 4, 5, 6, 7, 8, 9]; // everything above the hips
 
 const turn = (axis, a) => {
   const c = Math.cos(a),
@@ -103,6 +104,57 @@ export function morePoses(crowd) {
         bend(f, ARM, joint(m, f, 2, 7), 'z', -2.35 - 0.12 * w);
         bend(f, ARM, joint(m, f, 2, 7), 'x', -0.35);
         bend(f, [8, 9], joint(m, f, 7, 8), 'z', 0.25 - 0.35 * w);
+        return f;
+      }),
+    );
+    // bent over in the field, one hand cutting or pulling weeds
+    clip(
+      'weed',
+      Array.from({ length: 10 }, (_, i) => {
+        const f = frame('stand', i % m.clips.stand),
+          w = Math.sin((i / 10) * 2 * Math.PI),
+          u = Math.cos((i / 10) * 2 * Math.PI);
+        for (const [L, k] of m.name === 'woman' ? [] : [[LEG, 10], [RLEG, 13]]) {
+          bend(f, L, joint(m, f, 0, k), 'x', -0.16);
+          bend(f, [k + 1, k + 2], joint(m, f, k, k + 1), 'x', 0.3);
+        }
+        bend(f, TOP, joint(m, f, 0, 1), 'x', 0.8 + 0.04 * w);
+        bend(f, TOP.slice(1), joint(m, f, 1, 2), 'x', 0.78);
+        bend(f, [3], joint(m, f, 2, 3), 'x', -0.5);
+        bend(f, LARM, joint(m, f, 2, 4), 'x', -1.78 - 0.05 * w);
+        bend(f, ARM, joint(m, f, 2, 7), 'x', -1.86 + 0.24 * w);
+        bend(f, ARM, joint(m, f, 2, 7), 'y', 0.22 * u);
+        bend(f, [8, 9], joint(m, f, 7, 8), 'x', -0.2 - 0.2 * w);
+        return f;
+      }),
+    );
+    // both hands on the long handle of a spade, up and down (the spade itself is in khet.js)
+    clip(
+      'dig',
+      Array.from({ length: 10 }, (_, i) => {
+        const f = frame('stand', i % m.clips.stand),
+          w = Math.sin((i / 10) * 2 * Math.PI);
+        bend(f, TOP, joint(m, f, 0, 1), 'x', 0.3 - 0.1 * w);
+        bend(f, TOP.slice(1), joint(m, f, 1, 2), 'x', 0.3 - 0.06 * w);
+        for (const [A, c, l, e] of [[LARM, 4, 5, 1], [ARM, 7, 8, -1]]) {
+          bend(f, A, joint(m, f, 2, c), 'x', -0.95 - 0.2 * w);
+          bend(f, A, joint(m, f, 2, c), 'y', -0.3 * e);
+          bend(f, [l, l + 1], joint(m, f, c, l), 'x', -0.55);
+        }
+        return f;
+      }),
+    );
+    // picking pods from tall castor plants
+    clip(
+      'pick',
+      Array.from({ length: 12 }, (_, i) => {
+        const f = frame('stand', i % m.clips.stand),
+          w = Math.sin((i / 12) * 2 * Math.PI);
+        for (const [A, c, l, e, a] of [[LARM, 4, 5, 1, w], [ARM, 7, 8, -1, -w]]) {
+          bend(f, A, joint(m, f, 2, c), 'x', -0.85 - 0.35 * a);
+          bend(f, A, joint(m, f, 2, c), 'y', -0.2 * e);
+          bend(f, [l, l + 1], joint(m, f, c, l), 'x', -0.8 + 0.3 * a);
+        }
         return f;
       }),
     );

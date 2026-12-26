@@ -12,7 +12,7 @@ const FLAT = 1.24, // how far over a fallen bike lies
   LIFTS = { scooter: 1.15, bullet: 1.8 }; // seconds to put it back on its wheels
 
 /* ---------- sand that flies ---------- */
-class Dust {
+export class Dust {
   constructor(scene, n = 150) {
     this.n = n;
     this.i = 0;

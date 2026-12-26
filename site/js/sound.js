@@ -577,7 +577,9 @@ export class Sound {
     // a light wind on foot only: on a vehicle any steady hiss (wind, tyres, air) sounds like a radio between two stations
     this.set(this.wind.g.gain, m === 'walk' ? 0.022 + 0.01 * Math.sin(t * 0.31) : 0, 0.4);
     const d = Math.max(0, R.canalAt(R.x, R.y));
-    this.set(this.water.g.gain, d < 60 ? 0.07 * Math.pow(1 - d / 60, 2) : 0);
+    // the tube well is only heard on foot or when nearly standing: while driving it would be one more hiss
+    const w = L.flow && v < 2.5 ? Math.max(0, 1 - Math.hypot(L.flow.x - R.x, L.flow.y - R.y) / 22) : 0;
+    this.set(this.water.g.gain, Math.max(d < 60 ? 0.07 * Math.pow(1 - d / 60, 2) : 0, 0.09 * w * w), 0.3);
     this.set(this.cr.gain, dusk * 0.01, 0.5);
     let n = null;
     for (const q of L.V) if (q.kind !== 'cart' && (!n || q.d < n.d)) n = q;

@@ -2,6 +2,7 @@
 import { THREE, U, EXT, H, img, json, layers, withAlpha, picture, noiseTexture, setRelief, progress, Sky, patch, FX } from './core.js';
 import { buildVillage, archMaterial, Mesher, L } from './build.js';
 import { buildSides } from './farm.js';
+import { Khet, buildDrains } from './khet.js';
 import { Sand } from './sand.js';
 import { HG, Roads, buildLand, buildRoads, buildWater, buildCrops, buildPlants, buildPoles, buildGlow } from './world.js';
 import { Life } from './life.js';
@@ -128,6 +129,7 @@ async function boot() {
     lamps = buildPoles(scene, village, V, roads),
     arch = archMaterial();
   buildSides(scene, V, village, roads);
+  buildDrains(V, village);
   for (const m of [...V.chunks.values(), rb.lining]) {
     const g = m.geometry();
     if (!g) continue;
@@ -181,6 +183,7 @@ async function boot() {
   await stage('Waking everyone up', 97);
   const env = environment(R, S),
     life = new Life(scene, village, models, roads, V, env.texture, q),
+    khet = new Khet(scene, village, life, arch, q),
     solids = new Solids(V.solids, pl.trunks),
     ride = new Rider(scene, models, roads, solids, life, life.vmat, village.canals, V.feet.floors),
     sound = new Sound();
@@ -197,6 +200,7 @@ async function boot() {
     life,
     ride,
     solids,
+    khet,
     sound,
     village,
     lamps,
@@ -608,6 +612,7 @@ export function step(dt) {
     own: ride.mode === 'walk' ? ride.park && [ride.park.m, ride.park.x, ride.park.h, ride.park.y, ride.park.ry] : [ride.mode, ride.x, ride.h, ride.y, ride.ry],
     avatar: W.play || W.still ? ride.avatar : null,
   });
+  W.khet.update(dt, e, W.play || W.still ? ride : null, U.uNight.value.w < 0.95);
   if (cam.position.y > 80) pl.update(1e6, 1e6); // from high above the simple trees do
   else pl.update(e.x, e.y);
   land.update(cam.position);
@@ -783,7 +788,7 @@ const STOP = {
   sikotar: ['app', 57, 241],
   chowk: ['bazaar', -97, 116],
   hanuman: ['bazaar', -97.5, 121],
-  shiv: ['shiv', -142, 194],
+  shiv: ['shiv', -143, 197],
   dairy: ['bazaar', -91, 80],
   tank: ['naklang', -192, 134],
   school: ['bazaar', -96, 105],
@@ -792,7 +797,7 @@ const STOP = {
   vijay: ['bazaar', -77, 18],
   chamunda: ['east', -40.6, -4],
   sachiyar: ['bazaar', -80, -22],
-  naklang: ['naklang', -300, 308],
+  naklang: ['naklang', -283, 305.5],
   pond: ['west', -272, 3],
   bapu: ['bapu', -462, -120],
   home: ['farm', -1846, 322],

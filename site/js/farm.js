@@ -21,7 +21,7 @@ const block = (m, x0, x1, z0, z1, o = {}) => stop(m, x0, x1, z0, z1, { foot: 0, 
 
 /* ---------- parts of the house ---------- */
 // cream pillar with a turned shaft, pink foot and head, as along the verandahs
-function stambh(m, x, z, y0, y1, c = CREAM, p = PINK) {
+export function stambh(m, x, z, y0, y1, c = CREAM, p = PINK) {
   const s = 0.15,
     h = y1 - y0;
   m.box(x - s, x + s, y0, y0 + h * 0.2, z - s, z + s, L.plaster, p, { skip: 'u' });

@@ -245,7 +245,7 @@ export class Game {
   // places at the roadside in front of houses, where somebody can stand
   doors() {
     if (this.D) return this.D;
-    const no = ['nh', 'exp', 'main', 'farm', 'pondtrk', 'bund', 'southtrk', 'naklang'],
+    const no = ['nh', 'exp', 'main', 'farm', 'pondtrk', 'bund', 'southtrk', 'naklang', 'van', 'vagado', 'vadi', 'kedi'],
       R = this.roads.list.filter(r => !no.includes(r.id)),
       D = [];
     for (const b of this.village.b) {

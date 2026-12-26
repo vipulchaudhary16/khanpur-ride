@@ -321,7 +321,7 @@ export class Life {
       bl = t => data.b.filter(b => b.t === t),
       loc = (b, lx, lz) => [b.x + Math.cos(b.r) * lx + Math.sin(b.r) * lz, b.y + Math.sin(b.r) * lx - Math.cos(b.r) * lz];
     // people walking along the lanes
-    const lanes = ['app', 'bazaar', 'south', 'bazaar', 'gali', 'in1', 'in2', 'east', 'mid', 'patel', 'north'];
+    const lanes = ['app', 'bazaar', 'south', 'bazaar', 'gali', 'in1', 'in2', 'east', 'mid', 'patel', 'north', 'dev', 'khora'];
     for (let i = 0; i < 46; i++) {
       const r = R[lanes[i % lanes.length]];
       this.walker(pick(['man', 'man', 'dada', 'woman', 'woman', 'panihari', 'kid']), r, r.id === 'app' ? rnd(300, r.len) : rnd(0, r.len));
@@ -394,6 +394,14 @@ export class Life {
         const [x, y] = loc(te, i ? 2.3 : -2.1, te.d / 2 + 2.2 + i * 0.5);
         this.put(pick(['woman', 'dada', 'man']), x, y, te.r + Math.PI, 'stand');
       }
+    for (const v of bl('varando')) {
+      // on the edge of the verandah, and a few inside in its shade
+      const n = Math.max(3, Math.round(v.w / 2.75)),
+        at = i => -v.w / 2 + 0.2 + ((v.w - 0.4) * (i + 0.5)) / n;
+      for (const i of [1, 2, n - 2]) this.put(pick(['dada', 'man', 'dada']), ...loc(v, at(i) + rnd(-0.3, 0.3), v.d / 2 + 0.04), v.r + rnd(-0.25, 0.25), 'sit', { up: 0.02 });
+      this.put('woman', ...loc(v, at(0) + 0.3, 0.2), v.r + 1.4, 'stand', { up: 0.42 });
+      this.put('woman', ...loc(v, at(0) + 1.25, 0.3), v.r - 1.5, 'stand', { up: 0.42 });
+    }
     const bs = bl('shelter')[0];
     if (bs) {
       for (let i = 0; i < 3; i++) {
@@ -455,7 +463,7 @@ export class Life {
           );
     }
     for (const [x, y] of [
-      [-318, 330],
+      [-316, 322],
       [-1765, 262],
       [-1080, 200],
       [250, 300],
@@ -514,11 +522,17 @@ export class Life {
     for (const [t, x, z, a, k, p] of [
       ['vijay', 1.4, 1.5, 1.2, 'bike', 0],
       ['vijay', 7.1, -1.2, 0.5, 'bike', 3],
-      ['vijay', -14, 1.7, 1.45, 'jeep', 0],
-      ['dwar', 3.7, 1.5, 0.5, 'bike', 1],
-      ['dwar', 5.0, 2.5, 1.0, 'bike', 4],
-      ['dwar', 5.6, 1.0, 0.2, 'bike', 2],
-      ['panchayat', 7.4, 1.4, 1.3, 'bike', 1],
+      ['vijay', -14, 1.5, 1.45, 'jeep', 0],
+      ['dwar', 3.9, -2.2, 0.5, 'bike', 1], // inside: the lane beside the gate stays free
+      ['dwar', 5.0, -2.5, 1.0, 'bike', 4],
+      ['dwar', 6.2, -2.1, 0.2, 'bike', 2],
+      ['panchayat', 7.2, 0.9, 1.3, 'bike', 1],
+      // guesses: people who came to the two temples, and the owner of the tube well
+      ['angan', 5.4, 2.6, 0.4, 'scooter', 1],
+      ['angan', 6.7, 2.2, 0.7, 'bike', 3],
+      ['kaman', 5.6, -5.6, 2.7, 'bike', 0],
+      ['kaman', 7.0, -5.2, 2.9, 'bike', 2],
+      ['bor', -3.4, 2.4, 0.9, 'bike', 4],
       ['dairy', 3.4, 2.4, 2.9, 'bike', 2],
       ['dairy', 4.6, 2.1, 2.7, 'bike', 4],
     ]) {
@@ -629,6 +643,13 @@ export class Life {
     const sat = a => a.up || a.in || a.clip === 'sit';
     for (const a of this.A) if (a.fix && sat(a)) done.push(box(a, SIZE[a.k] || SIZE.man));
     this.A = this.A.filter(a => !a.fix || sat(a) || place(a, SIZE[a.k] || SIZE.man, 1, a.k === 'cow' || a.k === 'buffalo' ? [0, 0.5, -0.5, 1, -1, 1.57] : [0]));
+  }
+  // a vehicle that is on no road; `move` puts it where it belongs, 'day' = not at night
+  free(kind, o) {
+    const v = { kind, v: 0, s: 0, dir: 1, ...tint(kind, o.p), roll_: 0, x: 0, y: 0, h: 0, ry: 0, d: 999, ...o };
+    if (kind === 'tractor') v.man = this.agent('dada', { clip: 'drive' });
+    this.V.push(v);
+    return v;
   }
   walker(k, road, s, o = {}) {
     const sp = o.speed || (k === 'kid' ? rnd(1.0, 1.4) : k === 'dada' ? rnd(0.7, 0.95) : k === 'cow' || k === 'buffalo' ? 0.5 : rnd(0.85, 1.25)),
@@ -797,7 +818,7 @@ export class Life {
         a.h = this.roads.ground(a.x, a.y).y;
       }
       const d = Math.hypot(a.x - eye.x, a.y - eye.y);
-      if (late && (a.run || a.k === 'kid' || a.k === 'panihari' || (a.road && !a.tag && a.wob % 0.3 > 0.1))) continue; // at home for the night
+      if (late && (a.day || a.run || a.k === 'kid' || a.k === 'panihari' || (a.road && !a.tag && a.wob % 0.3 > 0.1))) continue; // at home for the night
       if (d < R2) {
         show(a, d);
         if (d < 26) this.near.push(a);
@@ -805,6 +826,18 @@ export class Life {
     }
     for (const v of this.V) {
       const r = v.road;
+      if (!r) {
+        v.d = 999;
+        if (late) continue;
+        v.move(v, dt, me);
+        v.light = lamp;
+        v.d = Math.hypot(v.x - eye.x, v.y - eye.y);
+        if (v.d > 420) continue;
+        this.fleet.add(v.kind, v);
+        Object.assign(v.man, { x: v.x - Math.sin(v.ry) * 0.52, y: v.y + Math.cos(v.ry) * 0.52, h: v.h + 1.1, ry: v.ry });
+        if (v.d < 260) show(v.man, v.d);
+        continue;
+      }
       let off = v.dir * (r.med ? r.w * 0.27 : Math.min(r.w * 0.25, 2.4)),
         want = v.sp;
       if (me && me.road === r && r.w < 6) {

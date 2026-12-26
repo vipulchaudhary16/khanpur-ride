@@ -1038,9 +1038,10 @@ const tower = (m, x0, zs, s0, y0, Hh, base, stripe, rib, slim) => {
   }
 };
 T.temple = (m, b, r, S, F) => {
+  // open = without its own little court: it stands free in a big walled yard (Naklang)
   const w = b.w / 2,
     d = b.d / 2;
-  for (const [a, c, e, f] of [
+  for (const [a, c, e, f] of b.open ? [] : [
     [-w, d, -2.2, d],
     [2.2, d, w, d],
     [w, d, w, -d],
@@ -1048,16 +1049,18 @@ T.temple = (m, b, r, S, F) => {
     [-w, -d, -w, d],
   ])
     wallRun(m, a, c, e, f, 1.05, L.plaster, [250, 226, 190], { cap: RED, cl: L.plaster });
-  for (const s of [-1, 1]) {
+  for (const s of b.open ? [] : [-1, 1]) {
     m.box(s * 2.4 - 0.32, s * 2.4 + 0.32, 0, 3.6, d - 0.32, d + 0.32, L.plaster, CREAM);
     m.box(s * 2.4 - 0.4, s * 2.4 + 0.4, 3.5, 3.7, d - 0.4, d + 0.4, L.plaster, SAFFRON);
     m.box(s * 2.4 - 0.4, s * 2.4 + 0.4, 0, 0.5, d - 0.4, d + 0.4, L.plaster, RED);
   }
-  m.box(-2.9, 2.9, 3.7, 4.6, d - 0.26, d + 0.26, L.plaster, CREAM);
-  m.box(-3.05, 3.05, 4.6, 4.76, d - 0.36, d + 0.36, L.plaster, SAFFRON);
-  for (const x of [-2.4, 0, 2.4]) kalash(m, x, d, 4.76, 0.8);
-  S(b.sg || 'temple', 0, 4.15, d + 0.28, b.sg ? 4.4 : 3.6, b.sg ? 0.645 : 0.77, m);
-  m.box(-w + 0.2, w - 0.2, 0, 0.06, -d + 0.2, d - 0.2, L.pavers, WHITE, { skip: 'u' });
+  if (!b.open) {
+    m.box(-2.9, 2.9, 3.7, 4.6, d - 0.26, d + 0.26, L.plaster, CREAM);
+    m.box(-3.05, 3.05, 4.6, 4.76, d - 0.36, d + 0.36, L.plaster, SAFFRON);
+    for (const x of [-2.4, 0, 2.4]) kalash(m, x, d, 4.76, 0.8);
+    S(b.sg || 'temple', 0, 4.15, d + 0.28, b.sg ? 4.4 : 3.6, b.sg ? 0.645 : 0.77, m);
+    m.box(-w + 0.2, w - 0.2, 0, 0.06, -d + 0.2, d - 0.2, L.pavers, WHITE, { skip: 'u' });
+  }
   const X = 4.6,
     zf = 4.6,
     zb = -9.6,
@@ -3540,7 +3543,7 @@ T.kanta = (m, b, r) => {
   });
 };
 // used by farm.js, which adds more types to T
-export { T as TYPES, hole, windowAt, doorAt, charpai, pots, tankOn, dish, stairs, clothes, hayStack, chhana, barLeaf, gable, sack, place, floor, stop };
+export { T as TYPES, hole, windowAt, doorAt, charpai, pots, tankOn, dish, stairs, clothes, hayStack, chhana, barLeaf, gable, sack, place, floor, stop, wallRun, kalash, dome };
 
 /* ---------- put everything on the ground ---------- */
 export function buildVillage(data, signRects) {
@@ -3617,6 +3620,7 @@ export function buildVillage(data, signRects) {
       solid(b, 0.68, 0.56, s * X, 0);
       solid(b, 0.12, X - 0.4, s * (X - 0.22), -0.1 - (X - 0.4) / 2);
     } else if (b.t === 'dhag' || b.t === 'kanta') solid(b, b.w * 0.72, b.d * 0.72);
+    else if (b.open) solid(b, 9.4, 14.4, 0, -2.5, 1);
     else if (b.t === 'temple' || b.t === 'school') {
       const w = b.w,
         d = b.d,

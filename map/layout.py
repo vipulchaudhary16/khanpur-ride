@@ -1360,9 +1360,346 @@ for b in FARMS[::2]:
     q = near_house(b, r4.uniform(-2, 2), b['d'] / 2 + r4.uniform(2.0, 3.6))
     HERD.append((str(r4.choice(['woman', 'dada', 'kid', 'man', 'buffalo'])), round(q[0], 1), round(q[1], 1)))
 
+# ---- temple yards, streets and houses put right ----------------------------------------------
+# By eye, on 26 December 2026, after Vipul said that the Shiv and Naklang temples have a verandah and
+# that some streets were wrong: looked at once more from above and in Street View, then rounded and
+# simplified. Last block again, with its own random numbers, so that nothing else in the village moves.
+r5 = rng = np.random.default_rng(1820)
+GUESSED = ('pucca', 'tall', 'tiled', 'shed')
+BY = {r['id']: r for r in R}
+on_road = lambda i, x, y: RL[i].interpolate(RL[i].project(Point(x, y))).coords[0]
+
+
+def lay(i, pts, w=3.2, kind='dirt', en='', gu='', step=4):
+    """a new lane, or a new course for one that is there already"""
+    if i in BY:
+        BY[i]['p'] = smooth(pts, step)
+    else:
+        BY[i] = road(i, kind, w, pts, en, gu, step)
+    RL[i] = LineString(BY[i]['p'][:, :2])
+
+
+# the sandy road starts at the corner of the talav, with the water on its right
+of_, s_ = fr['p'], np.r_[0, np.cumsum(np.hypot(*np.diff(fr['p'][:, :2], axis=0).T))]
+j_ = int(np.argmin(np.abs(of_[:, 0] + 590)))
+was_ = LineString(of_[: j_ + 1, :2])
+new_ = smooth([on_road('west', -357, -74), (-392, -56), (-432, -30), (-462, 2), (-500, 24), (-545, 36), tuple(of_[j_][:2])], 4)
+fr['p'] = np.vstack([new_, of_[j_ + 1:]])
+more_ = LineString(new_[:, :2]).length - s_[j_]  # everything written in metres along this road moves by this much
+FL = RL['farm'] = LineString(fr['p'][:, :2])
+fs_ = np.arange(0, FL.length, 0.5)
+fx_ = np.array([FL.interpolate(s).x for s in fs_])
+fr['deep'] = [[round(at_x(-436), 1), round(at_x(-512), 1), 0.7], [round(at_x(-560), 1), round(at_x(-622), 1), 0.6]] + [[round(a + more_, 1), round(b + more_, 1), d] for a, b, d in fr['deep'][2:]]
+BANKS = [{**b, 'a': round(b['a'] + more_, 1), 'b': round(b['b'] + more_, 1)} for b in BANKS if b['a'] > s_[j_] - 40]
+for b in BANKS:
+    b['a'] = max(b['a'], round(at_x(-592), 1))
+HG = [h for h in HG if min(was_.distance(Point(q)) for q in h) > 9]
+
+# lanes of the village
+lay('north', [(-93, 92), (-43, 97), (-24, 118), (-23, 150), (-6, 155), (7, 162), (12, 174)])  # ends in a yard
+lay('in2', [on_road('gali', -153, 71), (-154, 56), (-159, 44), (-161, 30), (-158, 17), (-149, 6), (-143, -6), (-137, -17), (-133, -25), (-137, -34), (-143, -42), (-146, -50), (-155, -54), (-161, -62), on_road('in1', -162, -70)])
+lay('dev', [on_road('east', -44.5, -4), (-46.4, -16), (-49.4, -30), (-50, -45), (-48.8, -62), (-47.2, -78), (-46, -92)], 2.8, 'lane')  # past the back of the Chamunda temple
+lay('khora', [on_road('mid', -12, -146), (-7, -153), (-2, -165), (3, -187), (9, -212)], 3.0)
+lay('van', [on_road('south', -166, -146), (-168, -161), (-175, -176), (-185, -198), (-188, -222), (-163, -235), (-127, -264), (-103, -297), on_road('pondtrk', -74, -330)], 3.2, 'dirt', 'Track through the baval', 'બાવળનો રસ્તો')
+lay('vagado', [on_road('patel', 116, -129), (110, -145), (101, -162), (97, -180), (95, -192), (84, -203)], 3.2)
+lay('vadi', [on_road('app', 204, 326), (208, 312), (212, 296), (219, 278), (221, 262), (214, 243), (204, 224), (200, 200), (193, 183), (198, 164), (214, 148), (236, 139), (264, 135), on_road('main', 287, 131)], 3.4, 'dirt', 'Farm lane', 'વાડીનો રસ્તો')
+lay('kedi', [on_road('east', 65, 5), (62, 42), (52, 70), (54, 88)], 2.0)  # footpath
+# into the yard of the Naklang temple through its gate, and round
+NG, NGF = (-271.7, 306.2), (0.93, 0.37)  # its gate, and which way that looks
+lay('naklang', [(-183, 111, 0), (-192, 130, 0.3), (-194, 150, 0.6), (-192, 180, 0.6), (-178, 205, 0.6), (-168, 245, 0.6), (-171, 274, 0.6), (-187, 302, 0.6), (-211, 322, 0.6), (-231, 326, 0.6), (-256, 316.6, 0.5), (-264, 311, 0.35), (*NG, 0.1)]
+    + [(-279, 302.4, 0), (-284, 304.6, 0), (-290, 305, 0), (-295, 301, 0), (-295.4, 295, 0), (-291, 291.4, 0), (-285.4, 292.4, 0), (-282.4, 297, 0)])
+# a straight paved path from the pink gate to the Shiv temple, with room to turn round beside its yard
+lay('shiv', [(-124.2, 141.2), (-126.3, 150), (-129, 158.8), (-133.5, 172), (-140, 189), (-145, 199), (-145.6, 203.4), (-142.6, 205.4), (-138.4, 204), (-136.8, 199.6), (-139.4, 195.8)], step=3)
+NOW = ('farm', 'north', 'in2', 'dev', 'khora', 'van', 'vagado', 'vadi', 'kedi', 'naklang', 'shiv')
+wide_ = lambda i, e: RL[i].buffer(BY[i]['w'] / 2 + e)
+hall5 = unary_union([wide_(i, 1.0) for i in NOW])
+
+# --- Naklang temple: a big walled yard in the water, gate to the east, verandah on the north side ---
+gx_ = lambda u, v=0: (NG[0] - NGF[1] * u + NGF[0] * v, NG[1] + NGF[0] * u + NGF[1] * v)
+NWALL = [gx_(3.6), (-294, 327.5), (-324, 331.5), (-342, 327.5), (-362, 310), (-368, 302), (-372, 291), (-357, 276), (-347, 266), (-335, 254.5), (-323, 244), (-300, 266), (-283, 286.5), gx_(-3.6)]
+NYARD = Polygon(NWALL)
+strip_ = unary_union([LineString([(-262, 303), (-268, 297), (-296, 262), (-322, 234), (-350, 206)]).buffer(8), LineString([(-329, 243), (-343, 256)]).buffer(8)])  # baval outside the south wall
+wetter = Polygon([(-400, 255), (-362, 262), (-372, 291), (-362, 312), (-342, 330), (-324, 336), (-294, 331), (-274, 322), (-272, 350), (-400, 350)]).intersection(ISLE.buffer(3))
+land_ = unary_union([NYARD.buffer(3.6), strip_, RL['naklang'].buffer(7.2)])
+big_ = lambda g: max(g.geoms, key=lambda q: q.area) if hasattr(g, 'geoms') else g
+OUTER = big_(OUTER.union(wetter).buffer(7).buffer(-7).difference(land_).buffer(-1.5).buffer(1.5))
+TALAV = big_(TALAV.difference(land_).buffer(-1.5).buffer(1.5))
+WATERS = [(i, {'outer': OUTER, 'talav': TALAV}.get(i, g)) for i, g in WATERS]
+WALL = unary_union([g for _, g in WATERS])
+# --- Shiv temple: a paved yard with the temple in it, a verandah along the whole east side ---
+SC, SR = (-153.0, 220.0), face(0.084, -1)  # middle of the yard; it looks south
+sl = lambda x, z: (round(SC[0] + math.cos(SR) * x + math.sin(SR) * z, 2), round(SC[1] + math.sin(SR) * x - math.cos(SR) * z, 2))  # x to the east, z to the south
+SYARD = foot(*SC, 17, 23, SR)
+SGARD = Polygon([(-163.4, 250), (-142, 245), (-121, 241), (-108, 222), (-107.5, 194), (-103.5, 160.4), (-117, 157), (-129, 159), (-147, 153.4), (-177, 148.6), (-184, 160), (-184.5, 178), (-172.3, 204), (-165.4, 231)])
+
+# --- houses that were only guessed: gone where the pictures show baval, a yard or a lane ---
+GONE = [
+    Polygon([(-176, -150), (-150, -153), (-128, -157), (-100, -149), (-78, -140), (-70, -150), (-70, -245), (-176, -245)]),  # both sides of South street
+    Polygon([(-52, -157), (-14, -157), (-9, -122), (-8, -140), (14, -137), (24, -145), (24, -260), (-60, -260)]),  # south end of the lane "mid"
+    Polygon([(-6, -78), (-1, -78), (1, -26), (-8, -17), (-9, 40), (104, 40), (104, -78)]),  # East street
+    Polygon([(2, 176), (60, 172), (60, 240), (2, 240)]),
+    Polygon([(-180, -26), (-167, 8), (-148, 12), (-122, 0), (-122, -20), (-130, -30), (-146, -24)]),  # the big sandy yard
+    Polygon([(-186, 80), (-166, 80), (-166, 108), (-186, 108)]), Polygon([(-200, 97), (-186, 97), (-186, 110), (-200, 110)]), foot(-229, 55, 6, 6, 0), foot(-148, 121, 6, 6, 0),
+    Polygon([(-184, 160), (-184, 125), (-140, 130), (-140, 160)]),  # behind the wall of the Shiv garden
+    Polygon([(-101, -46), (-101, -28), (-86, -28), (-86, -46)]), foot(-105, -35, 8, 6, 0),
+    foot(8, 155, 6, 6, 0), foot(17, 168, 6, 6, 0), foot(26, 152, 6, 6, 0),
+]
+gone5 = unary_union(GONE)
+feet_ = lambda b, pad=0: foot(b['x'], b['y'], b['w'], b['d'], b['r'], pad)
+n_ = len(B)
+B = [b for b in B if not (b['t'] in GUESSED and b['x'] > -420 and (gone5.contains(Point(b['x'], b['y'])) or feet_(b).intersects(hall5)))]
+print('guessed houses taken away', n_ - len(B))
+for b in B:  # things of the open ground that the new lane would touch
+    if b['t'] == 'kothar' and abs(b['x'] + 50) < 0.2:
+        b['x'], b['y'] = -54.8, -17.2
+    if b['t'] == 'dhag' and abs(b['x'] + 50.2) < 0.2:
+        b['x'], b['y'] = -53.6, -8.4
+    if b['t'] == 'dhag' and abs(b['x'] + 55.2) < 0.2:
+        b['x'], b['y'] = -61.4, -8.6
+    if b['t'] == 'dhag' and abs(b['x'] + 64) < 0.2:
+        b['x'], b['y'] = -67.6, -3.8
+
+
+def new5(t, x, y, r, w, d, **k):
+    b = dict(t=t, x=round(x, 2), y=round(y, 2), r=round(r, 4), w=w, d=d, s=int(r5.integers(1, 99999)), **k)
+    B.append(b)
+    return b
+
+
+def by_lane(t, x, y, w, d, i, **k):
+    """a house that looks at lane i, if there is room for it"""
+    p = on_road(i, x, y)
+    n = math.hypot(p[0] - x, p[1] - y)
+    f = foot(x, y, w, d, face((p[0] - x) / n, (p[1] - y) / n), 0.5)
+    if f.intersects(WALL.buffer(3)) or any(f.intersects(RL[r['id']].buffer(r['w'] / 2 + 0.8)) for r in R) or any(f.intersects(feet_(b)) for b in B if abs(b['x'] - x) < 45 and abs(b['y'] - y) < 45):
+        print('  no room for', t, x, y)
+        return
+    new5(t, x, y, face((p[0] - x) / n, (p[1] - y) / n) + r5.normal() * 0.03, w, d, **k)
+
+
+for t, x, y, w, d, i in (
+    # East street: a few big plots, not two full rows
+    ('pucca', 4.5, 2.2, 9.2, 8.6, 'east'), ('shed', 33, 11.5, 10.5, 5.6, 'east'), ('pucca', 71.5, -6.2, 9.6, 8.8, 'east'), ('tiled', 86, -7.2, 11.4, 6.6, 'east'), ('pucca', 45.5, -21.5, 8.6, 8.4, 'east'), ('pucca', 57, -22, 9.2, 8.6, 'east'),
+    ('tiled', 7.8, -60, 24, 6.4, 'mid'), ('pucca', 27, -70, 8.8, 8.6, 'mid'), ('tiled', 27, -88, 10.6, 6.6, 'mid'), ('tiled', 65, -53, 12.4, 6.8, 'east'), ('tall', 85, -58, 11.4, 10.6, 'east'), ('shed', 97, -62, 9, 5, 'east'),
+    # south of Patelvas road, and at the south end of "mid"
+    ('shed', 30, -143, 9, 5.2, 'patel'), ('pucca', 40, -150, 9, 8.6, 'patel'), ('shed', -57, -147, 13, 5.4, 'mid'), ('pucca', -61, -160, 10.4, 9, 'mid'), ('pucca', 18.6, -221, 9.6, 9, 'khora'), ('tiled', 24, -262, 11, 6.6, 'khora'), ('pucca', 56, -190, 9.4, 9, 'vagado'),
+    ('pucca', -142, -181, 11, 9.4, 'south'),
+    # the lane past the back of the Chamunda temple
+    ('pucca', -40.4, -53, 9.2, 8.8, 'dev'), ('tiled', -40, -68, 11.6, 6.4, 'dev'), ('tiled', -45.4, -98.6, 10.4, 6.4, 'dev'),
+    # behind the Shiv garden
+    ('tiled', -167, 141.6, 13, 6.6, 'app'), ('pucca', -151, 144.2, 10.4, 8.4, 'app'), ('tiled', -99, 193, 10.6, 6.2, 'app'), ('shed', -96.5, 171.4, 9, 4.6, 'app'),
+    ('pucca', 20, 184, 9.6, 9, 'north'), ('shed', 3, 181, 8.4, 4.8, 'north'),
+    # small farmyard at the end of the footpath
+    ('huti', 63.5, 66, 4.6, 4.0, 'kedi'), ('tiled', 68.5, 104, 11.4, 6.4, 'kedi'), ('shed', 66, 90, 9.6, 5, 'kedi'),
+    # farm houses along the new lane between the village road and the Nagla road
+    ('tiled', 235, 279, 11.6, 6.6, 'vadi'), ('shed', 239, 262, 9.6, 5, 'vadi'), ('pucca', 251, 285, 9.4, 9, 'vadi'), ('tiled', 263, 267, 11, 6.6, 'vadi'), ('pucca', 264, 250, 9.8, 9, 'vadi'), ('tiled', 260, 232, 11.2, 6.6, 'vadi'),
+    ('pucca', 194, 256, 9.8, 9.2, 'vadi'), ('shed', 179, 254, 9.4, 5, 'vadi'), ('pucca', 164, 270, 10, 9.2, 'vadi'), ('tiled', 172, 233, 11.2, 6.6, 'vadi'), ('tiled', 176, 215, 10.6, 6.4, 'vadi'),
+    ('tall', 259, 199, 11, 10.8, 'main'), ('shed', 264, 178, 9.8, 5.2, 'main'), ('tiled', 258, 163, 11, 6.6, 'main'), ('pucca', 247, 84, 10, 9.2, 'main'), ('tiled', 251, 57, 11, 6.6, 'main'), ('shed', 258, 41, 8.6, 5, 'main'), ('shed', 229, 61, 8.4, 5, 'main'),
+    ('tiled', 312, 88, 10.8, 6.6, 'main'), ('pucca', 311, 47, 9.6, 9, 'main'),
+    ('tiled', 241, -163, 11, 6.6, 'patel'), ('shed', 257, -182, 9, 5, 'main'), ('pucca', 240, -204, 10, 9, 'main'), ('tiled', 232, -224, 10.6, 6.6, 'main'), ('pucca', 231, -258, 9.8, 9, 'main'), ('tiled', 244, -285, 10.8, 6.4, 'main'), ('shed', 247, -303, 8.8, 5, 'main'),
+):
+    by_lane(t, x, y, w, d, i)
+new5('tall', -107, -36, face(1, 0.03), 9.6, 10.4, pw=[246, 244, 240])  # white house at the end of the sandy court
+for b in B:
+    if b['t'] == 'tiled' and abs(b['x'] + 112.8) < 0.3 and abs(b['y'] + 28.6) < 0.3:
+        b['x'], b['y'] = round(b['x'] - 0.6, 2), round(b['y'] + 1.9, 2)  # a step back from it
+new5('huti', -151.2, -3.2, 0.3, 4.4, 4.0)  # two small white rooms in the big yard
+new5('huti', -156.8, -7.4, 0.3, 4.4, 4.0)
+for x, y in ((-172.4, 102.4), (-176.2, 92.8), (-172.6, 83.6)):  # the school's eight-sided classrooms
+    new5('athkon', x, y, face(1, 0.1), 7.6, 7.6)
+
+# the two temples
+for b in [b for b in B if b['t'] == 'temple']:
+    b.update(x=-316.0, y=299.0, r=round(face(1, 0), 4), w=9.6, d=19.2, open=1)
+[p for p in PL if p['id'] == 'naklang'][0].update(x=-316.0, y=299.0)
+new5('kaman', *NG, face(*NGF), 7.2, 0.9, sg='naklang')
+new5('varando', -301.4, 313.2, face(0.02, -1), 13.6, 6.0, c=1)
+new5('deri', -332.4, 301.4, face(1, 0), 2.8, 2.8)
+new5('kundi', -302.6, 281.4, face(-0.6, 0.8), 3.2, 2.2)
+new5('kuvo', -284.6, 315.6, 0.4, 3.6, 3.6)
+new5('shed', -337.4, 247.4, face(-0.72, -0.69), 12, 5)
+new5('huti', -326.6, 238.0, face(-0.72, -0.69), 4.4, 4.0)
+for x, y, fx, fy in ((-309.5, 283.6, 0.4, 1), (-306.4, 285.4, -0.7, 0.7)):
+    new5('bench', x, y, face(fx, fy), 1.7, 0.6)
+q_ = [b for b in B if b['t'] == 'mandir' and b.get('c') == 3][0]
+q_['x'], q_['y'] = sl(-0.6, -4.2)
+q_.update(r=round(SR, 4), w=8.4, d=11.0)
+[p for p in PL if p['id'] == 'shiv'][0].update(x=q_['x'], y=q_['y'])
+new5('angan', *SC, SR, 17.0, 23.0)
+new5('varando', *sl(11.1, 0.4), SR - math.pi / 2, 19.0, 4.8, c=0)
+new5('huti', *sl(-4.4, 14.1), SR + math.pi, 6.4, 4.0)
+for b in B:
+    if b['t'] == 'hall':
+        b.update(x=-154.6, y=198.6, r=round(SR, 4), w=9.6, d=6.4)
+    if b['t'] == 'niche':
+        b.update(x=-162.8, y=196.8, r=round(SR, 4))
+
+# --- walls ---
+CREAMW, OLDW = [250, 226, 190], [206, 200, 188]
+
+
+def fence(p, h, c, k=None, gap=1.5):
+    """a wall that stops short of every road"""
+    g = LineString(p).difference(unary_union([RL[r['id']].buffer(r['w'] / 2 + gap) for r in R]))
+    for q in g.geoms if g.geom_type == 'MultiLineString' else [g]:
+        if q.length > 2:
+            WALLS.append({**dict(p=dots(q.coords), h=h, c=c), **({'k': k} if k else {})})
+
+
+fence(NWALL, 1.35, CREAMW, gap=0.3)
+fence([(-163.4, 250), (-165.4, 231), (-172.3, 204), (-184.5, 178), (-184, 160), (-177, 148.6), (-147, 153.2)], 1.3, OLDW, 'old')  # garden of the Shiv temple
+fence([(-163.4, 250), (-142, 245), (-121, 241), (-108, 222), (-107.4, 200), (-105.6, 195.4)], 1.2, OLDW, 'old')
+YARD5 = Polygon([(-176, -2), (-165, 6), (-148, 9), (-126, -2), (-124, -12), (-130, -24), (-141, -21.5), (-158, -12)])
+fence([(-134, -25.6), (-141, -21.5), (-158, -12), (-176, -2), (-165, 6), (-148, 9), (-126, -2), (-124, -12), (-130, -24), (-132, -27)], 1.6, BLOCK, 'block', gap=1.0)
+fence([(-150.6, 66.8), (-151.2, 55), (-155.4, 45), (-157.6, 31)], 1.4, BLOCK, 'block', gap=0.9)
+fence([(-157.6, 66.6), (-157.8, 57), (-162.0, 47)], 1.4, [226, 216, 206], 'old', gap=0.9)
+WALLS = [w for w in WALLS if not (w.get('k') == 'block' and abs(w['p'][0][0] + 85.25) < 0.1 and abs(w['p'][0][1] + 28.16) < 0.1)]
+fence([(-83.2, -9.8), (-84.0, -17.9)], 1.15, BLOCK, 'block', gap=0.9)
+WALLS += [  # the short sandy court off the main street, with its painted north side and the orange gate at the end
+    dict(p=[[-85.4, -28.4], [-85.6, -31.2]], h=1.5, c=BLOCK, k='block'), dict(p=[[-85.6, -31.2], [-101, -30.4]], h=1.6, c=[216, 158, 122], k='posts'),
+    dict(p=[[-101, -30.4], [-101, -33.6]], h=1.6, c=[240, 232, 220]), dict(p=[[-101, -33.6], [-101, -37.8]], h=1.75, c=[214, 112, 44], k='gate'),
+    dict(p=[[-101, -37.8], [-101, -42]], h=1.6, c=[240, 232, 220]), dict(p=[[-101, -42], [-86.1, -41.6], [-86.5, -48.7]], h=1.5, c=BLOCK, k='block'),
+]
+fence([tuple(q) for q in shifted(RL['app'], RL['app'].project(Point(-172, 116)), RL['app'].project(Point(-192, 84)), 4.4).simplify(0.3).coords] + [(-190.4, 77.2), (-166, 75.6)], 1.45, [222, 150, 128], 'brick', gap=1.2)
+fence([(2.8, -31), (40, -27.6), (75, -29.5), (118, -36)], 1.3, OLDW, 'old')
+fence([(3.2, -46.6), (28, -43.4), (57, -45)], 1.3, BLOCK, 'block')
+fence([(-3.6, -5.4), (-3.2, 9), (12.6, 9.6), (13.4, -4.8), (9, -6.6)], 1.3, IRON_, 'rough')
+fence([(12, -205), (28, -209), (30, -232), (8, -231), (6, -219)], 1.3, OLDW, 'old')
+fence([(-150, -172), (-134, -169.5), (-130, -186), (-148, -192), (-154, -183)], 1.4, BLOCK, 'block')
+W5 = [w for w in WALLS if LineString(w['p']).intersects(unary_union([RL[i].buffer(BY[i]['w'] / 2 + 0.2) for i in NOW if i != 'farm']))]
+for w in W5:  # old walls across a new lane open there
+    WALLS.remove(w)
+    fence(w['p'], w['h'], w['c'], w.get('k'), gap=0.9)
+
+# --- the fields of the working people: ploughed land, wheat being watered, the tube well between them ---
+cen_ = lambda q, x, y: q.contains(Point(x, y))
+PLOUGH = Polygon([(261, 410), (246.5, 483), (182, 482), (184, 407.5)])
+BORE = Polygon([(236, 397), (262, 397), (262, 411), (236, 411)])
+out_ = []
+for c, q, a in FD:
+    if cen_(q, 184, 444):
+        out_ += [(c, big_(q.difference(PLOUGH.buffer(1.6))), a), (5, PLOUGH.difference(BORE.buffer(1)), a)]
+        PA = a
+    elif cen_(q, 186, 381):
+        out_.append((3, big_(q.difference(BORE)), a))
+    elif cen_(q, -981, 187):  # cumin beside the sandy road
+        out_.append((2, q, a))
+    else:
+        out_.append((c, q, a))
+FD = out_
+new5('bor', 256.4, 406.6, face(-1, -0.05), 3.4, 3.2)  # pump room; the pipe and the tank stand in front of it
+DRAIN = [[(246.6, 404.6), (236, 405.4), (222, 405.6), (203, 405.9), (180, 405.4), (150, 403.4)], [(203, 405.9), (202.6, 398), (201.4, 380), (200.6, 362)]]
+WORK = dict(
+    plough=dict(p=dots(PLOUGH.exterior.coords[:-1]), a=round(PA, 3)),
+    drain=[dots(q) for q in DRAIN],
+    folk=[  # who, what they do, where, which way they look (0 = south)
+        *[['woman', 'weed', 232 + i * 2.7 + round(float(r5.uniform(-0.4, 0.4)), 1), 391.6 + round(float(r5.uniform(-0.7, 0.7)), 1), 0.1] for i in range(6)],
+        ['man', 'dig', 204.4, 401.6, -1.5], ['dada', 'stand', 242.4, 401.8, 1.9], ['man', 'stand', 206.6, 407.9, 0.6],
+        *[['woman', 'weed', -1022 + i * 3.1, 168 + round(float(r5.uniform(-0.8, 0.8)), 1), 0.25] for i in range(7)], ['dada', 'weed', -1026.5, 170.2, 0.3], ['dada', 'stand', -1008, 163, 2.6],
+        *[['woman', 'pick', round(258.6 - i * 0.72, 1), round(444.6 + i * 3.5, 1), 1.4] for i in range(4)],  # castor beside the ploughed field
+    ],
+)
+fold_ = unary_union([BORE] + [LineString(q).buffer(1.1) for q in DRAIN])
+FD = [(c, p, a) for c, q, a in FD for p in (pieces(q.difference(LineString(DRAIN[0]).buffer(0.9)).buffer(-0.3).buffer(0.3), 300) if q.intersects(LineString(DRAIN[0]).buffer(0.9)) else [q])]
+
+# --- fields, trees, bushes, hedges and poles make room ---
+house5 = unary_union([feet_(b, 3.2) for b in B if b['s'] in {q['s'] for q in B[-90:]} and b['t'] in GUESSED + ('huti',)])
+cut5 = unary_union([unary_union([wide_(i, 1.8) for i in NOW if i != 'farm']), RL['farm'].buffer(1.7 + 4.6).intersection(box(-600, -120, -340, 90)), house5, SYARD.buffer(4), NYARD])
+FD = [(c, p, a) for c, q, a in FD for p in (pieces(q.difference(cut5).buffer(-0.8).buffer(0.8).simplify(0.5), 300) if q.intersects(cut5) else [q])]
+stand5 = unary_union([feet_(b, 0.9) for b in B if b['x'] > -420 and b['t'] not in ('angan', 'khetar')])
+clear5 = prep(unary_union([unary_union([feet_(b, 0.6) for b in B if b['t'] == 'dhag' and b['x'] > -400]), hall5, SYARD.buffer(1), NYARD.buffer(2.5).difference(strip_), stand5.intersection(cut5.buffer(3)), WALL.buffer(0.5).intersection(ISLE.buffer(20)), was_.buffer(9), fold_, BORE.buffer(2), Polygon([(262, 380), (286, 380), (286, 411), (262, 411)])]
+    + [LineString(w['p']).buffer(0.8) for w in WALLS if any(-420 < a < 330 and -320 < b < 340 for a, b in w['p'])]))
+TR = [t for t in TR if not clear5.contains(Point(t[1], t[2]))]
+BU = [t for t in BU if not clear5.contains(Point(t[1], t[2]))]
+HG = [h for h in HG if not LineString(h).intersects(unary_union([hall5, house5, NYARD]))]
+MESH = [m for m in MESH if not LineString(m).intersects(hall5)]
+for run in PO:
+    run['p'] = [q for q in run['p'] if not (hall5.intersects(Point(q[0], q[1]).buffer(0.2)) or stand5.buffer(-0.7).contains(Point(q[0], q[1])) or NYARD.contains(Point(q[0], q[1])))]
+# the first stretch of the sandy road again
+clear3 = prep(unary_union([wide_('farm', 1.0), wide_('west', 4), WALL.buffer(1.0)] + [feet_(b, 0.6) for b in B if b['x'] < -380]))
+mouth = unary_union([wide_('west', 4)])
+side(-384, -470, 1, 'low', 0.2, [(BAV, 26, 3.5, 0.5, 0.8)])
+side(-396, -480, -1, 'low', 0.0, [(BAV, 40, 4, 0.5, 0.75)])  # the water comes close on this side
+side(-470, -588, 1, 'baval', 0.35, [(BAV, 21, 3, 0.55, 0.85), (NEEM, 55, 4, 0.7, 0.9)])
+side(-480, -588, -1, 'baval', 0.35, [(BAV, 24, 3, 0.5, 0.8)])
+
+busy5 = prep(unary_union([unary_union([RL[r['id']].buffer(r['w'] / 2 + 1.5) for r in R]), stand5, WALL.buffer(1.2), SYARD.buffer(1.5), BORE] + [LineString(w['p']).buffer(0.9) for w in WALLS]))
+grown = [(t[1], t[2]) for t in TR if -420 < t[1] < 330 and -320 < t[2] < 340]
+
+
+def grow(k, x, y, z, gap=3.0):
+    if busy5.contains(Point(x, y)) or any(abs(a - x) < gap and abs(b - y) < gap for a, b in grown):
+        return
+    grown.append((x, y))
+    TR.append((k, round(x, 2), round(y, 2), z, r5.random()))
+
+
+def woods(p, tree_, bush, z=(0.6, 1.05), kinds_=(0, 0, 0, 1, 2)):
+    """thorny baval: one tree on so many square metres, one bush on so many"""
+    p = Polygon(p)
+    x0, y0, x1, y1 = p.bounds
+    for n, what in ((p.area / tree_, 1), (p.area / bush, 0)):
+        for _ in range(int(n * (x1 - x0) * (y1 - y0) / p.area)):
+            x, y = r5.uniform(x0, x1), r5.uniform(y0, y1)
+            if not p.contains(Point(x, y)):
+                continue
+            if what:
+                grow(int(r5.choice(kinds_)), x, y, r5.uniform(*z))
+            elif not busy5.contains(Point(x, y)):
+                BU.append((int(r5.choice([0, 0, 1, 1, 2, 3])), x, y, r5.uniform(0.6, 1.3), r5.random()))
+
+
+woods([(-176, -150), (-150, -155), (-128, -159), (-100, -151), (-80, -142), (-72, -150), (-72, -240), (-172, -240)], 48, 15)
+woods([(-74, -166), (-28, -164), (-14, -158), (2, -148), (32, -154), (56, -153), (-16, -180), (-22, -232), (-74, -236)], 48, 16)
+woods([(9, -15.5), (38, -7), (62, -3.5), (64, -17), (40, -15), (12, -28)], 38, 13)
+woods([(92, -5), (134, -15), (133, -36), (100, -30), (92, -14)], 42, 14)
+woods([(14, 14), (36, 18), (60, 12), (112, 9), (112, 16), (60, 58), (40, 62), (8, 44)], 42, 14)
+woods([(8, -34), (118, -38), (130, -64), (98, -50), (70, -46), (30, -41)], 90, 18)
+woods([(-88, 156), (4, 207), (20, 200), (0, 170), (-20, 164), (-48, 170), (-84, 146)], 60, 20)
+woods([(24, 176), (60, 172), (60, 226), (30, 216)], 110, 24)
+woods([(-260, 301), (-268, 292), (-300, 256), (-326, 228), (-352, 200), (-358, 208), (-330, 238), (-300, 264), (-276, 296)], 30, 9)  # outside the south wall of the Naklang yard
+for l_, a_, b_, sides in (('van', 4, 210, (1, -1)), ('vagado', 6, 80, (-1,)), ('vadi', 4, 52, (1, -1)), ('khora', 6, 66, (1, -1)), ('kedi', 6, 60, (1, -1))):  # baval along the new tracks
+    for sd in sides:
+        s = a_
+        while s < min(b_, RL[l_].length - 3):
+            p, q = RL[l_].interpolate(s), RL[l_].interpolate(s + 1)
+            for d0, d1, z0, z1 in ((0.6, 1.6, 0.5, 0.9), (2.0, 4.5, 0.8, 1.25)):
+                d = (BY[l_]['w'] / 2 + 1.3 + r5.uniform(d0, d1)) * sd
+                x, y = p.x - (q.y - p.y) * d, p.y + (q.x - p.x) * d
+                if not busy5.contains(Point(x, y)):
+                    BU.append((int(r5.choice([0, 0, 1, 2])), x, y, r5.uniform(z0, z1), r5.random()))
+            if r5.random() < 0.22:
+                d = (BY[l_]['w'] / 2 + 3.2 + r5.uniform(0, 2.5)) * sd
+                grow(int(r5.choice([0, 0, 0, 1])), p.x - (q.y - p.y) * d, p.y + (q.x - p.x) * d, r5.uniform(0.65, 1.0), 4.0)
+            s += r5.uniform(1.4, 3.0)
+for x in (-86.4, -87.6, -89):  # thorn bushes behind the wall beside the main street
+    for y in np.arange(-15.5, -8, 1.9):
+        BU.append((int(r5.choice([0, 1])), x + r5.normal() * 0.2, y + r5.normal() * 0.3, r5.uniform(0.8, 1.2), r5.random()))
+# trees of the Naklang yard: one big one with benches, a tall one, the rest along the west side
+for k, x, y, z in ((1, -308.5, 288.2, 1.55), (2, -317.5, 272.5, 1.35), (1, -338, 308.5, 1.05), (1, -329.5, 293, 0.95), (0, -334, 277, 0.85), (1, -345, 285.5, 0.9), (0, -352, 296, 0.85), (0, -357, 304, 0.8), (1, -346, 318, 0.95), (2, -331, 323, 0.9), (0, -318, 325.4, 0.8), (1, -309.5, 322, 0.9), (0, -298, 322.4, 0.75), (1, -324, 257, 0.8), (0, -341, 269, 0.75), (0, -360, 288, 0.8)):
+    grow(k, x, y, z, 2.0)
+for i in range(16):  # and a row of small plants along its south wall
+    x, y = -286 - i * 2.25, 286.6 - i * 2.75
+    if NYARD.buffer(-1.0).contains(Point(x, y)):
+        BU.append((2 + i % 2, x + r5.normal() * 0.2, y + 1.2, r5.uniform(0.35, 0.55), r5.random()))
+for _ in range(90):
+    x, y = r5.uniform(-370, -318), r5.uniform(262, 330)
+    if NYARD.buffer(-1.5).contains(Point(x, y)) and not busy5.contains(Point(x, y)) and Point(x, y).distance(Point(-316, 299)) > 15:
+        BU.append((int(r5.integers(4)), x, y, r5.uniform(0.3, 0.75), r5.random()))
+# the Shiv garden: a tree in the paved yard, more round it
+TR.append((1, *sl(-5.6, 6.6), 0.95, r5.random()))
+for k, x, y, z in ((1, -131, 224, 1.25), (0, -124, 216, 0.9), (1, -160, 239, 1.0), (0, -152, 238.5, 0.8), (1, -140, 236.5, 0.95), (2, -168, 214, 0.9), (1, -173, 190, 0.95), (0, -163, 184, 0.8), (1, -171, 162, 1.1), (0, -116, 204, 0.8), (1, -152, 164, 0.9), (1, 247, 399.6, 1.15)):
+    grow(k, x, y, z, 2.5)
+for k, x, y, z in ((1, -168, 93, 0.7), (1, -181, 86.5, 0.75), (1, -169, 110, 0.85)):  # neems between the classrooms
+    TR.append((k, x, y, z, r5.random()))
+HERD += [('cow', -146.5, -14.5), ('buffalo', -160.5, -2.6), ('buffalo', -163.6, -4.2), ('dada', -92.5, -34.2), ('man', -305.6, 306.4), ('woman', -298, 306.2), ('dada', -311.4, 281.4), ('woman', -150.2, 212.6)]
+HERD = [h for h in HERD if not (h[0] in ('cow', 'buffalo') and hall5.contains(Point(h[1], h[2])))]
+TROD += [NYARD.buffer(-0.6), YARD5.buffer(-0.4), Polygon([(-84.5, -31.6), (-84.5, -41.4), (-100.8, -41.6), (-100.8, -30.8)]), BORE, Polygon([(6, 170), (20, 170), (17, 188), (4, 186)]), Polygon([(8, -210), (27, -211), (28, -230), (9, -230)])]
+LEVEL += [NYARD.buffer(2), SYARD.buffer(4), BORE]
+
 # ---- walls, gates and houses that nearly touch are joined, but never across a lane ----
 LANES = unary_union([RL[r['id']].buffer(r['w'] / 2 + 0.25) for r in R])
-SOFT = {'thambh', 'kanta', 'kothar', 'dhag', 'huti', 'bench', 'thor', 'aakdo', 'thunth', 'falka', 'khetar', 'home', 'jhampo', 'tank', 'chowk'}
+SOFT = {'thambh', 'kanta', 'kothar', 'dhag', 'huti', 'bench', 'thor', 'aakdo', 'thunth', 'falka', 'khetar', 'home', 'jhampo', 'tank', 'chowk', 'angan', 'kuvo', 'kundi', 'deri', 'bor', 'athkon', 'varando'}
 HOUSE = [(b['t'], foot(b['x'], b['y'], b['w'], b['d'], b['r'], 0)) for b in B if b['t'] not in SOFT]
 free = lambda a, b: not LineString([a, b]).intersects(LANES)
 
@@ -1440,11 +1777,12 @@ OUT = dict(
     canals=[dict(id=c['id'], hw=c['hw'], p=f1(c['p'])) for c in CANALS],
     sand=f1(SAND.simplify(1).exterior.coords[:-1]),
     walls=WALLS,
-    yards=[[[round(v, 1) for v in q] for q in GY.exterior.coords[:-1]], [(-157, 180), (-136, 178), (-136, 198), (-158, 200)], [(274, 326), (288.5, 326), (288.5, 357), (274, 357)], [(270, 412), (287, 412), (287, 432), (270, 432)]],
+    yards=[[[round(v, 1) for v in q] for q in GY.exterior.coords[:-1]], [(-149, 193), (-135, 193), (-134, 207), (-148, 208)], [(274, 326), (288.5, 326), (288.5, 357), (274, 357)], [(270, 412), (287, 412), (287, 432), (270, 432)]],
     herd=HERD,
     trod=[f1(g.exterior.coords[:-1]) for g in TROD],
     banks=BANKS,
     mesh=MESH,
+    work=WORK,
     level=[f1(g.exterior.coords[:-1]) for g in LEVEL],
     banyan=[round(v, 1) for v in BAN],
     chowk=[-106, 112],

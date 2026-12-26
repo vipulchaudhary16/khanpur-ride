@@ -243,7 +243,7 @@ const frameOf = (m, clip, i = 0) => {
 // where every bone hangs on the one above it, at rest: the point that both move to the same place in all frames
 function jointsOf(m, M) {
   const F = [];
-  for (const [c, l] of Object.entries(m.clips)) if (!['hail', 'bell', 'pillion', 'up'].includes(c)) for (let i = 0; i < l; i++) F.push(frameOf(m, c, i));
+  for (const [c, l] of Object.entries(m.clips)) if (!['hail', 'bell', 'pillion', 'up', 'weed', 'dig', 'pick'].includes(c)) for (let i = 0; i < l; i++) F.push(frameOf(m, c, i));
   const J = [null];
   for (let b = 1; b < 16; b++) {
     const a = UP[b];
