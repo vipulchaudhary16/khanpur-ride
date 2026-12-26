@@ -65,7 +65,7 @@ Keep the wording under settings, "What is real here, and credits", true when som
 - **Move one building:** edit its `x`, `y` (and `r`) in `b`, and the matching entry in `places`. Then run `python3 map/ground.py` to repaint the ground, map and relief. If the tour stops there, check its entry in `STOP`.
 - **Move lanes, or redo the whole layout:** edit `map/layout.py`, run it, then run `ground.py`. This reshuffles the guessed houses and fields.
 - **Signboards:** edit the text in `map/signs.py` and run it. Keep the board ids.
-- **Voices:** the lines and the tools are in `~/Personal/khanpur-voice`, outside this project (5 GB). Change `lines.json`, delete the old file in `out/`, run `make.py`, then `pack.py out` with the path of `site`. A person's own recording works too: save it as `<who>/<line>.wav` and run `pack.py`. Ask people before using their voice.
+- **Voices:** the lines and the tools are in `~/Personal/khanpur-voice`, outside this project (9 GB). Change `lines.json`, delete the old file in `out/`, run `omni/.venv/bin/python omni/voices.py all <who>`, check the words with `omni/check.py`, then run `.venv/bin/python pack.py out` with the path of `site`. The chosen voices are `omni/cast/<who>.wav`; the old man was made older with `omni/older.py` and scored with `omni/age.py`. The model (OmniVoice) is not for business use. A person's own recording works too: save it as `<who>/<line>.wav` and run `pack.py`. Ask people before using their voice.
 - **Remove "My house":** delete the `home` entries from `b` and `places` in `village.json`, then run `ground.py`. The tour skips missing places by itself.
 
 The scripts need `pip install numpy shapely opencv-python-headless pillow`, and `playwright` with Google Chrome for the signboards.
