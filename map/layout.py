@@ -1310,8 +1310,9 @@ GREYB, OLDB, BRK = [184, 182, 184], [158, 144, 130], [206, 204, 198]
 WALLS += [
     dict(p=dots([rl(-30.6, 3.5), rl(-19.4, 3.5)]), h=1.35, c=OLDB, k='rough'),
     dict(p=dots([rl(-19.2, 3.5), rl(-8.6, 3.5)]), h=1.52, c=[170, 154, 138], k='rough'),
-    dict(p=dots([rl(5.0, 3.6), rl(32, 3.4)]), h=1.3, c=GREYB, k='block'),
-    dict(p=dots([rl(32, 3.4), hl(23.2, 4)]), h=1.3, c=GREYB, k='block'),
+    # follows the bend of the road, so that the corner does not stand on it
+    dict(p=dots([rl(5.0, 3.6)] + [next(q for q in (rl(a_, z_) for z_ in np.arange(3.4, 9, 0.1)) if RL['farm'].distance(Point(q)) >= 3.3) for a_ in (14, 20, 26, 31)]), h=1.3, c=GREYB, k='block'),
+    dict(p=dots([next(q for q in (rl(31, z_) for z_ in np.arange(3.4, 9, 0.1)) if RL['farm'].distance(Point(q)) >= 3.3), hl(23.2, 4)]), h=1.3, c=GREYB, k='block'),
     dict(p=dots([rl(-34.2, 3.5), rl(-30.7, 3.5)]), h=1.75, c=[196, 194, 188], k='brick'),
     dict(p=dots([rl(-45.5, 3.6), rl(-40, 3.6)]), h=1.5, c=BRK, k='brick'),
     dict(p=dots([rl(-64, 3.8), rl(-45.7, 3.7)]), h=1.25, c=[190, 176, 166], k='block'),
@@ -1328,6 +1329,36 @@ HERD += [('buffalo', *(round(v, 1) for v in hl(x, z))) for x, z in ((6.4, 11.6),
 TROD += [HOMEYARD.buffer(-0.5)] + [p.buffer(-1.5) for i, p in SPOTS.items() if i != 'h']
 LEVEL = [HOMEYARD, Polygon(KHET), SPOTS['h']]  # flat ground
 EXT = (WEST, *EXT[1:])
+
+# --- shade trees, shrubs, thorn hedges, animals and people round the farm houses along the road ---
+r4 = np.random.default_rng(1819)
+FARMS = [b for b in B if b['x'] < -820 and b['t'] in ('tiled', 'pucca', 'tall', 'shed', 'huti') and math.hypot(b['x'] - HO[0], b['y'] - HO[1]) > 45]
+busy = prep(unary_union([foot(b['x'], b['y'], b['w'], b['d'], b['r'], 1.5) for b in B if b['x'] < -800] + [RL[i].buffer(3.0) for i in NEW] + [HOMEYARD.buffer(2)]))
+grown = [(t[1], t[2]) for t in TR if t[1] < -800]
+
+
+def near_house(b, x, z):
+    c, s = math.cos(b['r']), math.sin(b['r'])
+    return b['x'] + c * x + s * z, b['y'] + s * x - c * z
+
+
+for b in FARMS:
+    w, d = b['w'] / 2, b['d'] / 2
+    for x, z, n in ((w + 3, d + 2.5, 0.75), (-w - 3, d + 3.5, 0.6), (0.4 * w, -d - 3.6, 0.7), (-w - 2.6, -d - 2.4, 0.5)):
+        q = near_house(b, x + r4.uniform(-1, 1), z + r4.uniform(-1, 1))
+        if r4.random() < n and not busy.contains(Point(q)) and all(math.hypot(q[0] - a, q[1] - c) > 4.5 for a, c in grown):
+            TR.append((int(r4.choice([1, 1, 1, 0])), *q, r4.uniform(0.65, 1.0), r4.random()))
+            grown.append(q)
+    back = [near_house(b, x, -d - 5.2) for x in np.linspace(-w - 4, w + 4, 5)]
+    if not any(busy.contains(Point(q)) for q in back):
+        HG.append([[round(v, 1) for v in q] for q in back])  # thorn hedge behind the house
+    for _ in range(9):
+        q = near_house(b, r4.uniform(-w - 5, w + 5), -d - r4.uniform(3.2, 7.5))
+        if not busy.contains(Point(q)):
+            BU.append((int(r4.integers(4)), *q, r4.uniform(0.45, 1.0), r4.random()))
+for b in FARMS[::2]:
+    q = near_house(b, r4.uniform(-2, 2), b['d'] / 2 + r4.uniform(2.0, 3.6))
+    HERD.append((str(r4.choice(['woman', 'dada', 'kid', 'man', 'buffalo'])), round(q[0], 1), round(q[1], 1)))
 
 # ---- walls, gates and houses that nearly touch are joined, but never across a lane ----
 LANES = unary_union([RL[r['id']].buffer(r['w'] / 2 + 0.25) for r in R])

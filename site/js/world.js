@@ -690,7 +690,8 @@ export function buildCrops(scene, data, roads, q) {
   const sideM = patch(new THREE.MeshLambertMaterial(A2C), {
     ...base,
     key: 'crop-s',
-    fmap: `float lay_=floor(vT.z+.5); vec4 na=texture2D(uNoise,vec2(vT.x*.043+vW.y*.02,.3+vW.x*.011)),nb=texture2D(uNoise,vec2(vT.x*.21,vW.z*.013)); float vy=vT.y/(.80+.30*na.r); vec4 t_=texture(tCrop,vec3(vT.x,1.-clamp(vy,.004,.996),lay_),-.7); float D=distance(vW,cameraPosition); float near_=vT.w<1.5?smoothstep(8.,18.,D):1.; float a_=t_.a*(1.+min(D*.010,.8))*step(vy,.998); float cv=edge(a_,.42,near_); if(cv<.03) discard; vec3 c_=t_.rgb*(.74+.55*nb.g); c_=mix(c_,c_*vec3(1.12,1.0,.72),na.g*.7); diffuseColor=vec4(c_,cv);`,
+    // leaves and crops that come right up to the camera melt away
+    fmap: `float lay_=floor(vT.z+.5); vec4 na=texture2D(uNoise,vec2(vT.x*.043+vW.y*.02,.3+vW.x*.011)),nb=texture2D(uNoise,vec2(vT.x*.21,vW.z*.013)); float vy=vT.y/(.80+.30*na.r); vec4 t_=texture(tCrop,vec3(vT.x,1.-clamp(vy,.004,.996),lay_),-.7); float D=distance(vW,cameraPosition); float near_=vT.w<1.5?smoothstep(8.,18.,D):1.; float a_=t_.a*(1.+min(D*.010,.8))*step(vy,.998); float cv=edge(a_,.42,near_); cv*=smoothstep(.7,2.4,D); if(cv<.03) discard; vec3 c_=t_.rgb*(.74+.55*nb.g); c_=mix(c_,c_*vec3(1.12,1.0,.72),na.g*.7); diffuseColor=vec4(c_,cv);`,
     fnormal: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);' + LEAFY('.75'),
     flight: 'reflectedLight.indirectDiffuse*=.72+.28*vT.y; reflectedLight.directDiffuse*=.62+.38*vT.y;' + GLOW,
   });
@@ -760,8 +761,9 @@ export function buildCrops(scene, data, roads, q) {
     key: 'tuft',
     vpars: tv,
     vbegin: tb,
-    fpars: `precision highp sampler2DArray; uniform sampler2DArray tCrop; varying vec4 vT; ${EDGE}`,
-    fmap: `vec4 t_=texture(tCrop,vec3(vT.x,1.-clamp(vT.y,.004,.996),floor(vT.z+.5)),-.8); float D=distance(vW,cameraPosition); float ex=abs(vT.x*2.-1.); float cv=edge(t_.a*(1.+min(D*.016,.5))*(1.-smoothstep(.72,1.,ex+.22*(vT.y-.35))),.42,1.); if(cv<.03) discard; diffuseColor=vec4(t_.rgb*(.78+.44*vT.w),cv);`,
+    fpars: `precision highp sampler2DArray; uniform sampler2DArray tCrop; uniform sampler2D uNoise; varying vec4 vT; ${EDGE}`,
+    // every plant gets its own ragged outline, or it looks like cut cardboard
+    fmap: `vec4 t_=texture(tCrop,vec3(vT.x,1.-clamp(vT.y,.004,.996),floor(vT.z+.5)),-.8); float D=distance(vW,cameraPosition); vec2 o_=vT.xy+vT.w*vec2(17.3,9.1); float ex=abs(vT.x*2.-1.); ex+=(texture2D(uNoise,o_*.055).r-.5)*.9+(texture2D(uNoise,o_*.19).g-.5)*.55+.28*smoothstep(.55,1.,vT.y)*ex; float cv=edge(t_.a*(1.+min(D*.016,.5))*(1.-smoothstep(.60,.86,ex+.22*(vT.y-.35))),.42,1.); cv*=smoothstep(.7,2.4,D); if(cv<.03) discard; diffuseColor=vec4(t_.rgb*(.78+.44*vT.w),cv);`,
     fnormal: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);' + LEAFY('.75'),
     flight: 'reflectedLight.indirectDiffuse*=.50+.50*vT.y; reflectedLight.directDiffuse*=.42+.58*vT.y;' + GLOW,
   };
@@ -902,7 +904,7 @@ export function buildPlants(scene, data, meta, leafT, farT, q, roads) {
       vnormal: '',
       vbegin: `vU=uv; vA=aS; { vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vec3 o=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz; vD=distance(o.xz,cameraPosition.xz); transformed+=wind(w.xyz,min(position.y*.16,1.6))+vec3(sin(uTime*3.1+w.x*2.1+w.y*1.7),sin(uTime*2.7+w.z*2.3),0.)*.018; }`,
       fpars: `uniform sampler2D tLeaf; varying vec2 vU; varying float vA,vD; ${EDGE} ${LEAFC}`,
-      fmap: `vec4 t_=texture2D(tLeaf,vU,-.8); vec3 V_=vW-cameraPosition; float D=length(V_); float fc=abs(dot(normalize(cross(dFdx(vW),dFdy(vW))),V_/D)); float cv=edge(t_.a*(1.+min(D*.010,.6)),.42,1.-smoothstep(${(N0 - 3.5).toFixed(1)},${N0.toFixed(1)},vD))*smoothstep(.10,.34,fc); if(cv<.03) discard; diffuseColor=vec4(dusty(t_.rgb)*(.74+.42*vA),cv);`,
+      fmap: `vec4 t_=texture2D(tLeaf,vU,-.8); vec3 V_=vW-cameraPosition; float D=length(V_); float fc=abs(dot(normalize(cross(dFdx(vW),dFdy(vW))),V_/D)); float cv=edge(t_.a*(1.+min(D*.010,.6)),.42,1.-smoothstep(${(N0 - 3.5).toFixed(1)},${N0.toFixed(1)},vD))*smoothstep(.10,.34,fc); cv*=smoothstep(.7,2.4,D); if(cv<.03) discard; diffuseColor=vec4(dusty(t_.rgb)*(.74+.42*vA),cv);`,
       fnormal: 'if(!gl_FrontFacing) normal=-normal;' + LEAFY('.34'),
       flight: 'reflectedLight.indirectDiffuse*=vA; reflectedLight.directDiffuse*=mix(.55,1.,vA);' + GLOW,
     };

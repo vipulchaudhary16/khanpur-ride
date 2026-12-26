@@ -429,7 +429,7 @@ export class Life {
           in: shed,
         });
     });
-    (data.herd || []).forEach(([k, x, y], i) => this.put(k, x, y, rnd(0, 6.28), i % 3 ? 'stand' : 'graze', { s: rnd(0.9, 1.05) }));
+    (data.herd || []).forEach(([k, x, y], i) => this.put(k, x, y, rnd(0, 6.28), i % 3 || !(k === 'cow' || k === 'buffalo') ? 'stand' : 'graze', { s: rnd(0.9, 1.05) }));
     for (const [r, s, k] of [
       ['app', 380, 'cow'],
       ['west', 130, 'cow'],
