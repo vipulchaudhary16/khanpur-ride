@@ -1,4 +1,5 @@
 // Everything that moves by itself: villagers, animals, traffic, birds, flags.
+import { BODY, Contact } from './look.js';
 import { THREE, H, U, patch, depthMat, b64 } from './core.js';
 import { morePoses } from './pose.js';
 const { Vector3: V3, Matrix4, Quaternion, Color } = THREE;
@@ -64,6 +65,7 @@ class Kind {
       this.at[a] = b;
     }
     this.mlo = m.lo;
+    this.name = (top || m).name;
     const q = (top || m).q || b64((top || m).m, Int16Array),
       B = m.bones || 16,
       F = q.length / (B * 12),
@@ -78,18 +80,17 @@ class Kind {
       this.clips[c] = [o, l];
       o += l;
     }
-    const u = { tBone: { value: t } },
+    const u = { tBone: { value: t }, uKind: { value: ['woman', 'panihari'].includes((top || m).name) ? 1 : ['cow', 'buffalo', 'camel', 'goat', 'dog', 'mor'].includes((top || m).name) ? 2 : 0 } },
       h = {
         key: 'crowd',
-        vpars: 'uniform float uTime;' + SKIN,
+        vpars: 'uniform float uTime; varying vec3 vP; varying float vQ;' + SKIN,
         vnormal: SKB + ' objectNormal=normalize(sk_*normal);',
-        vbegin: 'vec3 tc_=aC.a<.5?vec3(1.):aC.a<1.5?iC1:aC.a<2.5?iC2:iC3; vC=pow(aC.rgb/255.,vec3(2.2))*tc_; transformed=sk_*(position*iS)+st_;',
-        fpars: 'varying vec3 vC;',
-        fmap: 'diffuseColor.rgb=vC;',
+        vbegin: 'vec3 tc_=aC.a<.5?vec3(1.):aC.a<1.5?iC1:aC.a<2.5?iC2:iC3; vC=pow(aC.rgb/255.,vec3(2.2))*tc_; vP=position; vQ=aC.a; transformed=sk_*(position*iS)+st_;',
+        ...BODY,
       };
     this.mesh = new THREE.Mesh(g, patch(new THREE.MeshLambertMaterial(), h, u));
     this.mesh.customDepthMaterial = depthMat(
-      { key: 'crowd', vpars: h.vpars.replace('varying vec3 vC;', ''), vbegin: SKB + ' transformed=sk_*(position*iS)+st_;' },
+      { key: 'crowd', vpars: h.vpars.replace(/varying \w+ v[CPQ];/g, ''), vbegin: SKB + ' transformed=sk_*(position*iS)+st_;' },
       u,
     );
     this.mesh.frustumCulled = false;
@@ -115,6 +116,7 @@ class Kind {
     A.iC2.array.set(a.c2, i * 3);
     A.iC3.array.set(a.c3, i * 3);
     A.iS.array[i] = a.s;
+    if (this.feet && a.clip !== 'ride' && a.clip !== 'drive') this.feet.add(this.name, a.x, a.h, a.y, a.ry);
   }
   end() {
     this.g.instanceCount = this.n;
@@ -142,15 +144,16 @@ const CYCLE = {
 
 /* ---------- vehicles ---------- */
 export function vehicleMaterial(env) {
-  const m = new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: 0.42, side: THREE.DoubleSide });
+  const m = new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: 0.8, side: THREE.DoubleSide });
   return patch(m, {
     key: 'veh',
-    vpars: `attribute vec4 aC; attribute vec3 aM; varying vec3 vC,vM; attribute vec3 iT1,iT2; attribute float iL; varying float vL;`,
-    vbegin: 'vC=pow(aC.rgb/255.,vec3(2.2))*(aC.a<.5?vec3(1.):aC.a<1.5?iT1:iT2); vM=aM; vL=iL;',
-    fpars: 'varying vec3 vC,vM; varying float vL;',
-    fmap: 'float ds_=0.; diffuseColor.rgb=vC;',
-    frough: 'roughnessFactor=vM.x/255.;',
-    fmetal: 'metalnessFactor=vM.y/255.;',
+    vpars: `attribute vec4 aC; attribute vec3 aM; varying vec3 vC,vM,vP; attribute vec3 iT1,iT2; attribute float iL; varying float vL;`,
+    vbegin: 'vP=position; vC=pow(aC.rgb/255.,vec3(2.2))*(aC.a<.5?vec3(1.):aC.a<1.5?iT1:iT2); vM=aM; vL=iL;',
+    fpars: 'uniform sampler2D uNoise; varying vec3 vC,vM,vP; varying float vL;',
+    // road dust: thick low down, thin above, with wiped places
+    fmap: `vec2 du_=vec2(vP.z+vP.x*.6,vP.y); float dn_=texture2D(uNoise,du_*.7).r*.6+texture2D(uNoise,du_*2.9).g*.4; float ds_=clamp(smoothstep(.95,.05,vP.y)*(.25+1.1*dn_)*.62+smoothstep(.42,.75,dn_)*.10,0.,.75)*(1.-step(.5,vM.z)); diffuseColor.rgb=mix(vC,vec3(.40,.30,.20),ds_);`,
+    frough: 'roughnessFactor=mix(max(vM.x/255.,.16),.95,min(ds_*1.25,1.));',
+    fmetal: 'metalnessFactor=vM.y/255.*(1.-ds_);',
     femit: 'if(vM.z>.5) totalEmissiveRadiance+=vM.z<1.5?vec3(1.,.93,.78)*vL*3.:vec3(1.,.05,.03)*vL*1.2;',
   });
 }
@@ -238,6 +241,7 @@ class Fleet {
       i = K.n;
     if (i >= 16) return;
     K.n++;
+    this.feet?.add(kind, v.x, v.h, v.y, v.ry);
     const W = WHEEL[kind] || {};
     this.M.compose(this.p.set(v.x, v.h, -v.y), this.Q.setFromEuler(this.E.set(v.pitch || 0, v.ry, v.roll || 0)), this.one);
     for (const n in K.parts) {
@@ -290,6 +294,8 @@ export class Life {
     }
     this.vmat = vehicleMaterial(env);
     this.fleet = new Fleet(scene, models.vehicles, this.vmat, 16);
+    this.feet = this.fleet.feet = new Contact(scene, q.ao ? 0.42 : 0.6);
+    for (const k in this.K) this.K[k].feet = this.Q[k].feet = this.feet;
     this.A = [];
     this.V = [];
     this.data = data;
@@ -795,5 +801,7 @@ export class Life {
       Lo[k].end();
     }
     this.fleet.end();
+    if (me && me.own) this.feet.add(...me.own);
+    this.feet.end();
   }
 }

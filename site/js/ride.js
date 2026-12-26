@@ -1,4 +1,5 @@
 // The rider: scooter, Bullet, tractor or on foot; steering, collisions, cameras and the self-riding tour.
+import { riderMaterial } from './look.js';
 import { THREE, H, U, b64, depth } from './core.js';
 import { vehicleGeo } from './life.js';
 import { onBridge, onMedian, kindAt } from './world.js';
@@ -290,9 +291,9 @@ export class Rider {
     this.look = { x: 0, y: 0, t: 0 };
     this.shake = 0;
     const by = Object.fromEntries(models.vehicles.map(m => [m.name, m])),
-      bm = new THREE.MeshLambertMaterial({ vertexColors: true });
+      bm = riderMaterial(THREE.FrontSide);
     this.bodyMat = bm;
-    this.armMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); // sleeves are open at the top
+    this.armMat = riderMaterial(THREE.DoubleSide); // sleeves are open at the top
     const mk = (g, t1, t2) => {
         const n = g.getAttribute('position').count,
           q = g.clone();

@@ -275,7 +275,15 @@ export function archMaterial() {
       fpars: `precision highp sampler2DArray; uniform sampler2DArray tSurf,tSurfN; uniform sampler2D uNoise; uniform float uGain[24]; uniform vec3 uSkyUp; varying vec4 vC; varying vec2 vL2; varying vec2 vU; vec3 nm_; float ly_;`,
       fmap: `ly_=floor(vL2.x+.5); float l3=min(ly_,23.); vec3 q3=vec3(vU.x,-vU.y,l3); vec4 t_=texture(tSurf,q3),q_=texture(tSurfN,q3); nm_=vec3(q_.rg*2.-1.,1.); vec3 alb=ly_>23.5?vC.rgb:t_.rgb*uGain[int(l3)]*vC.rgb; if(ly_>23.5) nm_=vec3(0.,0.,1.);
       float ns=texture2D(uNoise,vec2(vW.x+vW.y*.6,vW.z-vW.y*.4)*.085).r,n2=texture2D(uNoise,vec2(vW.x-vW.z,vW.y*.35)*.21).g; if(ly_<24.5){ alb*=.86+.26*ns; alb*=1.-.16*smoothstep(.45,.85,n2);
-      float ft=smoothstep(.9,0.,vL2.y+(ns-.5)*.8); alb=mix(alb,vec3(.40,.285,.18)*(.65+.6*n2),ft*.45); }
+      float ft=smoothstep(.9,0.,vL2.y+(ns-.5)*.8); alb=mix(alb,vec3(.40,.285,.18)*(.65+.6*n2),ft*.45);
+      vec3 wn=inverseTransformDirection(normalize(vNormal),viewMatrix); float wa=1.-smoothstep(.3,.6,abs(wn.y)); vec2 aw=vec2(dot(vW.xz,vec2(wn.z,-wn.x)),vW.y);
+      vec4 s1=texture2D(uNoise,aw*vec2(.23,.016)),s2=texture2D(uNoise,aw*vec2(.93,.05)),s3=texture2D(uNoise,aw*.17),s4=texture2D(uNoise,vW.xz*.0065);
+      // rain has run down the walls, and they are damp and dark at the foot
+      float ru=(smoothstep(.50,.78,s1.b)*.55+smoothstep(.55,.80,s2.r)*.45)*wa; alb*=1.-ru*vec3(.26,.29,.34); alb*=1.-wa*.30*smoothstep(.55,.0,vL2.y+(s3.g-.5)*.9);
+      // here and there the plaster has come off and the bricks show
+      if(ly_<1.5&&wa>.5&&vL2.y<8.){ float g=s3.r*.62+texture2D(uNoise,aw*.61).a*.38+.20*smoothstep(1.3,.0,vL2.y)-.05+.30*(s4.g-.5); float of=smoothstep(.785,.793,g),rm=smoothstep(.755,.785,g)*(1.-of); vec3 bu=vec3(aw/1.35,4.); vec3 br=texture(tSurf,bu).rgb*vec3(.82,.80,.80); alb=mix(alb*(1.-.32*rm),br*(.75+.4*n2),of); nm_=mix(nm_,vec3(texture(tSurfN,bu).rg*2.-1.,1.),of); }
+      if(ly_>6.5&&ly_<8.5) alb=mix(alb,vec3(.23,.105,.05)*(.6+.8*n2),smoothstep(.56,.74,s1.r*.5+s3.b*.5)*.6); // rust on tin
+      alb*=1.-(1.-wa)*.22*smoothstep(.45,.75,s3.b); }
       if(ly_>24.5&&ly_<25.5) alb=vec3(.016,.020,.024); diffuseColor.rgb=alb;`,
       fnormal: 'normal=bump(normal,-vViewPosition,vU,vec3(nm_.xy*.9,1.));',
       femit: 'if(ly_>25.5) totalEmissiveRadiance+=vC.rgb*(.08+uDusk*5.); else if(ly_>24.5) totalEmissiveRadiance+=vec3(1.,.50,.17)*uDusk*vC.r*.55;',

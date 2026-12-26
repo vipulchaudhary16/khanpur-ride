@@ -155,12 +155,12 @@ export class Roads {
 
 /* ---------- ground + road material ---------- */
 export function groundMaterial(road, lite) {
-  const fr = `precision highp sampler2DArray; uniform sampler2D tGround,tMask,uNoise; uniform sampler2DArray tSurf,tSurfN; ${road ? 'varying vec4 vR; varying float vLift;' : ''} ${MP} vec3 gN; vec2 gUV; float gRo;
+  const fr = `precision highp sampler2DArray; uniform sampler2D tGround,tMask,uNoise,tTop,tRelief; uniform vec4 uTop; float gAO; uniform sampler2DArray tSurf,tSurfN; ${road ? 'varying vec4 vR; varying float vLift;' : ''} ${MP} vec3 gN; vec2 gUV; float gRo;
     vec3 det(vec2 p,float l,vec3 mean){ vec2 u=p/2.7,v=vec2(p.x*.8-p.y*.6,p.x*.6+p.y*.8)/9.1; vec3 a=texture(tSurf,vec3(u,l)).rgb,b=texture(tSurf,vec3(v,l)).rgb; return mix(a,b,.42)/mean; }`;
-  const fm = `vec2 P=vW.xz; vec2 mp=mapUV(P); vec4 ns=texture2D(uNoise,P*.021),nf=texture2D(uNoise,P*.137); vec3 mac=texture2D(tGround,mp).rgb; float D=distance(vW,cameraPosition);
+  const fm = `vec2 P=vW.xz; vec2 mp=mapUV(P); vec4 ns=texture2D(uNoise,P*.021),nf=texture2D(uNoise,P*.137); vec3 mac=texture2D(tGround,mp).rgb; float D=distance(vW,cameraPosition); float rl_=texture2D(tRelief,mp).r; mac=mix(mac,vec3(.36,.265,.16)*(.85+.3*ns.b),smoothstep(.08,.16,rl_)*smoothstep(-.9,-.25,vW.y+.6)); // the bank is sand, not pond
     float id=floor(texture2D(tMask,mp+(nf.rg-.5)*.0007).r*255.+.5); float l=14.; vec3 mean=vec3(.552,.392,.231); bool crop=(id>.5&&id<5.5)||(id>7.5&&id<8.5); if(crop){ l=15.; mean=vec3(.342,.209,.112); } else if(id>5.5&&id<6.5){ l=17.; mean=vec3(.305,.188,.102); } else if((id>6.5&&id<7.5)||(id>8.5&&id<9.5&&ns.r>.56)){ l=16.; mean=vec3(.413,.314,.162); }
     if(crop) mac=mix(vec3(.335,.225,.135)*(.80+.45*ns.b),mac,smoothstep(16.,44.,D));
-    vec3 dt=det(P,l,mean); vec3 alb=mac*mix(vec3(1.),dt,.92); alb*=.90+.22*nf.b; gUV=P/2.7; gN=texture(tSurfN,vec3(gUV,l)).xyz; gRo=gN.z; gN=vec3(gN.x*2.-1.,1.-gN.y*2.,1.); float bs=1.1;
+    vec3 dt=det(P,l,mean); vec3 alb=mac*mix(vec3(1.),dt,.92); alb*=.90+.22*nf.b; gUV=P/2.7; gN=texture(tSurfN,vec3(gUV,l)).xyz; gRo=gN.z; gN=vec3(gN.x*2.-1.,1.-gN.y*2.,1.); float bs=1.5;
     ${
       road
         ? `{ float k=floor(vR.w+.5),u=vR.x,au=abs(u),hw=vR.z,v=vR.y; if(k<5.5){ float sh=(1.-smoothstep(hw+.5,hw+2.2,au))*smoothstep(.0,.12,vLift+(ns.a-.5)*.05); vec3 sm_=vec3(.505,.355,.212)*(.82+.36*ns.b); alb=mix(alb,sm_*mix(vec3(1.),${lite ? 'dt' : 'det(P,14.,vec3(.552,.392,.231))'},.92)*(.90+.22*nf.b),sh); } float rg=k<.5?.14:k<1.5?.55:k<2.5?.7:k<3.5?.30:1.1; float on=1.-smoothstep(-.16,.16,au-hw+((nf.r-.5)*.9+(ns.g-.5)*.9)*rg); if(k>5.5) on=0.;
@@ -170,11 +170,17 @@ export function groundMaterial(road, lite) {
         if(k<.5){ float w=smoothstep(.22,.50,rf.r+.25); float m=step(dv>.5?abs(au-mid):au,.065)*step(mod(v,9.),3.)+step(abs(au-(hw-.32)),.06); c=mix(c,vec3(.72,.72,.68),m*w*.88); }
         else if(k<1.5) c=mix(c,vec3(.70,.69,.64),step(au,.05)*step(mod(v,9.),3.)*smoothstep(.30,.62,rf.r+.2)*.36); }
       else if(k<3.5){ vec2 q=ru/1.8; c=texture(tSurf,vec3(q,12.)).rgb*(.92+.25*rn.g); bn=texture(tSurfN,vec3(q,12.)).xyz; c=mix(c,sand*(.85+.3*rf.b),clamp(.18+.75*smoothstep(.45,.75,rf.g)*.6+.5*smoothstep(hw-.6,hw+.1,au),0.,.85)); }
-      else { vec2 q=ru/2.6; c=texture(tSurf,vec3(q,14.)).rgb*(k<4.5?1.06:1.)*(.9+.2*rn.g); bn=texture(tSurfN,vec3(q,14.)).xyz; float tr=exp(-pow((au-.74)/.30,2.)); c*=mix(1.,1.10,tr); if(k>4.5){ float gs=(1.-smoothstep(.15,.42,au+(rf.r-.5)*.5)); c=mix(c,vec3(.36,.30,.15)*(.7+.6*rf.g),gs*.55); } bn=mix(bn,vec3(.5,.5,.9),tr*.7); }
+      else { vec2 q=ru/2.6; c=texture(tSurf,vec3(q,14.)).rgb*(k<4.5?1.06:1.)*(.9+.2*rn.g); bn=texture(tSurfN,vec3(q,14.)).xyz; float tr=exp(-pow((au-.74)/.30,2.)); c*=mix(1.,1.10,tr); if(k>4.5){ float gs=(1.-smoothstep(.15,.42,au+(rf.r-.5)*.5)); c=mix(c,vec3(.36,.30,.15)*(.7+.6*rf.g),gs*.55); } bn=mix(bn,vec3(.5,.5,.9),tr*.7);
+        // tyre marks: thin ones of motorbikes that wander, and a tractor's pair with its lugs
+        float nr=1.-smoothstep(9.,42.,D); if(nr>0.){ float fw=max(fwidth(u),.004),tk=0.; for(int i=0;i<4;i++){ float f=float(i); vec4 w=texture2D(uNoise,vec2(v*.0062+f*.37,f*.173+.05)); float o=(w.r-.5)*hw*2.6+(f-1.5)*hw*.34,d=abs(u-o); tk+=(1.-smoothstep(.030,.045+fw,d))*(.55+.45*smoothstep(.3,.7,abs(fract(v*11.+d*16.)-.5)*2.))*smoothstep(.36,.52,w.b)*.8; }
+          float o=(texture2D(uNoise,vec2(v*.0035,.71)).g-.5)*hw*1.2,d=abs(abs(u-o)-.62),tw=1.-smoothstep(.12,.15+fw,d); float lg=smoothstep(.25,.6,abs(fract(v*5.2+d*3.4)-.5)*2.); tk+=tw*(.35+.65*lg)*smoothstep(.40,.58,texture2D(uNoise,vec2(v*.011,.33)).a)*.9; tk*=nr*(.55+.6*rf.b); c*=1.-.30*min(tk,1.); bn.xy=mix(bn.xy,vec2(.5+.18*sign(fract(v*5.2)-.5),.5),min(tk,1.)*.5); } }
       alb=mix(alb,c,on); gN=mix(gN,vec3(bn.x*2.-1.,1.-bn.y*2.,1.),on); gUV=mix(gUV,ru/3.,step(.5,on)); }`
         : ''
     }
-    diffuseColor.rgb=alb; gN.xy*=1.-smoothstep(18.,70.,D);`;
+    { float up=vW.y-(${WATER_Y.toFixed(2)})+(nf.r-.5)*.12; if(up<.45){ float we=step(.02,rl_)*(1.-smoothstep(.02,.34,up)); alb*=1.-we*vec3(.42,.45,.49); gN.xy*=1.-.6*we; } } // wet sand at the water's edge
+    diffuseColor.rgb=alb; gN.xy*=1.-smoothstep(18.,70.,D);
+    // shade beside walls and under roofs, from a picture of the village seen from above
+    gAO=1.; if(uTop.w>0.){ vec2 tp=vec2(P.x-uTop.x,uTop.y-P.y)*uTop.z; float ed=max(abs(tp.x-.5),abs(tp.y-.5)); if(ed<.5) gAO=1.-(textureLod(tTop,tp,uTop.w-.4).r*.34+textureLod(tTop,tp,uTop.w+1.2).r*.36)*(1.-smoothstep(.42,.5,ed)); }`;
   const h = {
     key: road ? 'road' : 'land',
     vpars: road ? 'attribute vec4 aR; varying vec4 vR; varying float vLift;' + HG : '',
@@ -184,6 +190,7 @@ export function groundMaterial(road, lite) {
     fnormal:
       (road ? 'if(vR.w<5.5) normal=normalize(mix((viewMatrix*vec4(0.,1.,0.,0.)).xyz,normal,smoothstep(.0,.16,vLift)));' : '') +
       'normal=bump(normal,-vViewPosition,vW.xz,vec3(gN.xy*bs,1.));',
+    flight: 'reflectedLight.indirectDiffuse*=gAO; reflectedLight.directDiffuse*=mix(1.,gAO,.25);',
     fend: road
       ? 'if(vR.w<2.5){ vec3 V_=normalize(vW-cameraPosition),R_=reflect(V_,vec3(0.,1.,0.)); float g_=pow(max(dot(R_,uSun),0.),18.)*.35*(1.-uDusk); gl_FragColor.rgb+=hazeCol(uSun)*g_*.16*pow(1.-max(-V_.y,0.),6.); }'
       : '',
@@ -471,37 +478,70 @@ export function buildRoads(scene, roads, canals, lite) {
   return { mat, lining: M, water: wg, parts };
 }
 
-export function waterMaterial() {
+export function waterMaterial(pond) {
   return new THREE.ShaderMaterial({
     uniforms: { ...U, uFlow: { value: new THREE.Vector2(0.02, 0.05) }, uDeep: { value: new Color(0.055, 0.085, 0.07) } },
     fog: false,
+    defines: pond ? { POND: 1 } : {},
+    transparent: !!pond, // thin water at the shore lets the sand show through
     side: THREE.DoubleSide,
     vertexShader: 'varying vec3 vW; void main(){ vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }',
-    fragmentShader: `varying vec3 vW; uniform sampler2D uNoise; uniform vec2 uFlow; uniform vec3 uDeep,uSkyUp; ${HAZE}
+    fragmentShader: `varying vec3 vW; uniform sampler2D uNoise,tMirror; uniform mat4 uMirM; uniform float uMirOn; uniform vec2 uFlow; uniform vec3 uDeep,uSkyUp; ${HAZE} ${HG}
     void main(){ vec2 p=vW.xz; vec3 V=vW-cameraPosition; float D=length(V); V/=D; vec2 f=uFlow*uTime; vec2 a=texture2D(uNoise,p*.09+f).rg-.5,b=texture2D(uNoise,p*.31-f*1.7).gb-.5,c=texture2D(uNoise,p*1.1+f*2.3).br-.5; vec2 g=(a*.5+b*.35+c*.25)*mix(.30,.06,smoothstep(10.,220.,D)); vec3 N=normalize(vec3(g.x,1.,g.y)); float nv=max(dot(-V,N),0.); float F=.03+.97*pow(1.-nv,5.); vec3 R=reflect(V,N); R.y=abs(R.y);
-      vec3 sky=mix(hazeCol(R),uSkyUp,smoothstep(0.,.75,R.y)); vec3 col=mix(uDeep*(uFog[0]+uSkyUp)*1.6,sky,clamp(F+.06,0.,1.)); float s=max(dot(R,uSun),0.); col+=hazeCol(uSun)*(pow(s,420.)*6.+pow(s,60.)*.25)*(1.-uDusk*.8);
-      gl_FragColor=vec4(applyHaze(col,vW),1.);
+      vec3 sky=mix(hazeCol(R),uSkyUp,smoothstep(0.,.75,R.y)); vec3 dp=uDeep*(uFog[0]+uSkyUp)*1.6;
+      #ifdef POND
+      float wd=${WATER_Y.toFixed(2)}-H_(p); float sh=1.-smoothstep(.0,.75,wd+(b.x+c.x)*.25); dp=mix(dp,vec3(.27,.19,.105)*(uFog[0]*.8+uSkyUp*.5+hazeCol(uSun)*.25),sh*.8);
+      if(uMirOn>.5){ vec4 q=uMirM*vec4(vW,1.); vec2 u=q.xy/q.w; vec3 r=(viewMatrix*vec4(g.x,0.,g.y,0.)).xyz; vec2 o=vec2(r.x*.05,r.z*.11+r.x*.03); sky=texture2D(tMirror,clamp(u+o,.002,.998)).rgb*.6+texture2D(tMirror,clamp(u+o*1.9+vec2(0.,.004),.002,.998)).rgb*.4; F=max(F,.05)*1.12; }
+      else { float az=atan(R.x,R.z),tl=texture2D(uNoise,vec2(az*1.9,.37)).r*.6+texture2D(uNoise,vec2(az*7.,.61)).g*.4; sky=mix(sky,hazeCol(R)*vec3(.30,.36,.25),(1.-smoothstep(.2,1.,R.y/(.035+.10*tl)))*.62); }
+      F*=1.-.35*sh;
+      #endif
+      vec3 col=mix(dp,sky,clamp(F+.06,0.,1.)); float s=max(dot(R,uSun),0.); col+=hazeCol(uSun)*(pow(s,420.)*6.+pow(s,60.)*.25)*(1.-uDusk*.8);
+      float al=1.;
+      #ifdef POND
+      al=smoothstep(-.02,.22,wd+(c.x+b.y)*.10);
+      #endif
+      gl_FragColor=vec4(applyHaze(col,vW),al);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
+  });
+}
+// the same outline, d metres further out
+function wider(P, d) {
+  const n = P.length,
+    turn = Math.sign(P.reduce((s, p, i) => s + p[0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * p[1], 0));
+  return P.map((p, i) => {
+    const a = P[(i + n - 1) % n],
+      b = P[(i + 1) % n],
+      u = [p[1] - a[1], a[0] - p[0]],
+      v = [b[1] - p[1], p[0] - b[0]],
+      lu = Math.hypot(...u) || 1,
+      lv = Math.hypot(...v) || 1,
+      m = [u[0] / lu + v[0] / lv, u[1] / lu + v[1] / lv],
+      k = (turn * d * 2) / Math.max(m[0] * m[0] + m[1] * m[1], 1.2);
+    return [p[0] + m[0] * k, p[1] + m[1] * k];
   });
 }
 export function buildWater(scene, data, canalGeo) {
   const mat = waterMaterial(),
     m = new THREE.Mesh(canalGeo, mat);
   scene.add(m);
-  const still = waterMaterial();
+  const ponds = [];
+  const still = waterMaterial(true);
   still.uniforms.uTime = U.uTime;
   still.uniforms.uFlow = { value: new THREE.Vector2(0.004, 0.006) };
   still.uniforms.uDeep = { value: new Color(0.075, 0.085, 0.05) };
   for (const { p: P } of data.waters) {
-    const s = new THREE.Shape(P.map(p => new THREE.Vector2(p[0], p[1]))),
+    const s = new THREE.Shape(wider(P, 6).map(p => new THREE.Vector2(p[0], p[1]))), // the sheet runs on under the bank
       g = new THREE.ShapeGeometry(s);
     g.rotateX(-Math.PI / 2);
     const q = new THREE.Mesh(g, still);
     q.position.y = WATER_Y;
+    q.updateMatrixWorld();
     scene.add(q);
+    ponds.push(q);
   }
+  return ponds;
 }
 
 /* ---------- plants: shared look ---------- */
@@ -1019,7 +1059,7 @@ export function buildGlow(scene, lamps, roads) {
       uniforms: U,
       vertexShader: 'varying vec2 vP; void main(){ vP=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
       fragmentShader: fs(
-        'float t=(vP.y+1.)*.5; float w=mix(.16,.62,sqrt(t)); float x=vP.x/w; float a=exp(-x*x*1.6)*smoothstep(0.,.34,t)*pow(max(1.-t,0.),1.3); gl_FragColor=vec4(vec3(1.,.90,.70)*a*uDusk*.40,1.);\n',
+        'float t=clamp((vP.y+1.)*.5,0.,1.); float w=mix(.16,.62,sqrt(t)); float x=vP.x/w; float a=exp(-x*x*1.6)*smoothstep(0.,.34,t)*pow(max(1.-t,0.),1.3); gl_FragColor=vec4(vec3(1.,.90,.70)*a*uDusk*.40,1.);\n',
       ),
     }),
   );

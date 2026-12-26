@@ -1,11 +1,12 @@
 // Starts everything, runs the frame loop and wires up the buttons.
-import { THREE, U, EXT, H, img, json, layers, withAlpha, picture, noiseTexture, setRelief, progress, Sky, patch } from './core.js';
+import { THREE, U, EXT, H, img, json, layers, withAlpha, picture, noiseTexture, setRelief, progress, Sky, patch, FX } from './core.js';
 import { buildVillage, archMaterial, Mesher, L } from './build.js';
-import { Roads, buildLand, buildRoads, buildWater, buildCrops, buildPlants, buildPoles, buildGlow } from './world.js';
+import { HG, Roads, buildLand, buildRoads, buildWater, buildCrops, buildPlants, buildPoles, buildGlow } from './world.js';
 import { Life } from './life.js';
 import { Rider, Solids, SPEC } from './ride.js';
 import { Foot } from './foot.js';
 import { Sound } from './sound.js';
+import { ORDER, LEVELS, probe, choose, Wide, Mirror, Post, room, stones } from './look.js';
 
 const $ = i => document.getElementById(i),
   Q = new URLSearchParams(location.search),
@@ -25,55 +26,47 @@ const store = {
     } catch {}
   },
 };
-const LOW = {
-    dpr: 1.25,
-    shadow: 1024,
-    span: 38,
-    tufts: 54,
-    tuftSpan: 42,
-    treeNear: 46,
-    treeMax: 20,
-    treeFar: 1100,
-    lifeRange: 110,
-    crowdNear: 15,
-    fine: 55,
-    parkRange: 60,
-  },
-  HIGH = {
-    dpr: 1.75,
-    shadow: 2048,
-    span: 52,
-    tufts: 76,
-    tuftSpan: 54,
-    treeNear: 60,
-    treeMax: 40,
-    treeFar: 1500,
-    lifeRange: 170,
-    crowdNear: 26,
-    fine: 95,
-    parkRange: 150,
-  };
-const best = store.get('best', !touch),
-  q = best ? HIGH : LOW;
+// picture quality: chosen in settings, or by itself from what this device can do
+const LV = { pick: 'auto', now: 'low' },
+  q = {};
+function level() {
+  const w = Q.get('q') || store.get('level', 'auto');
+  if (ORDER.includes(w)) {
+    LV.pick = LV.now = w;
+  } else {
+    const old = store.get('auto', null),
+      me = [navigator.userAgent.length, Math.max(screen.width, screen.height), devicePixelRatio].join();
+    if (old && old.me === me && ORDER.includes(old.k) && Date.now() - old.t < 30 * 864e5) LV.now = old.k;
+    else {
+      LV.probe = probe();
+      LV.now = choose(LV.probe, touch);
+      store.set('auto', { k: LV.now, me, t: Date.now() });
+    }
+  }
+  Object.assign(q, LEVELS[LV.now]);
+  FX.far = q.far > 0;
+}
 let W = {};
 
 async function boot() {
+  level();
   progress.total = 22;
   progress.cb = p => {
     $('bar').style.width = 6 + p * 80 + '%';
   };
   const T = n => img('./tex/' + n),
+    B = n => T((q.small ? 's/' : '') + n), // big pictures: weak phones load them at half size
     D = n => json('./data/' + n + '.json');
   const [surf, surfN, crop, cropA, leaf, leafA, far, farA, ground, mask, relief, sky, signs, village, plants, models, skyD, rects] = await Promise.all([
-    T('surf.webp'),
-    T('surf_n.webp'),
-    T('crop.webp'),
-    T('crop_a.webp'),
-    T('leaf.webp'),
-    T('leaf_a.webp'),
+    B('surf.webp'),
+    B('surf_n.webp'),
+    B('crop.webp'),
+    B('crop_a.webp'),
+    B('leaf.webp'),
+    B('leaf_a.webp'),
     T('far.webp'),
     T('far_a.webp'),
-    T('ground.webp'),
+    B('ground.webp'),
     T('mask.png'),
     T('relief.png'),
     T('sky.webp'),
@@ -90,16 +83,17 @@ async function boot() {
     await breathe();
   };
   await stage('Laying out the roads', 88);
-  const R = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+  const R = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !q.post, powerPreference: 'high-performance' });
   R.outputColorSpace = THREE.SRGBColorSpace;
-  R.toneMapping = THREE.ACESFilmicToneMapping;
+  R.toneMapping = THREE.CustomToneMapping; // see core.js
   R.toneMappingExposure = 1.0;
   R.shadowMap.enabled = q.shadow > 0;
   R.shadowMap.type = THREE.PCFSoftShadowMap;
   R.info.autoReset = true;
   const scene = new THREE.Scene(),
     cam = new THREE.PerspectiveCamera(60, 1, 0.12, 9000),
-    an = Math.min(best ? 8 : 4, R.capabilities.getMaxAnisotropy());
+    an = Math.min(q.aniso, R.capabilities.getMaxAnisotropy()),
+    F = q.small ? 256 : 512;
   U.uNoise.value = noiseTexture();
   U.tGround.value = picture(ground, { wrap: THREE.MirroredRepeatWrapping, aniso: an });
   const mk = picture(mask);
@@ -108,18 +102,18 @@ async function boot() {
   mk.generateMipmaps = false;
   U.tMask.value = mk;
   setRelief(relief);
-  U.tSurf.value = layers(surf, 24, 512);
-  U.tSurfN.value = layers(surfN, 24, best ? 512 : 256, null, false, 512);
-  U.tCrop.value = layers(crop, 12, 512, cropA);
+  U.tSurf.value = layers(surf, 24, F);
+  U.tSurfN.value = layers(surfN, 24, q.normals, null, false, F);
+  U.tCrop.value = layers(crop, 12, F, cropA);
   U.tSurf.value.anisotropy = an;
-  U.tSurfN.value.anisotropy = U.tCrop.value.anisotropy = best ? an : 1;
+  U.tSurfN.value.anisotropy = U.tCrop.value.anisotropy = q.post ? an : 1;
   await breathe();
   const skyT = picture(sky),
     S = new Sky(scene, skyD, skyT, q.shadow),
     roads = new Roads(village.roads),
-    land = buildLand(scene, !best, village.waters),
-    rb = buildRoads(scene, roads, village.canals, !best);
-  buildWater(scene, village, rb.water);
+    land = buildLand(scene, !q.post, village.waters),
+    rb = buildRoads(scene, roads, village.canals, !q.post);
+  const ponds = buildWater(scene, village, rb.water);
   await stage('Building the houses', 91);
   const V = buildVillage(village, rects);
   await breathe();
@@ -175,6 +169,7 @@ async function boot() {
     farT = withAlpha(far, farA);
   leafT.anisotropy = farT.anisotropy = an;
   await breathe();
+  stones(scene, q, HG);
   const pl = buildPlants(scene, village, plants, leafT, farT, q, roads);
   await stage('Waking everyone up', 97);
   const env = environment(R, S),
@@ -204,6 +199,7 @@ async function boot() {
     play: false,
     q,
     scale: 1,
+    LV,
   };
   W.foot = new Foot(scene, { homes: village.b, ride, life, roads, solids, sound, places: W.places, feet: V.feet, crowd: models.crowd, stopFor, say });
   W.foot.changed = shown;
@@ -213,6 +209,17 @@ async function boot() {
   if (gb) sound.rung = d => W.foot.ring(gb, d, { x: gb.x - 1, y: -gb.z });
   window.KH = W;
   W.beam = buildGlow(scene, lamps, roads);
+  {
+    const walls = [];
+    scene.traverse(o => {
+      if (o.name === 'arch') walls.push(o.geometry);
+      if (['arch', 'land', 'far', 'leaf', 'trunk'].includes(o.name) || o === S.dome || o.isLight) o.layers.enable(1); // seen in the water
+    });
+    W.wide = new Wide(R, walls, q.far, q.top);
+    if (q.post) W.post = new Post(R, q);
+    if (q.mirror) W.mirror = new Mirror(R, scene, ponds, q.mirror);
+  }
+  W.draw = draw;
   ui();
   resize();
   addEventListener('resize', resize);
@@ -265,8 +272,8 @@ async function boot() {
     const l = store.get('lost', 0);
     store.set('lost', Date.now());
     if (Date.now() - l > 60000) W.again();
-    else if (best) {
-      store.set('best', false);
+    else if (LV.now !== 'low') {
+      less(true);
       W.again();
     } else say('ફરી ખોલો', 'This phone ran short of memory. Close other apps and open the page again.', 60);
   });
@@ -548,6 +555,7 @@ export function step(dt) {
     road: ride.road,
     lat: ride.latr,
     park: ride.park,
+    own: ride.mode === 'walk' ? ride.park && [ride.park.m, ride.park.x, ride.park.h, ride.park.y, ride.park.ry] : [ride.mode, ride.x, ride.h, ride.y, ride.ry],
     avatar: W.play || W.still ? ride.avatar : null,
   });
   if (cam.position.y > 80) pl.update(1e6, 1e6); // from high above the simple trees do
@@ -563,6 +571,16 @@ export function step(dt) {
   else S.follow(new THREE.Vector3(cam.position.x + d.x * q.span * 0.55, ride.h, cam.position.z + d.z * q.span * 0.55), q.span);
   pl.shade.material.uniforms.uK.value = Math.min(1, S.sun.intensity / 2) * (1 - U.uDusk.value * 0.8);
 }
+// everything that goes into one picture
+function draw() {
+  const { R, scene, cam, S, wide, mirror, post } = W;
+  cam.updateMatrixWorld();
+  wide.update(cam.position, S.dir);
+  if (mirror && !LV.plain) mirror.update(cam);
+  else U.uMirOn.value = 0;
+  if (post) post.draw(scene, cam, S, LV.plain);
+  else R.render(scene, cam);
+}
 function loop(t) {
   const raw = Math.min((t - last) / 1000, 0.25),
     dt = Math.min(raw, 0.05);
@@ -570,18 +588,46 @@ function loop(t) {
   if (document.hidden || W.R.getContext().isContextLost()) return;
   W.clock && tickClock(dt);
   step(dt);
-  if (!best) {
-    W.R.shadowMap.autoUpdate = false;
-    W.R.shadowMap.needsUpdate = fc % 2 === 0;
-  }
-  W.R.render(W.scene, W.cam);
+  W.R.shadowMap.autoUpdate = q.skip < 2;
+  if (q.skip > 1) W.R.shadowMap.needsUpdate = fc % 2 === 0;
+  draw();
   hud(dt);
   W.sound.update(W.ride, W.life, U.uDusk.value, W.places, W.play);
   ft += (raw * 1000 - ft) * 0.06;
   if (++fc % 50 === 0 && fc > 140) tune();
+  if (!LV.seen) {
+    LV.seen = t;
+  } else if (LV.seen > 0 && (fc > 80 || (fc > 5 && t - LV.seen > 2500))) {
+    LV.seen = -1;
+    if (!W.play) gauge();
+  }
 }
+// once, behind the first screen: how long does a real picture take here? Then lower the load at once if it is too much,
+// or remember that this device could do the next level up
+function gauge() {
+  const g = W.R.getContext(),
+    px = new Uint8Array(4),
+    run = n => {
+      const t = performance.now();
+      for (let i = 0; i < n; i++) draw();
+      g.readPixels(0, 0, 1, 1, g.RGBA, g.UNSIGNED_BYTE, px);
+      return (performance.now() - t) / n;
+    };
+  let ms = run(1);
+  if (ms < 45) ms = Math.min(run(4), run(4));
+  LV.ms = ms;
+  if (LV.pick !== 'auto') return;
+  if (ms > 18) {
+    if (q.post) LV.plain = true;
+    W.scale = Math.min(1, Math.max(least(), Math.sqrt(14 / ms)));
+    resize();
+    less();
+  } else if (room(LV.now, ms, W.scale, touch)) store.set('auto', { ...store.get('auto', {}), k: ORDER[ORDER.indexOf(LV.now) + 1], t: Date.now() });
+}
+const least = () => (q.post ? 0.66 : 0.56);
 // draws fewer pixels when the phone cannot keep up, and goes back if that did not help
-let was = 0;
+let was = 0,
+  tired = 0;
 function tune() {
   if (was) {
     if (ft > was * 0.94) {
@@ -590,22 +636,36 @@ function tune() {
         was = 0;
         fc = -1e9;
         resize();
+        less();
         return;
       }
     } else slow = 0;
   }
-  if (ft > 24 && W.scale > 0.56) {
+  if (ft > 24 && W.scale > least()) {
+    if (q.post && !LV.plain && W.scale < 0.9 && LV.pick === 'auto') {
+      LV.plain = true; // the glow, soft corners and reflections go first
+      less();
+      return;
+    }
     was = ft;
     W.scale *= 0.85;
     resize();
   } else {
     was = 0;
+    if (ft > 25 && ++tired === 3) less(); // still slow: one level lower next time
     if (ft < 17.4 && W.scale < 1 && W.ups !== 3) {
       W.ups = (W.ups || 0) + 1;
       W.scale = Math.min(1, W.scale * 1.08);
       resize();
     }
   }
+}
+// one level lower from the next visit on; `any` = also when the level was chosen by hand
+function less(any) {
+  const k = ORDER[ORDER.indexOf(LV.now) - 1];
+  if (!k) return;
+  if (LV.pick === 'auto') store.set('auto', { ...store.get('auto', {}), k, t: Date.now() });
+  else if (any) store.set('level', k);
 }
 function orbit(dt, portrait) {
   // slow look around the square behind the title
@@ -627,6 +687,9 @@ function resize() {
     c = W.cam;
   W.R.setPixelRatio(Math.min(devicePixelRatio || 1, q.dpr) * W.scale);
   W.R.setSize(w, h, false);
+  const b = W.R.getDrawingBufferSize(new THREE.Vector2());
+  if (W.post) W.post.size(b.x, b.y);
+  if (W.mirror) W.mirror.size(b.x, b.y);
   c.aspect = w / h;
   c.updateProjectionMatrix();
 }
@@ -1175,11 +1238,16 @@ function ui() {
     };
   $('snd').onchange = e => quiet(e.target.checked);
   quiet(!store.get('snd', true));
-  $('best').checked = best;
-  $('best').onchange = e => {
-    store.set('best', e.target.checked);
-    W.again();
-  };
+  const name = k => k[0].toUpperCase() + k.slice(1);
+  for (const b of document.querySelectorAll('[data-q]')) {
+    b.setAttribute('aria-pressed', b.dataset.q === LV.pick);
+    b.onclick = () => {
+      if (b.dataset.q === LV.pick) return;
+      store.set('level', b.dataset.q);
+      W.again();
+    };
+  }
+  $('qNow').textContent = LV.pick === 'auto' ? `Auto picked ${name(LV.now)} for this device` : LV.now === 'ultra' ? 'Ultra needs a strong computer' : '';
   const full = document.documentElement.requestFullscreen;
   if (full && document.fullscreenEnabled)
     $('full').onclick = () => {

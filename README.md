@@ -4,7 +4,7 @@ A 3D ride through Khanpur, near Tharad, Gujarat. Go by scooter, Bullet, tractor 
 
 It is plain HTML and JavaScript, so there is nothing to install or build.
 
-- `site/` is the website, and the only folder that gets uploaded (10 MB).
+- `site/` is the website, and the only folder that gets uploaded (11 MB).
 - `map/` has the scripts that lay out the village. You need it only to move houses, lanes or signboards.
 
 ## What you can do
@@ -85,6 +85,7 @@ Copy everything inside `site/` to the web folder. Turn on HTTPS, and gzip for `.
 
 ## Good to know
 
+- **Picture quality:** Auto looks at the device and picks Low, Medium, High or Ultra, then checks the real speed and changes if needed. You can choose one yourself in settings. Low also downloads less.
 - **Sound:** the speaker button mutes everything, and the page remembers it. On a computer, press N.
 - **Full screen on a phone:** open the site, then choose "Add to Home Screen" in the browser menu.
 - **What is real:** the highway, the village road, the Tharad–Nagla road, both canals, the expressway and the talav's shape. Lanes, landmarks and the main street are placed by eye from photos and street views. Most other houses, the fields and trees, the insides of the temples and the tank's stair are guesses. The page says so under settings.
