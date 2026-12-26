@@ -29,7 +29,7 @@ const BELLS = ['shenal', 'goga', 'sikotar', 'hanuman', 'shiv', 'sachiyar', 'cham
 
 export class Talk {
   constructor(sound, ride, say) {
-    Object.assign(this, { sound, ride, say, on: true, list: {}, buf: {}, q: [], now: null, said: {}, bells: 0, rest: 0 });
+    Object.assign(this, { sound, ride, say, on: true, folk: true, list: {}, buf: {}, q: [], now: null, said: {}, bells: 0, rest: 0 });
     this.ready = fetch('./voice/list.json')
       .then(r => r.json())
       .then(l => (this.list = l))
@@ -106,7 +106,7 @@ export class Talk {
   // someone in the village speaks; calling for a lift waits until nobody else talks
   person(a, id, wait) {
     const who = a.k;
-    if (!this.able || !this.has(who, id)) return false;
+    if (!this.folk || !this.able || !this.has(who, id)) return false;
     if (wait && (this.now || this.q.length)) return false;
     const n = this.now;
     if (n) {

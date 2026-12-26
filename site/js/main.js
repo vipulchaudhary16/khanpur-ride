@@ -1508,6 +1508,13 @@ function ui() {
     store.set('guide', W.talk.on);
     if (!W.talk.on) W.talk.stop();
   };
+  // the voices of people: what they say still shows as words
+  W.talk.folk = $('folk').checked = store.get('folk', true);
+  $('folk').onchange = e => {
+    W.talk.folk = e.target.checked;
+    store.set('folk', W.talk.folk);
+    if (!W.talk.folk && W.talk.now && W.talk.now.at) W.talk.hush();
+  };
   $('tell').onclick = () => {
     sheet(null);
     if (!W.talk.on) $('guide').click();
