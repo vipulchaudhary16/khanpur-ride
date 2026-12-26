@@ -14,6 +14,7 @@ It is plain HTML and JavaScript, so there is nothing to install or build.
 - **Get down:** press "Get down" when slow, walk anywhere, then come back and press "Get on". The small map shows where the vehicle stands.
 - **Temples:** walk up the steps and in, and ring the bell.
 - **Water tank:** stop near it and press "Climb the tank". On the roof, "Top view" shows the whole village from above: drag to turn, pinch or scroll to come closer.
+- **Time of day:** in settings, under Picture, press "Now" to ride at the time it is in Khanpur this minute, or choose morning, noon, evening or night. At night there are stars, a moon, street lamps and your headlight.
 - **Give a lift:** stop beside a person with a raised hand (white dots on the small map), then take them where they ask. "Ride for me" goes there by itself.
 
 On a computer, E does the yellow button and F gets down or on.

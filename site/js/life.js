@@ -661,7 +661,8 @@ export class Life {
     }
     this.fleet.begin();
     this.near.length = 0;
-    const lamp = U.uDusk.value;
+    const lamp = U.uDusk.value,
+      late = U.uNight.value.w > 0.95;
     for (const a of this.A) {
       if (a.road) {
         const d0 = Math.abs(a.x - eye.x) + Math.abs(a.y - eye.y);
@@ -706,6 +707,7 @@ export class Life {
         a.h = this.roads.ground(a.x, a.y).y;
       }
       const d = Math.hypot(a.x - eye.x, a.y - eye.y);
+      if (late && (a.run || a.k === 'kid' || a.k === 'panihari' || (a.road && !a.tag && a.wob % 0.3 > 0.1))) continue; // at home for the night
       if (d < R2) {
         show(a, d);
         if (d < 26) this.near.push(a);

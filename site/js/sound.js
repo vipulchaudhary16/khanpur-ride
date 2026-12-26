@@ -3,6 +3,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 export class Sound {
   constructor() {
     this.on = true;
+    this.vol = 1;
     this.t = 0;
   }
   start() {
@@ -17,7 +18,7 @@ export class Sound {
     const c = (this.c = new A());
     c.resume();
     this.out = c.createGain();
-    this.out.gain.value = this.on ? 0.9 : 0;
+    this.out.gain.value = this.on ? 0.9 * this.vol : 0;
     const k = c.createDynamicsCompressor();
     k.threshold.value = -16;
     this.out.connect(k);
@@ -513,7 +514,7 @@ export class Sound {
     clearTimeout(this.off);
     if (on) {
       if (this.want) this.start();
-      if (this.c) this.set(this.out.gain, 0.9, 0.05);
+      if (this.c) this.set(this.out.gain, 0.9 * this.vol, 0.05);
     } else if (this.c) {
       this.set(this.out.gain, 0, 0.03);
       this.off = setTimeout(() => this.c.suspend(), 250);

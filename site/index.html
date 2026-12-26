@@ -47,6 +47,7 @@
         --soil: #26120a;
         --cream: #fff3dc;
         --panel: rgba(38, 18, 10, 0.74);
+        --glass: rgba(24, 12, 6, 0.42);
         --line: rgba(255, 243, 220, 0.22);
         color-scheme: dark;
       }
@@ -156,6 +157,25 @@
     <canvas id="view" aria-label="3D view of Khanpur village"></canvas>
 
     <style>
+      /* the toran over the door: marigold, brick and green flags with little mirrors, hung for guests */
+      .toran {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 58px;
+        pointer-events: none;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='156' height='58'%3E%3Cg stroke='%2326120a' stroke-opacity='.35'%3E%3Cpath d='M0 7h52L26 50z' fill='%23ffb31a'/%3E%3Cpath d='M52 7h52L78 50z' fill='%23b5452c'/%3E%3Cpath d='M104 7h52l-26 43z' fill='%23146b52'/%3E%3C/g%3E%3Cg fill='none' stroke='%23fff3dc' stroke-width='1.4' stroke-dasharray='1.5 3.5' stroke-linecap='round'%3E%3Cpath d='M6 11h40L26 43z'/%3E%3Cpath d='M58 11h40L78 43z'/%3E%3Cpath d='M110 11h40l-20 32z'/%3E%3C/g%3E%3Cg fill='%23f4fbff' stroke='%23fff3dc' stroke-width='2'%3E%3Ccircle cx='26' cy='21' r='4.4'/%3E%3Ccircle cx='78' cy='21' r='4.4'/%3E%3Ccircle cx='130' cy='21' r='4.4'/%3E%3C/g%3E%3Cg fill='%23ffb31a'%3E%3Ccircle cx='26' cy='53' r='3'/%3E%3Ccircle cx='78' cy='53' r='3'/%3E%3Ccircle cx='130' cy='53' r='3'/%3E%3C/g%3E%3Cpath d='M0 0h156v7H0z' fill='%236d1f2b'/%3E%3Cpath d='M0 3.500h156' stroke='%23ffb31a' stroke-width='2' stroke-dasharray='4 4'/%3E%3C/svg%3E")
+          50% 0 / 156px 58px repeat-x;
+        filter: drop-shadow(0 4px 6px rgba(20, 8, 2, 0.45));
+        transform-origin: 50% 0;
+        animation: hang 1.1s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+      }
+      @keyframes hang {
+        from {
+          transform: scaleY(0);
+        }
+      }
       #load {
         position: fixed;
         inset: 0;
@@ -177,7 +197,7 @@
         margin: 0;
         font-size: 17px;
       }
-      #load i {
+      #load > i {
         display: block;
         height: 8px;
         border-radius: 9px;
@@ -195,12 +215,59 @@
       }
     </style>
     <section id="load">
+      <div class="toran"></div>
       <b>ખાનપુર</b>
       <p id="say" role="status">Getting the village ready</p>
       <i><span id="bar"></span></i>
     </section>
 
     <style>
+      /* pictures to choose from: vehicles and riders */
+      .pics {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        gap: 8px;
+      }
+      .pics button {
+        position: relative;
+        height: 78px;
+        border-radius: 16px;
+        background: rgba(24, 12, 6, 0.42);
+        border: 2px solid rgba(255, 243, 220, 0.16);
+        overflow: hidden;
+        transition:
+          background 0.2s,
+          border-color 0.2s;
+      }
+      .pics img {
+        position: absolute;
+        inset: 5px 4px;
+        width: calc(100% - 8px);
+        height: calc(100% - 10px);
+        object-fit: contain;
+        filter: drop-shadow(0 3px 4px rgba(20, 8, 2, 0.5));
+        transition: transform 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+        pointer-events: none;
+      }
+      .pics [data-w] img {
+        inset: 4px 0 0;
+        width: 100%;
+        height: calc(100% - 4px);
+        object-fit: cover;
+        object-position: 50% 0;
+      }
+      .sheet .pics button {
+        background: rgba(255, 243, 220, 0.13);
+      }
+      .pics button[aria-pressed="true"],
+      .sheet .pics button[aria-pressed="true"] {
+        background: radial-gradient(circle at 50% 35%, #fff3dc, #f3cd84);
+        border-color: var(--sun);
+      }
+      .pics button[aria-pressed="true"] img {
+        transform: scale(1.07);
+      }
       #intro {
         position: fixed;
         inset: 0;
@@ -208,19 +275,37 @@
         display: flex;
         flex-direction: column;
         justify-content: flex-end;
-        padding: 24px 20px max(24px, 4vh);
-        background: linear-gradient(rgba(38, 18, 10, 0.3), rgba(38, 18, 10, 0) 26%, rgba(38, 18, 10, 0) 42%, rgba(38, 18, 10, 0.86) 82%);
+        padding: 24px 18px max(22px, 3vh);
+        background: linear-gradient(rgba(38, 18, 10, 0.3), rgba(38, 18, 10, 0) 26%, rgba(38, 18, 10, 0) 44%, rgba(38, 18, 10, 0.88) 84%);
       }
       #intro .in {
         display: grid;
-        gap: 14px;
+        gap: 12px;
         width: 100%;
-        max-width: 460px;
+        max-width: 440px;
+      }
+      #intro .in > * {
+        animation: rise 0.6s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+      }
+      #intro .in > :nth-child(2) {
+        animation-delay: 0.07s;
+      }
+      #intro .in > :nth-child(3) {
+        animation-delay: 0.14s;
+      }
+      #intro .in > :nth-child(4) {
+        animation-delay: 0.21s;
+      }
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(18px);
+        }
       }
       #intro h1 {
         margin: 0;
-        font-size: clamp(58px, 17vw, 104px);
-        line-height: 0.98;
+        font-size: clamp(58px, 18vw, 104px);
+        line-height: 0.95;
         font-weight: 800;
         text-shadow: 0 3px 22px rgba(20, 8, 2, 0.55);
       }
@@ -233,8 +318,52 @@
       }
       #intro .go2 {
         display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 10px;
+        grid-template-columns: 58px 58px 1fr 58px;
+        gap: 8px;
+      }
+      #intro .go2 .pics {
+        display: contents;
+      }
+      #intro .go2 .pics button,
+      #intro .go2 .big {
+        height: 62px;
+      }
+      #ride {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        padding: 0 12px;
+        font-size: 21px;
+        background: linear-gradient(#ffc64d, #ffa800);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.6),
+          0 6px 18px rgba(20, 8, 2, 0.45);
+      }
+      #ride::before {
+        content: "";
+        border: solid transparent;
+        border-width: 9px 0 9px 15px;
+        border-left-color: #2b1503;
+      }
+      #tour {
+        padding: 0;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        font-size: 14px;
+        line-height: 1.1;
+      }
+      #tour svg {
+        width: 30px;
+        height: 30px;
+      }
+      #intro .top {
+        position: absolute;
+        top: 68px;
+        right: 14px;
+        display: flex;
+        gap: 9px;
       }
       @media (min-aspect-ratio: 1/1) {
         #intro {
@@ -243,40 +372,51 @@
       }
       @media (max-height: 430px) {
         #intro h1 {
-          font-size: 48px;
+          font-size: 46px;
         }
         #intro .in {
-          gap: 9px;
+          gap: 8px;
         }
         #intro p {
           font-size: 15px;
         }
-      }
-      #mute0 {
-        position: absolute;
-        top: 14px;
-        right: 14px;
+        .pics button {
+          height: 62px;
+        }
+        .toran {
+          height: 40px;
+          background-size: auto 40px;
+        }
+        #intro .top {
+          top: 48px;
+        }
       }
     </style>
     <section id="intro">
-      <button id="mute0" class="snd x" aria-label="Mute all sound" aria-pressed="false">
-        <svg viewBox="0 0 24 24">
-          <path d="M3.5 9.3v5.4H7l5 4.1V5.2L7 9.3z" />
-          <path class="w" d="M15.4 9a4.4 4.4 0 0 1 0 6M18.1 6.4a8 8 0 0 1 0 11.2" />
-          <path class="m" d="m15.8 9.3 5.4 5.4M21.2 9.3l-5.4 5.4" />
-        </svg>
-      </button>
+      <div class="toran"></div>
+      <div class="top">
+        <button id="mute0" class="snd x" aria-label="Mute all sound" aria-pressed="false">
+          <svg viewBox="0 0 24 24">
+            <path d="M3.5 9.3v5.4H7l5 4.1V5.2L7 9.3z" />
+            <path class="w" d="M15.4 9a4.4 4.4 0 0 1 0 6M18.1 6.4a8 8 0 0 1 0 11.2" />
+            <path class="m" d="m15.8 9.3 5.4 5.4M21.2 9.3l-5.4 5.4" />
+          </svg>
+        </button>
+        <button id="set0" class="x" aria-label="Settings"><svg viewBox="0 0 24 24" data-i="gear"></svg></button>
+      </div>
       <div class="in">
         <h1>ખાનપુર</h1>
         <p>Ride through Khanpur, near Tharad, on its real road.</p>
-        <div class="seg" role="group" aria-label="Who are you?">
-          <button data-w="boy" aria-pressed="true">Boy</button><button data-w="girl" aria-pressed="false">Girl</button>
+        <div class="pics" role="group" aria-label="How to travel">
+          <button data-m="scooter" aria-label="Scooter" aria-pressed="true"></button><button data-m="bullet" aria-label="Bullet" aria-pressed="false"></button
+          ><button data-m="tractor" aria-label="Tractor" aria-pressed="false"></button><button data-m="walk" aria-label="Walk" aria-pressed="false"></button>
         </div>
-        <div class="seg" role="group" aria-label="How to travel">
-          <button data-m="scooter" aria-pressed="true">Scooter</button><button data-m="bullet" aria-pressed="false">Bullet</button
-          ><button data-m="tractor" aria-pressed="false">Tractor</button><button data-m="walk" aria-pressed="false">Walk</button>
+        <div class="go2">
+          <div class="pics" role="group" aria-label="Who are you?">
+            <button data-w="boy" aria-label="Boy" aria-pressed="true"></button><button data-w="girl" aria-label="Girl" aria-pressed="false"></button>
+          </div>
+          <button class="big" id="ride">Start</button><button class="big alt" id="tour" aria-label="Ride for me"><svg viewBox="0 0 24 24" data-i="auto"></svg><span>Auto</span></button>
         </div>
-        <div class="go2"><button class="big" id="ride">Start riding</button><button class="big alt" id="tour">Ride for me</button></div>
       </div>
     </section>
 
@@ -292,53 +432,33 @@
         opacity: 1;
         pointer-events: auto;
       }
-      #where {
-        top: 14px;
-        left: 14px;
-        padding: 7px 14px 8px;
-        border-radius: 14px;
-        background: var(--panel);
-        max-width: calc(100vw - 140px);
-        pointer-events: none !important;
-      }
-      #gu {
-        display: block;
-        font-weight: 700;
-        font-size: 20px;
-        line-height: 1.2;
-      }
-      #en {
-        font-size: 14px;
-        opacity: 0.85;
-        line-height: 1.2;
-        display: block;
-      }
-      #mini {
-        top: 12px;
-        right: 12px;
-        width: 104px;
-        height: 104px;
-        border-radius: 50%;
-        background: var(--panel);
-        border: 3px solid var(--cream);
-        cursor: pointer;
-      }
-      #side {
-        top: 128px;
-        right: 14px;
-        display: grid;
-        gap: 9px;
-      }
-      #side button,
+      /* round see-through buttons with an icon; a label slides out for a moment when it is new */
+      .ic,
       .x {
-        width: 48px;
-        height: 48px;
+        position: relative;
+        width: 46px;
+        height: 46px;
         border-radius: 50%;
-        background: var(--panel);
         display: grid;
         place-items: center;
+        background: var(--glass);
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 243, 220, 0.3),
+          inset 0 9px 14px -9px rgba(255, 255, 255, 0.5),
+          0 2px 8px rgba(20, 8, 2, 0.3);
+        transition:
+          background 0.2s,
+          transform 0.12s;
       }
-      #side svg,
+      .hud.ic {
+        position: fixed;
+      }
+      .ic:active,
+      .x:active {
+        transform: scale(0.92);
+      }
+      svg[data-i],
+      .ic svg,
       .x svg {
         width: 25px;
         height: 25px;
@@ -348,147 +468,312 @@
         stroke-linecap: round;
         stroke-linejoin: round;
       }
-      #side .snd[aria-pressed="true"],
+      .ic svg {
+        filter: drop-shadow(0 1px 2px rgba(20, 8, 2, 0.7));
+      }
+      .ic .snd[aria-pressed="true"],
+      .snd.ic[aria-pressed="true"],
       .x.snd[aria-pressed="true"] {
         background: var(--cream);
         color: #3a1a0c;
       }
-      #pad {
-        left: 18px;
-        bottom: 26px;
-        width: min(196px, 46vw);
-        height: 104px;
-        border-radius: 52px;
-        background: rgba(38, 18, 10, 0.46);
-        border: 2px solid var(--line);
-        touch-action: none;
-      }
-      #pad::before,
-      #pad::after {
-        content: "";
+      .tip {
         position: absolute;
         top: 50%;
-        width: 11px;
-        height: 11px;
-        margin-top: -6px;
-        border: solid rgba(255, 243, 220, 0.75);
-        border-width: 3px 0 0 3px;
+        left: calc(100% + 6px);
+        transform: translateY(-50%);
+        padding: 3px 11px 4px;
+        border-radius: 12px;
+        background: var(--cream);
+        color: #2b1503;
+        font-weight: 700;
+        font-size: 15px;
+        line-height: 1.3;
+        white-space: nowrap;
+        pointer-events: none;
+        animation: tip 3.4s both;
       }
-      #pad::before {
-        left: 17px;
-        transform: rotate(-45deg);
+      #acts .tip {
+        left: auto;
+        right: calc(100% + 6px);
       }
-      #pad::after {
-        right: 17px;
-        transform: rotate(135deg);
+      @keyframes tip {
+        from {
+          opacity: 0;
+        }
+        8%,
+        82% {
+          opacity: 1;
+        }
+        to {
+          opacity: 0;
+        }
+      }
+      @media (hover: hover) and (pointer: fine) {
+        .ic:hover .tip {
+          animation: none;
+          opacity: 1;
+        }
+      }
+      #where {
+        top: 13px;
+        left: 14px;
+        padding: 0 0 0 11px;
+        border-left: 4px solid var(--sun);
+        max-width: calc(100vw - 150px);
+        pointer-events: none !important;
+        text-shadow:
+          0 1px 3px rgba(20, 8, 2, 0.95),
+          0 0 14px rgba(20, 8, 2, 0.75);
+      }
+      #gu {
+        display: block;
+        font-weight: 800;
+        font-size: 22px;
+        line-height: 1.15;
+      }
+      #en {
+        font-size: 14px;
+        line-height: 1.2;
+        display: block;
+      }
+      #auto {
+        left: 14px;
+        top: 72px;
+      }
+      #auto svg {
+        width: 29px;
+        height: 29px;
+      }
+      #auto[aria-pressed="true"] {
+        background: var(--sun);
+        color: #2b1503;
+      }
+      #auto[aria-pressed="true"] svg {
+        filter: none;
+        animation: steer 3.2s ease-in-out infinite;
+      }
+      @keyframes steer {
+        25% {
+          transform: rotate(-24deg);
+        }
+        75% {
+          transform: rotate(24deg);
+        }
+      }
+      .lift #auto {
+        top: 96px;
+      }
+      #mini {
+        top: 12px;
+        right: 12px;
+        width: 100px;
+        height: 100px;
+        border-radius: 50%;
+        cursor: pointer;
+        padding: 5px;
+        background: conic-gradient(from 40deg, #fdfdfb, #8d8c88 12%, #e9e7e2 24%, #6f6e6b 40%, #f7f6f2 52%, #8a8985 66%, #efeeea 80%, #77756f 92%, #fdfdfb);
+        box-shadow:
+          0 3px 12px rgba(20, 8, 2, 0.5),
+          inset 0 0 0 1px rgba(20, 8, 2, 0.35);
+      }
+      #mapI {
+        top: 86px;
+        right: 88px;
+        width: 34px;
+        height: 34px;
+        background: var(--sun);
+        color: #2b1503;
+        pointer-events: none !important;
+      }
+      #mapI svg {
+        width: 20px;
+        height: 20px;
+        filter: none;
+      }
+      #side {
+        top: 124px;
+        right: 13px;
+        display: grid;
+        gap: 9px;
+      }
+
+      /* the handlebar, or the tractor's steering wheel, turns with your thumb */
+      #pad {
+        left: 12px;
+        bottom: 20px;
+        width: min(188px, 47vw);
+        height: 112px;
+        touch-action: none;
+        cursor: ew-resize;
+      }
+      #pad svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+        filter: drop-shadow(0 5px 7px rgba(20, 8, 2, 0.5));
+        transform: rotate(calc(var(--t, 0) * 26deg));
+        transition: transform 0.12s;
+        pointer-events: none;
+      }
+      #pad .wheel,
+      #knob,
+      [data-mode="tractor"] #pad .bars,
+      [data-mode="walk"] #pad svg {
+        display: none;
+      }
+      [data-mode="tractor"] #pad {
+        width: 138px;
+        height: 138px;
+        left: 20px;
+      }
+      [data-mode="tractor"] #pad .wheel {
+        display: block;
+        transform: rotate(calc(var(--t, 0) * 100deg));
+      }
+      [data-mode="walk"] #pad {
+        left: 18px;
+        width: 128px;
+        height: 128px;
+        border-radius: 50%;
+        cursor: grab;
+        background:
+          radial-gradient(circle, transparent 57%, rgba(255, 243, 220, 0.24) 58%, transparent 60%),
+          radial-gradient(circle, rgba(24, 12, 6, 0.2), rgba(24, 12, 6, 0.55));
+        box-shadow:
+          inset 0 0 0 2px rgba(255, 243, 220, 0.34),
+          0 3px 12px rgba(20, 8, 2, 0.35);
+      }
+      [data-mode="walk"] #knob {
+        display: block;
       }
       #knob {
         position: absolute;
         left: 50%;
         top: 50%;
-        width: 68px;
-        height: 68px;
-        margin: -34px;
+        width: 60px;
+        height: 60px;
+        margin: -30px;
         border-radius: 50%;
-        background: rgba(255, 243, 220, 0.86);
-        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.4);
+        background: radial-gradient(circle at 36% 28%, #5d5a57, #1d1b1a 62%);
+        box-shadow:
+          inset 0 0 0 3px #2b2827,
+          inset 0 0 0 5px rgba(255, 243, 220, 0.18),
+          0 5px 12px rgba(0, 0, 0, 0.5);
       }
-      [data-mode="walk"] #pad {
-        width: 132px;
-        height: 132px;
-        border-radius: 50%;
+      #horn {
+        left: 116px;
+        bottom: 150px;
+        color: #fff;
+        background: radial-gradient(circle at 38% 28%, #ff7a5c, #b8301a 60%, #7d1c0d);
       }
-      [data-mode="walk"] #pad::before,
-      [data-mode="walk"] #pad::after {
-        display: none;
-      }
-      [data-mode="walk"] #ped {
-        display: none;
-      }
+
+      /* rubber pedals in a metal frame */
       #ped {
-        right: 16px;
-        bottom: 24px;
+        right: 14px;
+        bottom: 20px;
         display: flex;
         align-items: flex-end;
-        gap: 12px;
+        gap: 10px;
+        perspective: 340px;
+      }
+      [data-mode="walk"] #ped,
+      [data-mode="walk"] #speed,
+      [data-mode="walk"] #horn {
+        display: none;
       }
       #ped button {
-        border-radius: 22px;
-        font-weight: 700;
-        font-size: 17px;
         touch-action: none;
-        color: #2b1503;
+        transform-origin: 50% 100%;
+        transition: transform 0.1s;
+        filter: drop-shadow(0 6px 7px rgba(20, 8, 2, 0.5));
+      }
+      #ped svg {
+        display: block;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
       }
       #gas {
-        width: 88px;
-        height: 112px;
-        background: rgba(255, 179, 26, 0.94);
+        width: 70px;
+        height: 118px;
       }
       #brk {
-        width: 70px;
-        height: 74px;
-        background: rgba(255, 243, 220, 0.86);
+        width: 84px;
+        height: 80px;
       }
       #ped .dn {
-        transform: translateY(3px) scale(0.97);
-        filter: brightness(1.12);
+        transform: rotateX(-24deg) scale(0.96);
+        filter: drop-shadow(0 2px 3px rgba(20, 8, 2, 0.6)) brightness(1.18);
       }
+      .auto #pad,
+      .auto #ped {
+        opacity: 0.5;
+      }
+
+      /* the speedometer of the Bullet */
       #speed {
-        left: 50%;
-        bottom: 26px;
-        transform: translateX(-50%);
-        text-align: center;
-        line-height: 1;
+        left: 12px;
+        bottom: 134px;
+        width: 98px;
+        height: 98px;
         pointer-events: none !important;
-        text-shadow: 0 2px 10px rgba(20, 8, 2, 0.8);
+        filter: drop-shadow(0 4px 8px rgba(20, 8, 2, 0.5));
+      }
+      #speed svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      [data-mode="tractor"] #speed {
+        bottom: 164px;
+      }
+      [data-mode="tractor"] #horn {
+        bottom: 182px;
+      }
+      #needle {
+        transform: rotate(-130deg);
+        transition: transform 0.16s linear;
       }
       #kmh {
-        font-size: 44px;
-        font-weight: 800;
-        display: block;
-        font-variant-numeric: tabular-nums;
+        font: 800 22px "Baloo Bhai 2", sans-serif;
+        fill: var(--cream);
       }
-      #speed small {
-        font-size: 14px;
-      }
-      #auto {
-        left: 14px;
-        top: 82px;
-        min-height: 44px;
-        padding: 0 16px;
-        border-radius: 22px;
-        background: var(--panel);
-        font-weight: 700;
-      }
+
       #acts {
         right: 16px;
-        bottom: 150px;
+        bottom: 152px;
         display: flex;
-        flex-direction: row-reverse;
-        gap: 8px;
+        flex-direction: column-reverse;
+        gap: 10px;
       }
       #acts button {
-        min-height: 50px;
-        padding: 0 17px;
-        border-radius: 25px;
-        background: var(--sun);
+        width: 58px;
+        height: 58px;
+        background: linear-gradient(#ffc64d, #ffa800);
         color: #2b1503;
-        font-weight: 700;
-        font-size: 17px;
-        white-space: nowrap;
-        box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+        box-shadow:
+          inset 0 1px 0 rgba(255, 255, 255, 0.6),
+          0 4px 12px rgba(20, 8, 2, 0.45);
+        animation: pop 0.35s cubic-bezier(0.2, 1.7, 0.4, 1);
+      }
+      @keyframes pop {
+        from {
+          transform: scale(0.4);
+        }
+      }
+      #acts button svg {
+        width: 32px;
+        height: 32px;
+        filter: none;
       }
       #acts .alt {
-        background: var(--cream);
+        background: linear-gradient(#fff9ec, #f1ddb4);
       }
       [data-mode="walk"] #acts {
-        bottom: 44px;
-      }
-      @media (max-width: 480px) {
-        [data-mode="walk"] #acts {
-          flex-direction: column-reverse;
-          align-items: flex-end;
-        }
+        bottom: 34px;
       }
       #trip {
         display: none;
@@ -508,9 +793,6 @@
         white-space: nowrap;
         text-overflow: ellipsis;
       }
-      [data-mode="walk"] #speed {
-        display: none;
-      }
       #tripA {
         width: 0;
         height: 0;
@@ -519,30 +801,20 @@
         border-top: 0;
         border-bottom: 13px solid var(--sun);
       }
-      .lift #auto {
-        top: 108px;
-      }
-      #auto[aria-pressed="true"] {
-        background: var(--sun);
-        color: #2b1503;
-      }
-      .auto #pad,
-      .auto #ped {
-        opacity: 0.42;
-      }
       #msg {
         position: fixed;
         z-index: 5;
         left: 50%;
-        top: 21%;
+        top: 19%;
         transform: translate(-50%, -8px);
         display: grid;
         gap: 2px;
         justify-items: center;
         text-align: center;
-        padding: 10px 22px 12px;
-        border-radius: 18px;
-        background: rgba(181, 69, 44, 0.92);
+        padding: 9px 20px 11px;
+        border-radius: 16px;
+        background: rgba(38, 18, 10, 0.72);
+        box-shadow: inset 0 3px 0 var(--sun);
         opacity: 0;
         transition:
           opacity 0.35s,
@@ -556,7 +828,7 @@
         transform: translate(-50%, 0);
       }
       #msg b {
-        font-size: 25px;
+        font-size: 23px;
         line-height: 1.15;
         font-weight: 800;
       }
@@ -568,8 +840,8 @@
       @media (max-aspect-ratio: 1/1) {
         #msg {
           left: 14px;
-          right: 76px;
-          top: 142px;
+          right: 74px;
+          top: 136px;
           width: auto;
           max-width: none;
           transform: translateY(-8px);
@@ -577,117 +849,212 @@
         #msg.on {
           transform: none;
         }
-      }
-      @media (max-aspect-ratio: 1/1) {
         .lift #msg {
-          top: 164px;
+          top: 158px;
         }
       }
-      @media (max-width: 480px) {
-        #speed {
-          left: 66px;
-          bottom: 150px;
+      @media (min-width: 700px) and (min-height: 561px) {
+        #speed,
+        [data-mode="tractor"] #speed {
+          left: 214px;
+          bottom: 16px;
+          width: 132px;
+          height: 132px;
         }
-        #kmh {
-          font-size: 38px;
+        #horn,
+        [data-mode="tractor"] #horn {
+          left: 20px;
+          bottom: 146px;
+        }
+        [data-mode="tractor"] #horn {
+          bottom: 172px;
         }
       }
       @media (max-width: 379px) {
-        #pad {
-          left: 12px;
-          width: min(196px, 41vw);
+        #gas {
+          width: 62px;
+        }
+        #brk {
+          width: 72px;
+          height: 72px;
         }
         #ped {
-          right: 12px;
-          gap: 9px;
+          right: 10px;
+          gap: 8px;
+        }
+        #pad {
+          left: 8px;
         }
       }
-      @media (max-height: 430px) {
+      @media (max-height: 560px) and (max-aspect-ratio: 1/1) {
+        #side {
+          top: 117px;
+          gap: 5px;
+        }
+        #side .ic {
+          width: 42px;
+          height: 42px;
+        }
+        #acts {
+          flex-direction: row-reverse;
+          bottom: 141px;
+        }
+        #acts .tip {
+          display: none;
+        }
+      }
+      @media (max-height: 350px) {
+        #acts {
+          flex-direction: row-reverse;
+        }
+        #acts .tip {
+          display: none;
+        }
+      }
+      @media (max-height: 560px) and (min-aspect-ratio: 1/1) {
         #side {
           grid-auto-flow: column;
-          top: 14px;
-          right: 128px;
+          top: 13px;
+          right: 122px;
         }
         #mini {
           width: 88px;
           height: 88px;
         }
+        #mapI {
+          top: 74px;
+          right: 76px;
+        }
         #pad {
-          bottom: 14px;
-          height: 90px;
+          bottom: 10px;
+          height: 100px;
+        }
+        [data-mode="tractor"] #pad {
+          width: 118px;
+          height: 118px;
+        }
+        [data-mode="walk"] #pad {
+          width: 112px;
+          height: 112px;
         }
         #ped {
-          bottom: 14px;
+          bottom: 10px;
         }
         #gas {
-          height: 92px;
+          height: 100px;
         }
         #brk {
-          height: 66px;
+          height: 70px;
         }
         #msg {
-          top: 84px;
+          top: 74px;
         }
-        #speed {
-          bottom: 12px;
+        #speed,
+        [data-mode="tractor"] #speed {
+          left: 208px;
+          bottom: 8px;
+          width: 100px;
+          height: 100px;
+        }
+        #horn,
+        [data-mode="tractor"] #horn {
+          left: 18px;
+          bottom: 122px;
+        }
+        [data-mode="tractor"] #horn {
+          bottom: 138px;
         }
         #acts {
-          bottom: 118px;
+          bottom: 122px;
         }
         [data-mode="walk"] #acts {
-          bottom: 26px;
+          bottom: 20px;
         }
         .lift #msg {
-          top: 104px;
-        }
-      }
-      @media (hover: hover) and (pointer: fine) {
-        #pad,
-        #ped {
-          transform: scale(0.82);
-        }
-        #pad {
-          transform-origin: 0 100%;
-        }
-        #ped {
-          transform-origin: 100% 100%;
+          top: 100px;
         }
       }
     </style>
     <div class="hud" id="where" role="status"><span id="gu">ખાનપુર</span><span id="en">Khanpur</span><span id="trip"><i id="tripA"></i><span id="tripT"></span></span></div>
-    <button class="hud" id="auto" aria-pressed="false"><span id="autoT">Ride for me</span></button>
+    <button class="hud ic" id="auto" aria-label="Ride for me" aria-pressed="false"><svg viewBox="0 0 24 24" data-i="auto"></svg></button>
     <canvas class="hud" id="mini" width="240" height="240" role="button" tabindex="0" aria-label="Open the map"></canvas>
+    <span class="hud ic" id="mapI" aria-hidden="true"><svg viewBox="0 0 24 24" data-i="map"></svg></span>
     <div class="hud" id="side">
-      <button id="cam" aria-label="Change view">
-        <svg viewBox="0 0 24 24">
-          <path d="M3 8h4l2-3h6l2 3h4v11H3z" />
-          <circle cx="12" cy="13" r="3.6" />
-        </svg>
-      </button>
-      <button id="mute" class="snd" aria-label="Mute all sound" aria-pressed="false">
+      <button id="cam" class="ic" aria-label="Change view"><svg viewBox="0 0 24 24" data-i="cam"></svg></button>
+      <button id="mute" class="snd ic" aria-label="Mute all sound" aria-pressed="false">
         <svg viewBox="0 0 24 24">
           <path d="M3.5 9.3v5.4H7l5 4.1V5.2L7 9.3z" />
           <path class="w" d="M15.4 9a4.4 4.4 0 0 1 0 6M18.1 6.4a8 8 0 0 1 0 11.2" />
           <path class="m" d="m15.8 9.3 5.4 5.4M21.2 9.3l-5.4 5.4" />
         </svg>
       </button>
-      <button id="horn" aria-label="Horn">
-        <svg viewBox="0 0 24 24">
-          <path d="M10.5 10.2 20.5 5v14l-10-5.2z" />
-          <path d="M10.5 10.2H6.8M6.8 13.8h3.7" />
-          <circle cx="4.9" cy="12" r="2.6" />
+      <button id="set" class="ic" aria-label="Settings"><svg viewBox="0 0 24 24" data-i="gear"></svg></button>
+    </div>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="gM" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fbfaf7" /><stop offset=".22" stop-color="#a3a19c" /><stop offset=".45" stop-color="#eceae5" />
+          <stop offset=".7" stop-color="#7f7d78" /><stop offset="1" stop-color="#d4d2cc" />
+        </linearGradient>
+        <linearGradient id="gC" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#8b8a87" /><stop offset=".3" stop-color="#fff" /><stop offset=".55" stop-color="#b9b7b2" /><stop offset="1" stop-color="#4d4b48" />
+        </linearGradient>
+        <linearGradient id="gR" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#4a4644" /><stop offset=".35" stop-color="#262322" /><stop offset="1" stop-color="#0d0c0c" />
+        </linearGradient>
+        <radialGradient id="gF" cx=".5" cy=".35" r=".75"><stop offset="0" stop-color="#3a3432" /><stop offset="1" stop-color="#0f0c0b" /></radialGradient>
+      </defs>
+    </svg>
+    <div class="hud" id="pad" role="group" aria-label="Steer">
+      <svg class="bars" viewBox="0 0 200 118">
+        <path d="M22 78C44 74 58 58 78 52h44c20 6 34 22 56 26" fill="none" stroke="#3b3937" stroke-width="12" stroke-linecap="round" />
+        <path d="M22 78C44 74 58 58 78 52h44c20 6 34 22 56 26" fill="none" stroke="url(#gC)" stroke-width="9" stroke-linecap="round" />
+        <path d="M46 62C38 50 30 44 14 44M154 62c8-12 16-18 32-18" fill="none" stroke="url(#gC)" stroke-width="5" stroke-linecap="round" />
+        <g fill="url(#gR)" stroke="#0b0a0a"><rect x="-2" y="72" width="46" height="18" rx="8" transform="rotate(-9 21 81)" /><rect x="156" y="72" width="46" height="18" rx="8" transform="rotate(9 179 81)" /></g>
+        <g stroke="#5b5653" stroke-width="1.600"><path d="M8 75v16M15 74v16M22 73v16M29 72v16M192 75v16M185 74v16M178 73v16M171 72v16" /></g>
+        <circle cx="100" cy="52" r="31" fill="url(#gM)" stroke="#55524e" />
+        <circle cx="100" cy="52" r="24" fill="url(#gF)" stroke="#0b0a0a" />
+        <path d="M84 60a18 18 0 0 1 32 0" fill="none" stroke="#fff3dc" stroke-opacity=".55" stroke-width="2" stroke-dasharray="2 4" />
+        <path d="M100 58 91 44" stroke="#ff5a36" stroke-width="2.600" stroke-linecap="round" /><circle cx="100" cy="58" r="3" fill="#d9d6cf" />
+      </svg>
+      <svg class="wheel" viewBox="0 0 138 138">
+        <circle cx="69" cy="69" r="58" fill="none" stroke="#0b0a0a" stroke-width="15" /><circle cx="69" cy="69" r="58" fill="none" stroke="#2b2826" stroke-width="12" />
+        <path d="M22 40a56 56 0 0 1 60-27" fill="none" stroke="#8d8782" stroke-opacity=".7" stroke-width="3" stroke-linecap="round" />
+        <path d="M69 69 69 122M69 69 20 48M69 69 118 48" stroke="#4d4b48" stroke-width="12" stroke-linecap="round" /><path d="M69 69 69 122M69 69 20 48M69 69 118 48" stroke="url(#gM)" stroke-width="8" />
+        <circle cx="69" cy="69" r="19" fill="url(#gM)" stroke="#55524e" /><circle cx="69" cy="69" r="12" fill="#a8261c" stroke="#5f120b" />
+      </svg>
+      <span id="knob"></span>
+    </div>
+    <button class="hud ic" id="horn" aria-label="Horn"><svg viewBox="0 0 24 24" data-i="horn"></svg></button>
+    <div class="hud" id="speed" role="img" aria-label="Speed">
+      <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="58" fill="url(#gM)" /><circle cx="60" cy="60" r="52" fill="#0b0908" /><circle cx="60" cy="60" r="50.500" fill="url(#gF)" />
+        <g id="ticks"></g>
+        <text id="kmh" x="60" y="93" text-anchor="middle">0</text>
+        <text x="60" y="104" text-anchor="middle" fill="#fff3dc" fill-opacity=".7" font-size="8.500" font-weight="700">km/h</text>
+        <g transform="translate(60 60)"><path id="needle" d="M-2.200 9 0-40l2.200 49z" fill="#ff4b26" /></g>
+        <circle cx="60" cy="60" r="6.500" fill="url(#gM)" stroke="#3b3937" />
+        <path d="M20 44a44 44 0 0 1 80 0A60 60 0 0 0 20 44z" fill="#fff" fill-opacity=".09" />
+      </svg>
+    </div>
+    <div class="hud" id="ped">
+      <button id="brk" aria-label="Brake">
+        <svg viewBox="0 0 84 80">
+          <rect x="1" y="1" width="82" height="78" rx="15" fill="url(#gM)" stroke="#55524e" /><rect x="7" y="7" width="70" height="66" rx="10" fill="url(#gR)" stroke="#0b0a0a" />
+          <g fill="#3d3937" stroke="#141211"><rect x="12" y="12" width="60" height="7" rx="3" /><rect x="12" y="23" width="9" height="34" rx="3" /><rect x="63" y="23" width="9" height="34" rx="3" /><rect x="12" y="61" width="60" height="7" rx="3" /></g>
+          <g fill="none" stroke="#ff6a4d" stroke-width="3.200" stroke-linecap="round"><circle cx="42" cy="40" r="10.500" /><path d="M42 34.500v6.500M42 45.400v.2M27.500 30a18 18 0 0 0 0 20M56.500 30a18 18 0 0 1 0 20" /></g>
         </svg>
       </button>
-      <button id="set" aria-label="Time, vehicle and settings">
-        <svg viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4" />
+      <button id="gas" aria-label="Go">
+        <svg viewBox="0 0 70 118" preserveAspectRatio="none">
+          <rect x="1" y="1" width="68" height="116" rx="15" fill="url(#gM)" stroke="#55524e" /><rect x="7" y="7" width="56" height="104" rx="10" fill="url(#gR)" stroke="#0b0a0a" />
+          <g fill="#3d3937" stroke="#141211">
+            <rect x="12" y="12" width="46" height="7" rx="3" /><rect x="12" y="23" width="46" height="7" rx="3" /><rect x="12" y="77" width="46" height="7" rx="3" /><rect x="12" y="88" width="46" height="7" rx="3" /><rect x="12" y="99" width="46" height="7" rx="3" />
+          </g>
+          <path d="m22 53 13-13 13 13M22 67l13-13 13 13" fill="none" stroke="#ffb31a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </button>
     </div>
-    <div class="hud" id="pad" aria-label="Steer"><span id="knob"></span></div>
-    <div class="hud" id="speed"><span id="kmh">0</span><small>km/h</small></div>
-    <div class="hud" id="ped"><button id="brk" aria-label="Brake">Brake</button><button id="gas" aria-label="Go">Go</button></div>
     <div class="hud" id="acts"></div>
     <div id="msg" role="status"></div>
 
@@ -720,13 +1087,6 @@
         line-height: 1.1;
         font-weight: 800;
         flex: 1;
-      }
-      #zoom {
-        min-height: 44px;
-        padding: 0 14px;
-        border-radius: 12px;
-        background: rgba(255, 243, 220, 0.16);
-        font-weight: 700;
       }
       #mapbox {
         position: relative;
@@ -874,7 +1234,17 @@
         background: rgba(255, 243, 220, 0.1);
         text-align: left;
         display: grid;
+        grid-template-columns: 26px 1fr;
+        column-gap: 10px;
         align-content: center;
+        align-items: center;
+      }
+      #list svg {
+        grid-row: 1/3;
+        color: var(--sun);
+      }
+      #list [aria-pressed="true"] svg {
+        color: inherit;
       }
       #list b {
         font-size: 17px;
@@ -900,8 +1270,21 @@
         background: var(--soil);
       }
       #go .big {
-        min-height: 52px;
-        font-size: 18px;
+        min-height: 60px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: 0 10px;
+      }
+      #go img {
+        height: 50px;
+        width: 72px;
+        object-fit: contain;
+      }
+      #go svg {
+        width: 30px;
+        height: 30px;
       }
       #go .big:disabled {
         opacity: 0.38;
@@ -967,6 +1350,63 @@
         display: flex;
         justify-content: space-between;
       }
+      .tabs {
+        flex: 1;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 4px;
+      }
+      .tabs button {
+        min-height: 48px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        font-weight: 700;
+        border-bottom: 3px solid transparent;
+        opacity: 0.72;
+      }
+      .tabs button[aria-selected="true"] {
+        opacity: 1;
+        color: var(--sun);
+        border-color: var(--sun);
+      }
+      .tabs svg {
+        width: 21px;
+        height: 21px;
+      }
+      #setS .c[data-t] {
+        display: none;
+        align-content: start;
+        min-height: 326px;
+        padding-top: 14px;
+      }
+      #setS .c.on {
+        display: grid;
+      }
+      #setS .last {
+        padding-top: 0;
+      }
+      .pics.two {
+        grid-auto-columns: calc(25% - 6px);
+      }
+      .ics button {
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 1px;
+        min-height: 58px;
+        font-size: 14px;
+        line-height: 1.2;
+      }
+      #qNow {
+        margin: 7px 2px 0;
+        min-height: 21px;
+        font-size: 15px;
+      }
+      #qual button {
+        font-size: 15px;
+      }
       input[type="range"] {
         width: 100%;
         height: 44px;
@@ -975,10 +1415,33 @@
         touch-action: none;
       }
       input[type="checkbox"] {
-        width: 26px;
-        height: 26px;
-        accent-color: var(--sun);
+        appearance: none;
+        position: relative;
+        width: 52px;
+        height: 30px;
         margin: 0;
+        border-radius: 15px;
+        background: rgba(255, 243, 220, 0.22);
+        transition: background 0.2s;
+        cursor: pointer;
+      }
+      input[type="checkbox"]::before {
+        content: "";
+        position: absolute;
+        left: 3px;
+        top: 3px;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--cream);
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+        transition: transform 0.2s;
+      }
+      input[type="checkbox"]:checked {
+        background: var(--sun);
+      }
+      input[type="checkbox"]:checked::before {
+        transform: translateX(22px);
       }
       #setS details {
         font-size: 15px;
@@ -997,7 +1460,11 @@
         -webkit-user-select: text;
       }
       #full {
-        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 48px;
         border-radius: 12px;
         background: rgba(255, 243, 220, 0.14);
         font-weight: 700;
@@ -1009,7 +1476,7 @@
     <section class="sheet" id="mapS" aria-label="Map">
       <header>
         <h2>Where to?</h2>
-        <button id="zoom">Show roads</button
+        <button id="zoom" class="x" aria-label="Show the roads around"><svg viewBox="0 0 24 24" data-i="out"></svg></button
         ><button class="x" aria-label="Close map">
           <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
         </button>
@@ -1024,43 +1491,53 @@
         </div>
       </div>
       <div id="list" role="group" aria-label="Places"></div>
-      <div id="go"><button class="big" id="goRide" disabled>Ride there</button><button class="big alt" id="goJump" disabled>Jump</button></div>
+      <div id="go"><button class="big" id="goRide" aria-label="Ride there" disabled></button><button class="big alt" id="goJump" aria-label="Jump there at once" disabled><svg viewBox="0 0 24 24" data-i="jump"></svg></button></div>
     </section>
     <section class="sheet" id="setS" aria-label="Settings">
       <div>
         <header>
-          <h2>Your ride</h2>
+          <div class="tabs" role="tablist" aria-label="Settings">
+            <button role="tab" data-t="ride"><svg viewBox="0 0 24 24" data-i="scooter"></svg>Ride</button><button role="tab" data-t="pic"><svg viewBox="0 0 24 24" data-i="pic"></svg>Picture</button
+            ><button role="tab" data-t="sound">
+              <svg viewBox="0 0 24 24" data-i="sound"></svg>Sound
+            </button>
+          </div>
           <button class="x" aria-label="Close settings">
             <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
           </button>
         </header>
-        <div class="c">
-          <div>
-            <h3><span>Time of day</span><span id="clock">9:06 am</span></h3>
-            <input type="range" id="time" min="8.75" max="18.4" step="0.05" value="9.1" aria-label="Time of day" /><label
-              ><span>Let the day pass while riding</span><input type="checkbox" id="run"
-            /></label>
-          </div>
+        <div class="c" data-t="ride">
           <div>
             <h3>Rider</h3>
-            <div class="seg" role="group"><button data-w="boy">Boy</button><button data-w="girl">Girl</button></div>
+            <div class="pics two" role="group"><button data-w="boy" aria-label="Boy"></button><button data-w="girl" aria-label="Girl"></button></div>
           </div>
           <div>
             <h3>Travel by</h3>
-            <div class="seg" role="group">
-              <button data-m="scooter">Scooter</button><button data-m="bullet">Bullet</button><button data-m="tractor">Tractor</button
-              ><button data-m="walk">Walk</button>
+            <div class="pics" role="group">
+              <button data-m="scooter" aria-label="Scooter"></button><button data-m="bullet" aria-label="Bullet"></button><button data-m="tractor" aria-label="Tractor"></button
+              ><button data-m="walk" aria-label="Walk"></button>
             </div>
           </div>
           <div>
-            <h3>View</h3>
-            <div class="seg" role="group">
-              <button data-v="0">Behind</button><button data-v="1">Rider’s eyes</button><button data-v="2">Roadside</button>
+            <h3>View from</h3>
+            <div class="seg ics" role="group">
+              <button data-v="0"><svg viewBox="0 0 24 24" data-i="behind"></svg>Behind</button><button data-v="1"><svg viewBox="0 0 24 24" data-i="eye"></svg>Rider’s eyes</button
+              ><button data-v="2"><svg viewBox="0 0 24 24" data-i="cam"></svg>Roadside</button>
             </div>
           </div>
+        </div>
+        <div class="c" data-t="pic">
           <div>
-            <label><span>Mute all sound</span><input type="checkbox" id="snd" /></label
-          ></div>
+            <h3><span>Time of day</span><span id="clock">9:06 am</span></h3>
+            <div class="seg ics" role="group" aria-label="Time of day">
+              <button id="now"><svg viewBox="0 0 24 24" data-i="clock"></svg>Now</button><button data-h="7.6"><svg viewBox="0 0 24 24" data-i="dawn"></svg>Morning</button
+              ><button data-h="12.5"><svg viewBox="0 0 24 24" data-i="sun"></svg>Noon</button><button data-h="17.75"><svg viewBox="0 0 24 24" data-i="dusk"></svg>Evening</button
+              ><button data-h="20.5"><svg viewBox="0 0 24 24" data-i="moon"></svg>Night</button>
+            </div>
+            <input type="range" id="time" min="0" max="23.95" step="0.05" value="9.1" aria-label="Time of day" /><label
+              ><span>Let the day pass while riding</span><input type="checkbox" id="run"
+            /></label>
+          </div>
           <div>
             <h3>Picture quality</h3>
             <div class="seg" role="group" id="qual">
@@ -1069,7 +1546,16 @@
             </div>
             <p id="qNow"></p>
           </div>
-          <button id="full">Full screen</button>
+          <button id="full"><svg viewBox="0 0 24 24" data-i="full"></svg>Full screen</button>
+        </div>
+        <div class="c" data-t="sound">
+          <div>
+            <h3><span>Volume</span></h3>
+            <input type="range" id="vol" min="0.05" max="1" step="0.05" value="1" aria-label="Volume" />
+          </div>
+          <label><span>Mute all sound</span><input type="checkbox" id="snd" /></label>
+        </div>
+        <div class="c last">
           <details>
             <summary>What is real here, and credits</summary>
             <p>
@@ -1090,7 +1576,7 @@
               the people who ask for a lift, and the girl’s ghaghro, odhni and ornaments, which follow pictures from the region.
             </p>
             <p>
-              Clouds, reflections in the water, tyre marks, stones and the wear on the walls are made by the page itself.
+              Clouds, stars, the moon and the light before 8.45 am and at night, reflections in the water, tyre marks, stones and the wear on the walls are made by the page itself.
               Walls, soil, leaves and skies are photo scans from Poly Haven, and people start from MakeHuman; both are public domain (CC0). 3D
               library: three.js (MIT).
             </p>

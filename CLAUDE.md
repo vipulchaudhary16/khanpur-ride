@@ -29,7 +29,7 @@ Ask Vipul for these. Never make them up.
   - No pictures exist for the expressway, field track, pond track, pond bank, farm track, Naklang road, north lane, the south-west lane, the lane into Bhajanpuri, most of South street, or the Naklang and Shenal Mataji temples. Vipul said to leave roads without pictures as they are.
   - Look only: never save its pictures into the project or measure positions from it.
   - Company adverts and phone numbers seen there are replaced with made-up plain boards. Keep it so.
-- Guesses: all other houses, fields, trees, the anganwadi's spot, the back of the school, "My house", everything inside the temples, where their bells hang, the tank's stair and roof, the people who ask for a lift, and the girl's dress and ornaments (drawn after pictures of north Gujarat's ghaghro, odhni and blouse; nothing was found that shows Khanpur's own style, so ask Vipul for a photo).
+- Guesses: all other houses, fields, trees, the anganwadi's spot, the back of the school, "My house", everything inside the temples, where their bells hang, the tank's stair and roof, the people who ask for a lift, the light before 8.45 in the morning and after 6.24 in the evening (the evening skies used again, darkened, with a moon that is always full and in the same place), and the girl's dress and ornaments (drawn after pictures of north Gujarat's ghaghro, odhni and blouse; nothing was found that shows Khanpur's own style, so ask Vipul for a photo).
 
 Keep the wording under settings, "What is real here, and credits", true when something changes. Both credits must stay: the Government Open Data License – India and "© OpenStreetMap contributors" (Open Database License).
 
@@ -37,10 +37,11 @@ Keep the wording under settings, "What is real here, and credits", true when som
 
 | File | Holds |
 | --- | --- |
-| `site/index.html` | all screens and styles |
-| `site/js/main.js` | start-up, frame loop, buttons, map, tour stops (`TOUR`, `STOP`, `lookAt`), the speed check (`gauge`, `tune`, `less`) |
+| `site/index.html` | all screens and styles. The ride controls are pictures drawn as SVG: `#pad` (handlebar, tractor wheel, or a knob on foot), `#ped` (pedals), `#speed` (dial). `svg[data-i]` gets its icon from `ART` in `main.js` |
+| `site/ui/` | small pictures of the vehicles and riders for the buttons, taken from the game's own models. Make them again if a model changes |
+| `site/js/main.js` | start-up, frame loop, buttons, map, tour stops (`TOUR`, `STOP`, `lookAt`), icons (`ART`, `KIND`), the numbers on the dial (`dial`), the time in Khanpur (`now`, `hourThere`, always UTC + 5:30), the speed check (`gauge`, `tune`, `less`) |
 | `site/js/look.js` | picture quality: the levels (`LEVELS`: low, medium, high, ultra), choosing one for the device (`probe`, `choose`), and what makes the picture look real: skin, cloth, gold and fur (`BODY`), shade under feet and wheels (`Contact`), stones, far shadows and shade beside walls (`Wide`), reflections in the ponds (`Mirror`), glow, soft corners and sun rays (`Post`) |
-| `site/js/core.js` | loading, sky and light by hour, haze, shadows, ground height `H(x, y)`, water depth `depth(x, y)`, both from `site/tex/relief.png` |
+| `site/js/core.js` | loading, sky and light by hour (`Sky.set`, 0 to 24; `uNight` is how much it is night), haze, shadows, ground height `H(x, y)`, water depth `depth(x, y)`, both from `site/tex/relief.png` |
 | `site/js/build.js` | houses and landmarks, one builder per type: `T.temple`, `T.mandir` (small temples, colours in `STONE`), `T.vijay`, `T.panchayat`, `T.dairy`, `T.school`, `T.home` and so on. A new type also needs a roof colour in `RC` in `map/ground.py`. `FEET` collects what matters on foot: `floors` (steps and platforms), `walls`, `bells`, `tank`. Solids marked `ride` stop only vehicles, `foot` only walkers, `thin` don't block the camera on foot |
 | `site/js/world.js` | land, roads, canal, water, crops, trees, poles, street lamps |
 | `site/js/life.js` | people, animals, traffic, birds |
@@ -69,13 +70,14 @@ The scripts need `pip install numpy shapely opencv-python-headless pillow`, and 
 
 ## Checking a change
 
-- Serve `site/` and add these to the address: `?still` (no title screen, no motion), `&h=17.5` (hour, 8.75 to 18.4), `&x=&y=&r=` (where and which way), `&m=bullet`, `tractor` or `walk`, `&v=1` (view 0 to 2).
+- Serve `site/` and add these to the address: `?still` (no title screen, no motion), `&h=17.5` (hour, 0 to 24), `&x=&y=&r=` (where and which way), `&m=bullet`, `tractor` or `walk`, `&v=1` (view 0 to 2).
 - `KH` in the console holds everything: `KH.ride`, `KH.places`, `KH.R.info.render`.
 - Test all four quality levels: add `&q=low`, `medium`, `high` or `ultra`. `KH.LV` tells which one is on and how long one picture took (`ms`). Medium and Low have no `Post` and no `Mirror`.
 - To see a very weak device, start Chrome with `--use-angle=swiftshader`.
 - `NEED` in `look.js` was measured by drawing the same views at each level at two window sizes, many times before each `readPixels` (one at a time gives times that are too long). Measure again after making the picture heavier.
 - After moving roads or buildings, let the full tour run once by scooter, Bullet, tractor and on foot, and check nobody gets stuck.
 - After changing a temple or the tank, walk in and out, ring the bell, climb up and down once, and open "Top view".
+- After changing the ride controls, check that nothing overlaps from 320 x 454 up to 1440 x 900, sideways phones too, on every vehicle and on foot.
 - After changing the boy or the girl, look at both on every vehicle, from behind and in "Rider's eyes".
 
 ## Small pictures for weak phones

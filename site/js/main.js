@@ -223,7 +223,8 @@ async function boot() {
   ui();
   resize();
   addEventListener('resize', resize);
-  setHour(+(Q.get('h') || 9.1));
+  W.now = !Q.get('h') && store.get('time', '') === 'now';
+  setHour(W.now ? hourThere() : +(Q.get('h') || 9.1));
   ride.toRoad('nh', roads.near(roads.by.nh, 452, 1478).s, -1); // on the canal bridge, facing the turn to Khanpur
   ride.view = 0;
   if (Q.has('x')) {
@@ -694,21 +695,22 @@ function resize() {
   c.updateProjectionMatrix();
 }
 function setHour(h) {
-  W.hour = Math.min(Math.max(h, 8.75), 18.4);
+  W.hour = ((h % 24) + 24) % 24;
   W.S.set(W.hour);
-  W.R.toneMappingExposure = 1.0;
+  W.R.toneMappingExposure = 1 + U.uNight.value.w * 0.5; // eyes get used to the dark
   if (Math.abs((W.eh || 0) - W.hour) > 0.25) {
     W.eh = W.hour;
     W.env.make();
   }
   const H12 = Math.floor(W.hour),
     m = Math.floor((W.hour - H12) * 60);
-  $('clock').textContent = `${((H12 + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${H12 < 12 ? 'am' : 'pm'}`;
+  $('clock').textContent = `${W.now ? 'In Khanpur now: ' : ''}${((H12 + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${H12 < 12 ? 'am' : 'pm'}`;
   if (+$('time').value !== W.hour) $('time').value = W.hour;
+  $('now').setAttribute('aria-pressed', !!W.now);
+  for (const b of document.querySelectorAll('[data-h]')) b.setAttribute('aria-pressed', !W.now && Math.abs(b.dataset.h - W.hour) < 0.02);
 }
 function tickClock(dt) {
-  setHour(W.hour + (dt / 3600) * 60);
-  if (W.hour >= 18.39) W.clock = false;
+  setHour(W.hour + (dt / 60) * (U.uNight.value.w > 0.9 ? 3 : 1)); // an hour a minute, and the night goes faster
 }
 
 /* ---------- buttons, map and messages ---------- */
@@ -785,7 +787,11 @@ function setAuto(on) {
   document.body.classList.toggle('auto', on);
   $('auto').setAttribute('aria-pressed', on);
   const w = W.ride.mode === 'walk';
-  $('autoT').textContent = on ? (w ? 'I will walk' : 'I will ride') : w ? 'Walk for me' : 'Ride for me';
+  const t = on ? (w ? 'I will walk' : 'I will ride') : w ? 'Walk for me' : 'Ride for me';
+  if ($('auto').getAttribute('aria-label') !== t || !$('auto').querySelector('.tip')) {
+    $('auto').setAttribute('aria-label', t);
+    $('auto').innerHTML = art('auto') + tip(t);
+  }
   if (!on) W.ride.auto = null;
 }
 // a boy or a girl on the seat and on foot
@@ -794,6 +800,7 @@ function who(w) {
   W.ride.setWho(w);
   store.set('who', w);
   for (const b of document.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', b.dataset.w === w);
+  for (const b of document.querySelectorAll('[data-m="walk"]')) b.innerHTML = photo('walk-' + w);
 }
 function mode(m) {
   if (m === 'walk' && W.foot.lift) W.foot.drop();
@@ -811,9 +818,10 @@ function shown() {
   const w = m === 'walk';
   if ($('ride')) {
     // gone in ?still
-    $('ride').textContent = w ? 'Start walking' : 'Start riding';
-    $('tour').textContent = w ? 'Walk for me' : 'Ride for me';
+    $('ride').setAttribute('aria-label', w ? 'Start walking' : 'Start riding');
+    $('tour').setAttribute('aria-label', w ? 'Walk for me' : 'Ride for me');
   }
+  if (!w) dial(m);
   setAuto(!!W.ride.auto);
 }
 // what can be done right here: up to two buttons above the pedals
@@ -827,9 +835,10 @@ function acts() {
   box.innerHTML = '';
   L.forEach((a, i) => {
     const b = document.createElement('button');
-    b.textContent = a.t;
+    b.innerHTML = (a.id === 'on' ? art(W.ride.park.m) : art(a.id)) + tip(a.t);
+    b.setAttribute('aria-label', a.t);
     b.dataset.a = a.id;
-    if (a.alt) b.className = 'alt';
+    b.className = a.alt ? 'ic alt' : 'ic';
     b.onclick = () => {
       if (W.ride.auto) setAuto(false);
       a.run();
@@ -871,7 +880,7 @@ function start(auto) {
   $('intro').classList.add('gone');
   auto
     ? autoTo(TOUR, ['ખાનપુર તરફ', 'Riding towards Khanpur'])
-    : say('ખાનપુર તરફ', touch ? 'Left pad steers, Go rides. Drag the picture to look around' : 'Arrow keys to ride. Swipe on the touchpad, or drag, to look around', 6);
+    : say('ખાનપુર તરફ', touch ? 'Slide the handlebar to steer, press the tall pedal to go. Drag the picture to look around' : 'Arrow keys to ride. Swipe on the touchpad, or drag, to look around', 6);
 }
 let hudT = 0,
   seen = '';
@@ -883,7 +892,10 @@ function hud(dt) {
   if (hudT > 0) return;
   hudT = 0.12;
   const r = W.ride;
-  $('kmh').textContent = Math.round(Math.abs(r.v) * 3.6);
+  const kmh = Math.abs(r.v) * 3.6;
+  $('kmh').textContent = Math.round(kmh);
+  $('needle').style.transform = `rotate(${(Math.min(kmh / dialMax, 1.03) * 260 - 130).toFixed(1)}deg)`;
+  $('pad').style.setProperty('--t', r.auto ? (Math.max(-1, Math.min(1, (r.st || 0) * 2.2))).toFixed(2) : r.in.turn.toFixed(2));
   let p = null,
     d = 34;
   for (const k in W.places) {
@@ -925,6 +937,78 @@ const ICON = {
     walk: 'M14.6 3.6a1.7 1.7 0 1 1-3.4 0a1.7 1.7 0 1 1 3.4 0M12.4 8l-1.2 6 3.6 2.6 1.2 5M11.2 14l-1 3.6-3.4 4M7.4 12.4L8.8 9l3.6-1 2.2 3.2 3.2 1.2',
   },
   ON = { scooter: 'on the scooter', bullet: 'on the Bullet', tractor: 'on the tractor', walk: 'on foot' };
+/* ---------- icons and little pictures ---------- */
+const ART = {
+    auto: 'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M14.4 12a2.4 2.4 0 1 1-4.8 0a2.4 2.4 0 0 1 4.8 0M9.6 11.4 3.4 9.8M14.4 11.4l6.200-1.600M12 14.400V21',
+    map: 'M12 21s-6.500-6-6.500-11.200a6.500 6.500 0 0 1 13 0C18.500 15 12 21 12 21zM14.300 9.800a2.300 2.300 0 1 1-4.600 0a2.300 2.300 0 0 1 4.600 0',
+    cam: 'M3 8h4l2-3h6l2 3h4v11H3zM15.600 13a3.600 3.600 0 1 1-7.200 0a3.600 3.600 0 0 1 7.200 0',
+    gear: 'M15.200 12a3.200 3.200 0 1 1-6.400 0a3.200 3.200 0 0 1 6.400 0M19 12a7 7 0 0 0-.1-1.200l2-1.600-2-3.400-2.400 1a7 7 0 0 0-2-1.200L14.100 3H9.900l-.4 2.600a7 7 0 0 0-2 1.200l-2.400-1-2 3.400 2 1.600a7 7 0 0 0 0 2.400l-2 1.600 2 3.400 2.400-1a7 7 0 0 0 2 1.200l.4 2.600h4.200l.4-2.600a7 7 0 0 0 2-1.200l2.400 1 2-3.400-2-1.600a7 7 0 0 0 .1-1.200',
+    horn: 'M10.500 10.200 20.500 5v14l-10-5.200zM10.500 10.200H6.800M6.800 13.800h3.700M7.500 12a2.600 2.600 0 1 1-5.200 0a2.600 2.600 0 0 1 5.200 0',
+    pic: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5M16.500 9.500v.1',
+    sound: 'M3.500 9.300v5.400H7l5 4.100V5.200L7 9.300zM15.400 9a4.400 4.400 0 0 1 0 6M18.100 6.400a8 8 0 0 1 0 11.200',
+    full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+    clock: 'M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M12 6.500V12l3.600 2.200',
+    sun: 'M16 12a4 4 0 1 1-8 0a4 4 0 0 1 8 0M12 2.500v2M12 19.500v2M2.500 12h2M19.500 12h2M5.300 5.300l1.400 1.400M17.300 17.300l1.400 1.400M5.300 18.700l1.400-1.400M17.300 6.700l1.400-1.400',
+    dawn: 'M7 17a5 5 0 0 1 10 0M2.500 17h2M19.500 17h2M5.300 10.300l1.400 1.400M18.700 10.300l-1.400 1.400M3 21h18M12 9V3M9.500 5.500 12 3l2.500 2.500',
+    dusk: 'M7 17a5 5 0 0 1 10 0M2.500 17h2M19.500 17h2M5.300 10.300l1.400 1.400M18.700 10.300l-1.400 1.400M3 21h18M12 3v6M9.500 6.500 12 9l2.500-2.500',
+    moon: 'M20 14.500A8.500 8.500 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500zM17 4v4M15 6h4',
+    eye: 'M2 12s3.800-6.500 10-6.500S22 12 22 12s-3.800 6.500-10 6.500S2 12 2 12zM15 12a3 3 0 1 1-6 0a3 3 0 0 1 6 0',
+    behind: 'M15 6a3 3 0 1 1-6 0a3 3 0 0 1 6 0M5.500 20c0-5 2.500-8 6.500-8s6.500 3 6.500 8',
+    out: 'M16.500 10.500a6 6 0 1 1-12 0a6 6 0 0 1 12 0M15 15l5.500 5.500M8 10.500h5',
+    in: 'M16.500 10.500a6 6 0 1 1-12 0a6 6 0 0 1 12 0M15 15l5.500 5.500M8 10.500h5M10.500 8v5',
+    jump: 'M13 2 5 13.500h6L10 22l9-12h-6.500z',
+    route: 'M7.500 18a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0M7.500 18H16a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h9M15.500 1.500 18 4l-2.500 2.500',
+    // what you can do here
+    lift: 'M7 11v9H3.500v-9zM7 11l4-8c1.700 0 2.600 1.200 2.200 2.800L12.500 9H18a2 2 0 0 1 2 2.400l-1.300 7a2 2 0 0 1-2 1.600H7',
+    off: 'M11.700 4.200a1.800 1.800 0 1 1-3.600 0a1.800 1.800 0 0 1 3.600 0M9.700 8.500l-.9 5.500 3.200 2.800 1 4.700M8.800 14l-1 3.600-3 3.400M5 12.600l1.300-3.300 3.400-.8 2 3 2.600 1M19 7v9M16.500 13.500 19 16l2.500-2.500',
+    drop: 'M15 4.500a2.200 2.200 0 1 1-4.400 0a2.200 2.200 0 0 1 4.400 0M12.800 9v6M8.500 10.500l4.300-1.500 4.300 1.500M10.200 21l2.600-6 2.600 6M2.500 12h4M4.500 10l-2 2 2 2',
+    bell: 'M12 3v2M6 17c1.400-1.500 1.500-3.500 1.500-6a4.500 4.500 0 0 1 9 0c0 2.500.1 4.500 1.500 6zM12 17v2.500M10.500 20.500h3M3 8.500c.3-1.700 1-3 2-4M21 8.500c-.3-1.700-1-3-2-4',
+    climb: 'M5 3v18M13 3v18M5 7h8M5 12h8M5 17h8M19 17V8M16.500 10.500 19 8l2.500 2.500',
+    down: 'M5 3v18M13 3v18M5 7h8M5 12h8M5 17h8M19 7v9M16.500 13.500 19 16l2.500-2.500',
+    top: 'M3 17.500 12 21l9-3.500M12 3l-9 5 9 5 9-5zM3 13l9 4 9-4',
+    // places
+    temple: 'M12 2.500V5M12 2.500l3 1-3 1M12 5C9 7.500 8 10 7.800 13h8.400C16 10 15 7.500 12 5zM6 13h12v8H6zM10 21v-4.500h4V21',
+    shop: 'M4.500 12v8.500h15V12M3 9.500 5 4h14l2 5.500a3 3 0 0 1-6 0a3 3 0 0 1-6 0a3 3 0 0 1-6 0M10 20.500v-5h4v5',
+    tree: 'M12 21v-8M12 14.500C7 14.500 4 12 4 8.700S7.500 3 12 3s8 2.400 8 5.700-3 5.800-8 5.800zM8 21h8',
+    tank: 'M5 4h14v5.500c0 1.700-3 3-7 3s-7-1.300-7-3zM7.500 12v9M16.500 12v9M12 12.500V21M7.500 17h9',
+    milk: 'M9 3h6v3l2.500 3.500V20a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1V9.500L9 6zM6.500 12.500h11M9 6h6',
+    school: 'M12 4 2 9l10 5 10-5zM6 11.300V17c2 2 10 2 12 0v-5.700M21 9.500V15',
+    office: 'M3 9l9-5.500L21 9zM5.500 9v9M10 9v9M14 9v9M18.500 9v9M3 21h18',
+    child: 'M14.500 5.500a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0M12 8.500V15M7 12.500l5-3 5 3M9 21l3-6 3 6',
+    water: 'M2 8c2.500-2 4.500-2 6.700 0s4.400 2 6.600 0 4.400-2 6.700 0M2 13c2.500-2 4.500-2 6.700 0s4.400 2 6.600 0 4.400-2 6.700 0M2 18c2.500-2 4.500-2 6.700 0s4.400 2 6.600 0 4.400-2 6.700 0',
+    home: 'M3 11l9-7 9 7M5.500 9.500V20h13V9.500M10 20v-6h4v6',
+  },
+  KIND = { parlour: 'shop', vijay: 'shop', chowk: 'tree', tank: 'tank', dairy: 'milk', school: 'school', panch: 'office', anganwadi: 'child', canal: 'water', pond: 'water', home: 'home' };
+const art = k => `<svg viewBox="0 0 24 24" data-i="${k}"><path d="${ART[k] || ICON[k] || ''}"/></svg>`,
+  photo = k => `<img src="./ui/${k}.webp" alt="" draggable="false">`,
+  tip = t => `<span class="tip">${t}</span>`;
+// the numbers round the speedometer: each vehicle has its own top speed
+let dialMax = 80;
+function dial(m) {
+  const [max, by] = m === 'tractor' ? [40, 10] : m === 'bullet' ? [100, 20] : [80, 20];
+  dialMax = max;
+  let s = '';
+  for (let v = 0, n = max / by; v <= n * 4; v++) {
+    const a = ((v / (n * 4)) * 260 - 130) * (Math.PI / 180),
+      big = v % 4 === 0,
+      p = r => `${(60 + Math.sin(a) * r).toFixed(1)} ${(60 - Math.cos(a) * r).toFixed(1)}`;
+    s += `<path d="M${p(48)}L${p(big ? 40 : 44)}" stroke="${v / (n * 4) > 0.79 ? '#ff5a36' : '#fff3dc'}" stroke-width="${big ? 2.4 : 1.2}"/>`;
+    if (big) s += `<text x="${p(31).split(' ')[0]}" y="${+p(31).split(' ')[1] + 3.6}" text-anchor="middle" fill="#fff3dc" font-size="10.5" font-weight="700">${(v / 4) * by}</text>`;
+  }
+  $('ticks').innerHTML = s;
+}
+// the time in Khanpur, wherever the phone is
+const hourThere = () => {
+  const d = new Date();
+  return (d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600 + 5.5) % 24;
+};
+function now(on) {
+  W.now = on;
+  store.set('time', on ? 'now' : '');
+  if (!on) return $('now').setAttribute('aria-pressed', false);
+  W.clock = $('run').checked = false;
+  setHour(hourThere());
+}
 function badge(c, x, y, s) {
   // you on the small round map: it turns with you, so the pointer is always up
   c.save();
@@ -1133,7 +1217,8 @@ function map() {
 }
 function zoom(z) {
   W.zoom = z;
-  $('zoom').textContent = z ? 'Show village' : 'Show roads';
+  $('zoom').innerHTML = art(z ? 'in' : 'out');
+  $('zoom').setAttribute('aria-label', z ? 'Show the village' : 'Show the roads around');
   return map();
 }
 const RANK = ['home', 'hanuman', 'naklang', 'shiv', 'goga', 'shenal', 'bapu', 'parlour', 'vijay', 'school', 'chowk', 'dairy', 'sikotar', 'sachiyar', 'panch', 'tank', 'pond', 'anganwadi', 'canal'];
@@ -1145,18 +1230,24 @@ function placeList() {
       n = document.createElement('span');
     g.textContent = p.gu;
     n.textContent = p.en;
+    e.innerHTML = art(KIND[p.id] || 'temple');
     e.append(g, n);
     e.dataset.p = p.id;
     e.onclick = () => pickPlace(p);
     box.append(e);
   }
 }
+// the big button under the map shows what will take you there
+function going() {
+  const m = W.ride.mode;
+  $('goRide').innerHTML = photo(m === 'walk' ? 'walk-' + W.ride.who : m) + art('route');
+  $('goRide').setAttribute('aria-label', m === 'walk' ? 'Walk there' : 'Ride there');
+}
 function pickPlace(p) {
   W.pick = p;
-  const w = W.ride.mode === 'walk';
   for (const e of document.querySelectorAll('[data-p]')) e.setAttribute('aria-pressed', e.dataset.p === p.id);
   $('goRide').disabled = $('goJump').disabled = false;
-  $('goRide').textContent = w ? 'Walk there' : 'Ride there';
+  going();
   $('goRide').onclick = () => {
     sheet(null);
     autoTo([p.id], [p.gu, 'On the way to ' + p.en]);
@@ -1183,6 +1274,7 @@ function sheet(id) {
   W.ride.in.go = W.ride.in.stop = W.ride.in.turn = 0;
   if (id === 'mapS') {
     W.pick = null;
+    going();
     $('goRide').disabled = $('goJump').disabled = true;
     for (const e of document.querySelectorAll('[data-p]')) e.setAttribute('aria-pressed', false);
     requestAnimationFrame(() => zoom(0).off && zoom(1)); // open on the view that has you in it
@@ -1191,6 +1283,16 @@ function sheet(id) {
 
 function ui() {
   const I = W.ride.in;
+  for (const e of document.querySelectorAll('svg[data-i]')) e.innerHTML = `<path d="${ART[e.dataset.i] || ICON[e.dataset.i]}"/>`;
+  for (const b of document.querySelectorAll('[data-m]')) if (b.dataset.m !== 'walk') b.innerHTML = photo(b.dataset.m);
+  for (const b of document.querySelectorAll('[data-w]')) b.innerHTML = photo(b.dataset.w);
+  for (const b of document.querySelectorAll('button[aria-label]')) b.title = b.getAttribute('aria-label');
+  const tab = t => {
+    for (const e of document.querySelectorAll('.tabs [data-t]')) e.setAttribute('aria-selected', e.dataset.t === t);
+    for (const e of document.querySelectorAll('.c[data-t]')) e.classList.toggle('on', e.dataset.t === t);
+  };
+  for (const b of document.querySelectorAll('.tabs [data-t]')) b.onclick = () => tab(b.dataset.t);
+  tab('ride');
   for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => mode(b.dataset.m);
   for (const b of document.querySelectorAll('[data-v]')) b.onclick = () => view(+b.dataset.v);
   for (const b of document.querySelectorAll('[data-w]')) b.onclick = () => who(b.dataset.w);
@@ -1205,7 +1307,7 @@ function ui() {
     say(['Behind the rider', 'Rider’s eyes', 'Roadside camera'][W.ride.view], '', 1.4);
   };
   $('mini').onclick = () => sheet('mapS');
-  $('set').onclick = () => sheet('setS');
+  $('set').onclick = $('set0').onclick = () => sheet('setS');
   for (const b of document.querySelectorAll('.sheet .x')) b.onclick = () => sheet(null);
   $('zoom').onclick = () => zoom(W.zoom ? 0 : 1);
   placeList();
@@ -1214,13 +1316,24 @@ function ui() {
     for (const a of W.life.near) if (a.road) a.lat = Math.sign(a.lat || 1) * (a.road.w / 2 + 1.8);
   };
   $('horn').onclick = horn;
-  $('time').oninput = e => {
-    W.clock = false;
-    $('run').checked = false;
-    setHour(+e.target.value);
+  const at = h => {
+    W.clock = $('run').checked = false;
+    now(false);
+    setHour(h);
   };
+  $('time').oninput = e => at(+e.target.value);
+  for (const b of document.querySelectorAll('[data-h]')) b.onclick = () => at(+b.dataset.h);
+  $('now').onclick = () => now(true);
+  setInterval(() => W.now && !document.hidden && setHour(hourThere()), 15000);
   $('run').onchange = e => {
     W.clock = e.target.checked;
+    if (W.clock) now(false);
+  };
+  $('vol').value = W.sound.vol = store.get('vol', 1);
+  $('vol').oninput = e => {
+    W.sound.vol = +e.target.value;
+    store.set('vol', W.sound.vol);
+    quiet(false);
   };
   const quiet = off => {
     W.sound.mute(!off);
@@ -1391,6 +1504,8 @@ function ui() {
     I.go = u ? 1 : 0;
     I.stop = d ? 1 : 0;
     I.run = K.ShiftLeft ? 1 : 0;
+    $('gas').classList.toggle('dn', !!u);
+    $('brk').classList.toggle('dn', !!d);
   };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;

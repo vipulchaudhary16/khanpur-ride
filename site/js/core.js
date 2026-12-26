@@ -71,6 +71,7 @@ export const U = {
   tMirror: { value: null },
   uMirM: { value: new THREE.Matrix4() },
   uMirOn: { value: 0 },
+  uNight: { value: new THREE.Vector4(1, 1, 1, 0) }, // what is left of the sky's light at night, and how much it is night
 };
 
 /* ---------- loading ---------- */
@@ -376,7 +377,9 @@ const FIT = (() => {
 })();
 export class Sky {
   constructor(scene, data, tex, shadowSize) {
-    this.d = data;
+    // the five skies run from 8.45 am to 6.24 pm; before that the evening ones serve again, with the sun on the other side
+    const dawn = (i, h) => ({ ...data[i], h, az: 360 - data[i].az, row: i });
+    this.d = [dawn(4, 6.7), dawn(3, 7.1), ...data.map((d, i) => ({ ...d, row: i }))];
     this.sun = new THREE.DirectionalLight(0xffffff, 1);
     this.probe = new THREE.LightProbe();
     this.dir = new V3();
@@ -405,6 +408,7 @@ export class Sky {
       uTime: U.uTime,
       uNoise: U.uNoise,
       uSkyUp: U.uSkyUp,
+      uNight: U.uNight,
     };
     this.dome = new THREE.Mesh(
       new THREE.SphereGeometry(1, 48, 24),
@@ -415,14 +419,15 @@ export class Sky {
         fog: false,
         vertexShader:
           'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*100.,1.); gl_Position=vec4(p.xy,p.w*.999999,p.w); }',
-        fragmentShader: `varying vec3 vD; uniform sampler2D tSky,uNoise; uniform float uA,uB,uT,uAz; uniform vec3 uDisc,uSkyUp; ${HAZE}
+        fragmentShader: `varying vec3 vD; uniform sampler2D tSky,uNoise; uniform float uA,uB,uT,uAz; uniform vec3 uDisc,uSkyUp; uniform vec4 uNight; ${HAZE}
       // thin winter clouds: a few small heaps low down, and long streaks high up
       vec4 cloud(vec3 d){ vec2 p=d.xz/(d.y+.10),w=vec2(uTime*.0016,uTime*.0006); vec4 a=texture2D(uNoise,p*.055+w),b=texture2D(uNoise,p*.21-w*1.6+a.rg*.06),e=texture2D(uNoise,p*.73+w*2.); float n=a.r*.62+b.g*.28+e.b*.14; float heap=smoothstep(.60,.80,n+.05*(1.-d.y)); vec2 h=vec2(p.x*.86+p.y*.5,p.y*.86-p.x*.5); vec4 f=texture2D(uNoise,h*vec2(.012,.075)+w*.7+a.gb*.03),g=texture2D(uNoise,h*vec2(.05,.42)+f.rg*.08); float streak=smoothstep(.50,.92,f.b*.75+g.a*.35)*.42; float t=clamp((n-.62)*3.6,0.,1.); return vec4(max(heap*.86,streak*(1.-heap)),t*heap,0.,0.); }
       vec3 smp(float i,vec2 q){ q.y=clamp(q.y,.004,.996); vec3 c=texture2D(tSky,vec2(q.x,(i+q.y)/5.)).rgb; return c*c*8.; }
       void main(){ vec3 d=normalize(vD); float el=max(asin(clamp(d.y,-1.,1.)),0.)/1.5707963; float az=atan(d.x,-d.z)-uAz; vec2 q=vec2(az/6.2831853+.5,1.-sqrt(el));
-        vec3 c=mix(smp(uA,q),smp(uB,q),uT); vec3 hz=hazeCol(d); c=mix(c,c*vec3(.80,.93,1.12),smoothstep(.02,.5,d.y)*(1.-uDusk)); c=mix(hz,c,smoothstep(-.005,.085,d.y));
+        vec3 c=mix(smp(uA,q),smp(uB,q),uT); vec3 hz=hazeCol(d); c=mix(c,c*vec3(.80,.93,1.12),smoothstep(.02,.5,d.y)*(1.-uDusk)); c*=uNight.rgb; c=mix(hz,c,smoothstep(-.005,.085,d.y));
+        if(uNight.w>.01&&d.y>0.){ vec3 g=d*170.,id=floor(g),f=fract(g)-.5; float h=fract(sin(dot(id,vec3(12.7,78.2,37.7)))*43758.5); float st=step(.988,h)*smoothstep(.34,.05,length(f))*(.3+.7*fract(h*917.))*(.75+.25*sin(uTime*2.+h*900.)); c+=vec3(.75,.82,1.)*st*.55*uNight.w*smoothstep(.02,.25,d.y); }
         float s=max(dot(d,uSun),0.);
-        if(d.y>.015){ vec4 k=cloud(d); vec3 lit=hazeCol(uSun)*.55+uFog[0]*.75+vec3(.05); float th=k.y; vec3 cc=mix(lit*1.12,uSkyUp*.9+uFog[0]*.42,th*.62)+uDisc*pow(s,24.)*(1.-th)*.10; c=mix(c,cc,k.x*smoothstep(.015,.12,d.y)); } c+=uDisc*(smoothstep(.99986,.99994,s)*26.+pow(s,900.)*1.3+pow(s,90.)*.10);
+        if(d.y>.015){ vec4 k=cloud(d); vec3 lit=hazeCol(uSun)*.55+uFog[0]*.75+vec3(.05)*uNight.rgb; float th=k.y; vec3 cc=mix(lit*1.12,uSkyUp*.9+uFog[0]*.42,th*.62)+uDisc*pow(s,24.)*(1.-th)*.10; c=mix(c,cc,k.x*smoothstep(.015,.12,d.y)); } c+=uDisc*(smoothstep(.99986,.99994,s)*26.+pow(s,900.)*1.3+pow(s,90.)*.10);
         c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)*.012*c; gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -435,8 +440,13 @@ export class Sky {
     this.set(9);
   }
   set(h) {
-    // h = clock hour
-    const D = this.d;
+    // h = clock hour, 0 to 24
+    const D = this.d,
+      night = h > 12 ? sm(18.45, 19.2, h) : 1 - sm(5.9, 6.65, h),
+      N = [0.035, 0.055, 0.115].map(v => 1 + (v - 1) * night);
+    U.uNight.value.set(...N, night);
+    this.hour = h;
+    U.uDusk.value = h > 12 ? sm(17.7, 18.3, h) : 1 - sm(6.8, 7.3, h);
     h = Math.min(Math.max(h, D[0].h), D[D.length - 1].h);
     let i = 0;
     while (i < D.length - 2 && h > D[i + 1].h) i++;
@@ -444,23 +454,25 @@ export class Sky {
       b = D[i + 1],
       t = (h - a.h) / (b.h - a.h),
       u = this.u;
-    this.hour = h;
-    u.uA.value = i;
-    u.uB.value = i + 1;
+    u.uA.value = a.row;
+    u.uB.value = b.row;
     u.uT.value = t;
     const el = (lerp(a.el, b.el, t) * Math.PI) / 180,
       az = (lerp(a.az, b.az, t) * Math.PI) / 180;
     u.uAz.value = az;
     this.dir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+    // the moon takes over when the sun's light is gone
+    const moon = night > 0.35,
+      mk = Math.min(1, Math.max(0, (night - 0.35) / 0.5));
+    if (moon) this.dir.set(0.46, 0.74, 0.49).normalize();
     U.uSun.value.copy(this.dir);
-    const s = [0, 1, 2].map(k => lerp(a.sun[k], b.sun[k], t)),
+    const s = moon ? [0.42 * mk, 0.52 * mk, 0.74 * mk] : [0, 1, 2].map(k => lerp(a.sun[k], b.sun[k], t)),
       m = Math.max(...s, 1e-3);
     this.sun.color.setRGB(s[0] / m, s[1] / m, s[2] / m);
     this.sun.intensity = m;
-    u.uDisc.value.set(s[0], s[1], s[2]).multiplyScalar(0.55);
-    a.fog.forEach((f, k) => U.uFog.value[k].set(...f.map((v, c) => lerp(v, b.fog[k][c], t))));
-    U.uSkyUp.value.set(...a.up.map((v, k) => lerp(v, b.up[k], t)));
-    U.uDusk.value = sm(17.7, 18.3, h);
+    u.uDisc.value.set(s[0], s[1], s[2]).multiplyScalar(moon ? 0.24 : 0.55);
+    a.fog.forEach((f, k) => U.uFog.value[k].set(...f.map((v, c) => lerp(v, b.fog[k][c], t) * N[c] * (k ? 1 - night : 1))));
+    U.uSkyUp.value.set(...a.up.map((v, k) => lerp(v, b.up[k], t) * N[k]));
     // light from the whole sky, turned so that its bright side faces the sun
     const S2 = Math.hypot(this.dir.x, this.dir.z),
       sx = this.dir.x / S2,
@@ -475,7 +487,7 @@ export class Sky {
       FIT.forEach((row, k) => {
         let o = 0;
         for (let i = 0; i < v.length; i++) o += row[i] * v[i];
-        this.probe.sh.coefficients[k].setComponent(c, o);
+        this.probe.sh.coefficients[k].setComponent(c, o * (N[c] + night * [0.1, 0.12, 0.16][c])); // a little more than the sky gives, so that you can see people
       });
     }
   }
