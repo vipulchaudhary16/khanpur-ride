@@ -82,7 +82,27 @@ export const WAIT = [
   [-420, -128, 1],
   [330, -160, 1],
 ];
-const GOALS = ['shenal', 'parlour', 'goga', 'shiv', 'school', 'dairy', 'vijay', 'bapu', 'naklang', 'panch'];
+// each has a recording "to_..." in voice/
+const GOALS = [
+  'canal',
+  'shenal',
+  'parlour',
+  'goga',
+  'sikotar',
+  'chowk',
+  'hanuman',
+  'shiv',
+  'tank',
+  'dairy',
+  'school',
+  'panch',
+  'anganwadi',
+  'vijay',
+  'sachiyar',
+  'naklang',
+  'bapu',
+  'pond',
+];
 export const goals = () => GOALS;
 // where you are when no place is close and the road has no name
 export const zoneName = (x, y, zones, road) => (road ? ['ખાનપુર ગામ', 'Village lane'] : null);
@@ -90,3 +110,26 @@ export const zone = () => 'farm'; // how people live around a point: cattle at e
 export const NEAR = 2; // few houses, so they can be drawn in full from this many times further away than in a town
 // what you look at first from the top of the water tank, and what is said there
 export const TANK = { look: [-95, 60], gu: 'ટાંકી ઉપરથી આખું ગામ', en: 'The whole village from the top. Drag to look around' };
+// what the guide says here, see talk.js: line, button it points at, words on the screen
+export const TELL = {
+  hello: ['', 'રામ રામ!', 'Welcome to Khanpur. Come, I will show you the village'],
+  can_tank: ['', 'ટાંકી ઉપર ચડો', 'Climb the water tank to see the whole village'],
+  can_auto: ['auto', 'જાતે ન ચલાવવું હોય તો', 'Touch the wheel, and I will take you round the village'],
+  auto: ['', 'આરામથી બેસો', 'Sit back. I will take you round the village'],
+  end: ['', 'ફરી આવજો', 'That was the whole village. Come again'],
+};
+export const BELLS = ['shenal', 'goga', 'sikotar', 'hanuman', 'shiv', 'sachiyar', 'naklang', 'bapu']; // temples where you can ring
+// the icon of each place in the list under the map; the others are temples
+export const KIND = {
+  parlour: 'shop',
+  vijay: 'shop',
+  chowk: 'tree',
+  tank: 'tank',
+  dairy: 'milk',
+  school: 'school',
+  panch: 'office',
+  anganwadi: 'child',
+  canal: 'water',
+  pond: 'water',
+  home: 'home',
+};

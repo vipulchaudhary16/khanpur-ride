@@ -4,7 +4,7 @@ A 3D ride through three places in Vav-Tharad district, Gujarat: Khanpur near Tha
 
 It is plain HTML and JavaScript, so there is nothing to install or build.
 
-- `site/` is the website, and the only folder that gets uploaded (17 MB).
+- `site/` is the website, and the only folder that gets uploaded (19 MB).
 - `map/` has the map data and the scripts that lay out the villages. You need it only to move or change things.
 - `sound/` has the script that cut the recordings, and the list of who made them.
 
@@ -30,6 +30,7 @@ On a phone in the same Wi-Fi, open `http://` + your computer's address + `:8000`
 - **Get down:** press "Get down" when slow, walk anywhere, then come back and press "Get on". The small map shows where the vehicle stands.
 - **Temples:** walk up the steps and in, and ring the bell.
 - **Water tank** (Khanpur and Bhabhar): stop near it and press "Climb the tank". On the roof, "Top view" shows the whole place from above: drag to turn, pinch or scroll to come closer.
+- **Time of day:** in settings, under Picture, press "Now" to ride at the time it is in Gujarat this minute, or choose morning, noon, evening or night. At night there are stars, a moon, street lamps and your headlight.
 - **Railway station** (Bhabhar): walk through the building onto the platform. A train comes every few minutes, and the gates close for it.
 - **Give a lift:** stop beside a person with a raised hand (white dots on the small map), then take them where they ask. "Ride for me" goes there by itself.
 
@@ -102,7 +103,9 @@ Copy everything inside `site/` to the web folder. Turn on HTTPS, and gzip for `.
 
 - **What is real:** the roads are, everywhere. In Bhabhar and Sanva also the railway, where the houses stand and how big they are, the trees, field edges and ponds. How things look is drawn from photos and street views in Khanpur, and guessed in Bhabhar and Sanva. The page says what is what under settings; the full lists are in `map/khanpur/README.md` and `map/bhabhar/README.md`.
 - **"My house":** Khanpur's map shows a house marked મારું ઘર, drawn from a house plan. `map/khanpur/README.md` says how to take it out.
+- **Picture quality:** Auto looks at the device and picks Low, Medium, High or Ultra, then checks the real speed and changes if needed. You can choose one yourself in settings. Low also downloads less.
+- **Sound:** the speaker button mutes everything, and the page remembers it. On a computer, press N.
 - **Full screen on a phone:** open the site, then choose "Add to Home Screen" in the browser menu.
-- **Slow phones:** the ride lowers its sharpness first, then its detail, by itself. On a fast phone, turn on "Best picture" in the settings.
+- **Slow phones:** the ride lowers its sharpness first, then its detail, by itself.
 - **Picture labels:** some pictures in `site/tex` carry Content Credentials, a hidden label that says where the file came from. Visitors don't see it.
 - **Credits:** keep the credits text in the settings. The licences of the maps, the heights and the voices ask for it.

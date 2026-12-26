@@ -1,5 +1,6 @@
 // Everything that moves by itself: villagers, animals, traffic, birds, flags.
 import { THREE, H, U, C, EXT, keyOf, patch, depthMat, b64, WATER_Y, inside, rnd, pick } from './core.js';
+import { BODY, Contact } from './look.js';
 import { rng } from './mesher.js';
 import { paint } from './street.js';
 import { baseOf } from './chunk.js';
@@ -167,9 +168,11 @@ const moves = m => {
   }
   return { t, clips };
 };
+const WOMEN = ['woman', 'panihari', 'sitter'],
+  BEASTS = ['cow', 'buffalo', 'camel', 'goat', 'dog', 'mor'];
 class Kind {
   // shade: this one is only seen by the sun
-  constructor(scene, m, cap, { t, clips }, shade) {
+  constructor(scene, kind, m, cap, { t, clips }, shade) {
     const g = geo(m, new THREE.InstancedBufferGeometry()),
       k = b64(m.k, Uint8Array),
       w = b64(m.w, Uint8Array),
@@ -198,18 +201,19 @@ class Kind {
       this.at[a] = b;
     }
     this.clips = clips;
-    const u = { tBone: { value: t } },
+    this.name = kind;
+    const u = { tBone: { value: t }, uKind: { value: WOMEN.includes(kind) ? 1 : BEASTS.includes(kind) ? 2 : 0 } },
       h = {
         key: 'crowd',
-        vpars: 'uniform float uTime;' + SKIN,
+        vpars: 'uniform float uTime; varying vec3 vP; varying float vQ;' + SKIN,
         vnormal: SKB + ' objectNormal=normalize(sk_*normal);',
-        vbegin: 'vec3 tc_=aC.a<.5?vec3(1.):aC.a<1.5?iC1:aC.a<2.5?iC2:iC3; vC=pow(aC.rgb/255.,vec3(2.2))*tc_; transformed=sk_*(position*iS)+st_;',
-        fpars: 'varying vec3 vC;',
-        fmap: 'diffuseColor.rgb=vC;',
+        vbegin:
+          'vec3 tc_=aC.a<.5?vec3(1.):aC.a<1.5?iC1:aC.a<2.5?iC2:iC3; vC=pow(aC.rgb/255.,vec3(2.2))*tc_; vP=position; vQ=aC.a; transformed=sk_*(position*iS)+st_;',
+        ...BODY,
       };
     this.mesh = new THREE.Mesh(g, patch(new THREE.MeshLambertMaterial(), h, u));
     this.mesh.customDepthMaterial = depthMat(
-      { key: 'crowd', vpars: h.vpars.replace('varying vec3 vC;', ''), vbegin: SKB + ' transformed=sk_*(position*iS)+st_;' },
+      { key: 'crowd', vpars: h.vpars.replace(/varying \w+ v[CPQ];/g, ''), vbegin: SKB + ' transformed=sk_*(position*iS)+st_;' },
       u,
     );
     this.mesh.frustumCulled = false;
@@ -241,6 +245,7 @@ class Kind {
     A.iC2.array.set(a.c2, i * 3);
     A.iC3.array.set(a.c3, i * 3);
     A.iS.array[i] = a.s;
+    if (this.feet && !a.up_ && a.clip !== 'ride' && a.clip !== 'drive') this.feet.add(this.name, a.x, a.h, a.y, a.ry);
   }
   end() {
     this.g.instanceCount = this.shade ? 0 : this.n;
@@ -268,15 +273,16 @@ const CYCLE = {
 
 /* ---------- vehicles ---------- */
 export function vehicleMaterial(env) {
-  const m = new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: 0.42, side: THREE.DoubleSide });
+  const m = new THREE.MeshStandardMaterial({ envMap: env, envMapIntensity: 0.8, side: THREE.DoubleSide });
   return patch(m, {
     key: 'veh',
-    vpars: `attribute vec4 aC; attribute vec3 aM; varying vec3 vC,vM; attribute vec3 iT1,iT2; attribute float iL; varying float vL;`,
-    vbegin: 'vC=pow(aC.rgb/255.,vec3(2.2))*(aC.a<.5?vec3(1.):aC.a<1.5?iT1:iT2); vM=aM; vL=iL;',
-    fpars: 'varying vec3 vC,vM; varying float vL;',
-    fmap: 'float ds_=0.; diffuseColor.rgb=vC;',
-    frough: 'roughnessFactor=vM.x/255.;',
-    fmetal: 'metalnessFactor=vM.y/255.;',
+    vpars: `attribute vec4 aC; attribute vec3 aM; varying vec3 vC,vM,vP; attribute vec3 iT1,iT2; attribute float iL; varying float vL;`,
+    vbegin: 'vP=position; vC=pow(aC.rgb/255.,vec3(2.2))*(aC.a<.5?vec3(1.):aC.a<1.5?iT1:iT2); vM=aM; vL=iL;',
+    fpars: 'uniform sampler2D uNoise; varying vec3 vC,vM,vP; varying float vL;',
+    // road dust: thick low down, thin above, with wiped places
+    fmap: `vec2 du_=vec2(vP.z+vP.x*.6,vP.y); float dn_=texture2D(uNoise,du_*.7).r*.6+texture2D(uNoise,du_*2.9).g*.4; float ds_=clamp(smoothstep(.95,.05,vP.y)*(.25+1.1*dn_)*.62+smoothstep(.42,.75,dn_)*.10,0.,.75)*(1.-step(.5,vM.z)); diffuseColor.rgb=mix(vC,vec3(.40,.30,.20),ds_);`,
+    frough: 'roughnessFactor=mix(max(vM.x/255.,.16),.95,min(ds_*1.25,1.));',
+    fmetal: 'metalnessFactor=vM.y/255.*(1.-ds_);',
     femit: 'if(vM.z>.5) totalEmissiveRadiance+=vM.z<1.5?vec3(1.,.93,.78)*vL*3.:vec3(1.,.05,.03)*vL*1.2;',
   });
 }
@@ -389,6 +395,7 @@ class Fleet {
   }
   // d = metres from the eye
   add(kind, v, d) {
+    if (d < 90) this.feet?.add(kind, v.x, v.h, v.y, v.ry);
     this.M.compose(this.p.set(v.x, v.h, -v.y), this.Q.setFromEuler(this.E.set(v.pitch || 0, v.ry, v.roll || 0)), this.one);
     const L = this.k[kind];
     this.put(L[d < this.far[0] ? 0 : d < this.far[1] ? 1 : 2], WHEEL[kind] || {}, v);
@@ -485,13 +492,16 @@ export class Life {
       const c = caps[m.name] || 16,
         b = moves(m),
         small = thin(m.lo, m.name === 'dog' || m.name === 'goat' || m.name === 'mor' ? 0.07 : 0.1);
-      this.K[m.name] = new Kind(scene, m, Math.ceil(c * 0.6), b);
-      this.Q[m.name] = new Kind(scene, m.lo, c, b);
-      this.Z[m.name] = new Kind(scene, small, c, b);
-      this.D[m.name] = new Kind(scene, small, c, b, true);
+      this.K[m.name] = new Kind(scene, m.name, m, Math.ceil(c * 0.6), b);
+      this.Q[m.name] = new Kind(scene, m.name, m.lo, c, b);
+      this.Z[m.name] = new Kind(scene, m.name, small, c, b);
+      this.D[m.name] = new Kind(scene, m.name, small, c, b, true);
     }
     this.vmat = vehicleMaterial(env);
     this.fleet = new Fleet(scene, models.vehicles, this.vmat, { rick: rickGeo(), chhakdo: chhakdoGeo(), van: vanGeo(), pickup: pickupGeo() }, q);
+    // soft shade where feet and wheels touch the ground
+    this.feet = this.fleet.feet = new Contact(scene, q.ao ? 0.42 : 0.6);
+    for (const k in this.K) this.K[k].feet = this.Q[k].feet = this.feet;
     this.A = []; // people and animals that walk, or stand at one fixed place
     this.V = []; // traffic
     this.sq = new Map(); // 80 m square -> who stands there and what is parked there
@@ -852,8 +862,8 @@ export class Life {
   cast(m) {
     if (this.K[m.name]) return;
     const b = moves(m);
-    this.K[m.name] = new Kind(this.scene, m, 1, b);
-    this.D[m.name] = new Kind(this.scene, m, 1, b, true);
+    this.K[m.name] = new Kind(this.scene, m.name, m, 1, b);
+    this.D[m.name] = new Kind(this.scene, m.name, m, 1, b, true);
     this.Q[m.name] = this.Z[m.name] = { begin() {}, end() {}, add() {} };
   }
   agent(k, o) {
@@ -1216,9 +1226,14 @@ export class Life {
       fragmentShader:
         'varying vec3 vW; varying float vL; uniform vec3 uSkyUp; void main(){ gl_FragColor=vec4((vL<.8?vec3(.20,.21,.24):vL<.99?vec3(.7):vec3(.05,.045,.045))*(.35+uSkyUp),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
     });
-    const b = new THREE.Mesh(g, m);
+    const b = (this.flying = new THREE.Mesh(g, m));
     b.frustumCulled = false;
     scene.add(b);
+  }
+  // late at night most people are at home, and so are the children and the women who fetch water
+  awake(a) {
+    if (a.statue || a.hail || a.board || a.tag || BEASTS.includes(a.k)) return true;
+    return a.k !== 'kid' && a.k !== 'panihari' && !a.run && (a.night ??= Math.random()) < 0.14;
   }
   // the flocks move on when you do
   flocks(e) {
@@ -1305,11 +1320,14 @@ export class Life {
     }
     this.fleet.begin();
     this.near.length = 0;
-    const lamp = U.uDusk.value;
+    const lamp = U.uDusk.value,
+      late = U.uNight.value.w > 0.95;
+    this.late = late; // most people are asleep, see awake
+    this.flying.visible = !late;
     for (const { a: list } of this.sq.values())
       for (const a of list) {
         const d = Math.hypot(a.x - eye.x, a.y - eye.y);
-        if (d > R2) continue;
+        if (d > R2 || (late && !this.awake(a))) continue;
         if (a.home) this.goHome(a, d, dt);
         show(a, d);
         if (d < 26) this.near.push(a);
@@ -1388,6 +1406,7 @@ export class Life {
         a.h = this.roads.ground(a.x, a.y).y;
       }
       const d = Math.hypot(a.x - eye.x, a.y - eye.y);
+      if (late && !this.awake(a)) continue;
       if (d < (a.statue ? R2 * 1.6 : R2)) {
         show(a, d);
         if (d < 26 && !a.statue) this.near.push(a);
@@ -1506,6 +1525,7 @@ export class Life {
           a.y = v.y - c * z + s * x;
           a.h = v.h + y;
           a.ry = v.ry + turn;
+          a.up_ = y > 0; // sits on something: no shade on the ground
           if (d < 260) show(a, d);
         };
       if (v.kind === 'bike' || v.kind === 'scooter') {
@@ -1567,5 +1587,7 @@ export class Life {
     }
     this.fleet.end();
     this.flocks(eye);
+    if (me && me.own) this.feet.add(...me.own);
+    this.feet.end();
   }
 }

@@ -26,8 +26,8 @@ function middle(homes, x, y) {
 
 export class Foot {
   // place = the files of the village, places = the named spots on its map, homes = its houses
-  constructor(scene, { ride, life, roads, solids, sound, place, places, feet, crowd, stopFor, say, homes }) {
-    Object.assign(this, { scene, ride, life, roads, solids, sound, place, places, stopFor, say });
+  constructor(scene, { ride, life, roads, solids, sound, talk, place, places, feet, crowd, stopFor, say, homes }) {
+    Object.assign(this, { scene, ride, life, roads, solids, sound, talk, place, places, stopFor, say });
     ride.foot = this;
     this.crowd = Object.fromEntries(crowd.map(m => [m.name, m]));
     this.tank = feet.tank;
@@ -247,6 +247,7 @@ export class Foot {
           then: { on: 'roof', face: 1 },
         };
         this.say(this.place.TANK.gu, this.place.TANK.en, 5);
+        this.talk.tell(['roof']);
       } else if (U.dir < 0 && U.i <= 0) {
         const a = Math.atan2(T.x - T.X, T.z - T.Z);
         r.up = {
@@ -402,6 +403,7 @@ export class Foot {
     a.rate = 1.5 / CYCLE[a.k];
     r.v = 0;
     this.say(this.board.to.gu + ' જવું છે', 'They want to go to: ' + this.board.to.en, 4);
+    this.talk.person(a, 'to_' + this.board.to.id);
   }
   boarding(dt) {
     const B = this.board,
@@ -490,6 +492,7 @@ export class Foot {
     this.gone.push(a);
     this.dropped = performance.now();
     this.changed();
+    this.talk.person(a, there ? 'thanks_' + r.who : 'walk');
     there ? this.say('આભાર! રામ રામ', 'Dropped at ' + L.to.en + '. They say thank you', 4) : this.say('ભલે, અહીંથી ચાલી જઈશ', 'They will walk from here', 3);
   }
   left() {
@@ -528,6 +531,7 @@ export class Foot {
       a.clip = call ? 'hail' : 'stand';
       a.rate = call ? 0.8 : 0.16;
       a.ry += wrap((call ? Math.atan2(r.x - a.x, a.y - r.y) : s.ry) - a.ry) * Math.min(1, dt * 4);
+      if (call && d < 24 && !r.auto && performance.now() - (a.asked || -1e9) > 25000 && this.talk.person(a, 'ask_' + r.who, 1)) a.asked = performance.now();
       if (call && d < 26 && !this.told && !r.auto) {
         this.told = 1;
         this.say('લિફ્ટ જોઈએ છે', 'Stop beside the person with a raised hand to give a lift', 4.5);
@@ -538,6 +542,7 @@ export class Foot {
       if (d < 30 && !this.lift.near) {
         this.lift.near = 1;
         this.say('અહીં ઉતારજો', 'Stop here', 3);
+        this.talk.person(this.lift.a, 'stop');
       }
       if (d < 16 && Math.abs(r.v) < 0.8) this.drop(1);
     }

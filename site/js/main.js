@@ -2,23 +2,26 @@
 import { THREE, U, H, img, json, text, layers, withAlpha, picture, numbers, noiseTexture, setExt, setRelief, progress, Sky } from './core.js';
 import { VILLAGES, load } from './villages.js';
 import { W, $, Q, say, sheet, store } from './app.js';
-import { best, q, tune, resize } from './quality.js';
-import { Roads, buildLand, buildRoads, buildWater, buildCrops, buildPlants, buildGlow } from './world.js';
+import { LV, q, tune, resize, gauge, less } from './quality.js';
+import { Wide, Mirror, Post, stones } from './look.js';
+import { HG, Roads, buildLand, buildRoads, buildWater, buildCrops, buildPlants, buildGlow } from './world.js';
 import { Town } from './town.js';
 import { Rail } from './train.js';
 import { Chart } from './chart.js';
 import { Life } from './life.js';
 import { Rider, Solids } from './ride.js';
+import { Talk } from './talk.js';
 import { Foot } from './foot.js';
 import { Sound } from './sound.js';
 import { Dash } from './dash.js';
 import { begin, setAuto, stopFor } from './go.js';
-import { ui, hud, mode, shown, view, setHour, tickClock } from './ui.js';
+import { ui, hud, mode, shown, view, setHour, tickClock, hourThere } from './ui.js';
 
 /* ---------- loading ---------- */
 // what all villages use; it starts to load while people are still choosing one
 const shared = Promise.all([
-  ...['surf', 'surf_n', 'crop', 'crop_a', 'leaf', 'leaf_a', 'far', 'far_a', 'sky'].map(n => img(`./tex/${n}.webp`)),
+  ...['surf', 'surf_n', 'crop', 'crop_a', 'leaf', 'leaf_a'].map(n => img(`./tex/${q.small ? 's/' : ''}${n}.webp`)), // weak phones: half size
+  ...['far', 'far_a', 'sky'].map(n => img(`./tex/${n}.webp`)),
   ...['plants', 'models', 'sky'].map(n => json(`./data/${n}.json`)),
 ]);
 shared.catch(() => {}); // told when a village is opened
@@ -41,42 +44,43 @@ async function boot(id, back) {
     await Promise.all([
       shared,
       settings,
-      img(at('ground.webp')),
+      img(at(q.small ? 'ground_s.webp' : 'ground.webp')),
       img(at('mask.png')),
       img(at('relief.png')),
-      settings.then(p => img(at(best && p.SHARP_SIGNS ? 'signs_hd.webp' : 'signs.webp'))),
+      settings.then(p => img(at(q.post && p.SHARP_SIGNS ? 'signs_hd.webp' : 'signs.webp'))),
       json(at('village.json')),
       json(at('signs.json')),
       text(at('about.html')),
     ]);
   await stage('Laying out the roads', 88);
   setExt(village.ext);
-  const R = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+  const R = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !q.post, powerPreference: 'high-performance' });
   R.outputColorSpace = THREE.SRGBColorSpace;
-  R.toneMapping = THREE.ACESFilmicToneMapping;
+  R.toneMapping = THREE.CustomToneMapping; // see core.js
   R.toneMappingExposure = 1.0;
   R.shadowMap.enabled = q.shadow > 0;
   R.shadowMap.type = THREE.PCFSoftShadowMap;
   R.info.autoReset = true;
   const scene = new THREE.Scene(),
     cam = new THREE.PerspectiveCamera(60, 1, 0.12, 9000),
-    an = Math.min(best ? 8 : 4, R.capabilities.getMaxAnisotropy());
+    an = Math.min(q.aniso, R.capabilities.getMaxAnisotropy()),
+    F = q.small ? 256 : 512; // size of one picture in the big ones
   cam.layers.enable(1); // small things, left out of the mirrors
   U.uNoise.value = noiseTexture();
   U.tGround.value = picture(ground, { wrap: THREE.MirroredRepeatWrapping, aniso: an });
   U.tMask.value = numbers(mask, R.capabilities.maxTextureSize);
   setRelief(relief);
-  U.tSurf.value = layers(surf, 24, 512);
-  U.tSurfN.value = layers(surfN, 24, best ? 512 : 256, null, false, 512);
-  U.tCrop.value = layers(crop, 12, 512, cropA);
+  U.tSurf.value = layers(surf, 24, F);
+  U.tSurfN.value = layers(surfN, 24, q.normals, null, false, F);
+  U.tCrop.value = layers(crop, 12, F, cropA);
   U.tSurf.value.anisotropy = an;
-  U.tSurfN.value.anisotropy = U.tCrop.value.anisotropy = best ? an : 1;
+  U.tSurfN.value.anisotropy = U.tCrop.value.anisotropy = q.post ? an : 1;
   await breathe();
   const S = new Sky(scene, skyD, picture(sky), q.shadow),
     roads = new Roads(village.roads, village.bumps),
-    land = buildLand(scene, !best, village.waters),
-    rb = buildRoads(scene, roads, village.canals, !best);
-  buildWater(scene, village, rb.water);
+    land = buildLand(scene, !q.post, village.waters),
+    rb = buildRoads(scene, roads, village.canals, !q.post);
+  const ponds = buildWater(scene, village, rb.water);
   await stage('Building the houses', 91);
   q.aniso = an;
   q.houseNear *= place.NEAR || 1;
@@ -89,6 +93,7 @@ async function boot(id, back) {
     farT = withAlpha(far, farA);
   leafT.anisotropy = farT.anisotropy = an;
   await breathe();
+  stones(scene, q, HG);
   const pl = buildPlants(scene, village, plants, leafT, farT, q, roads);
   await stage('Waking everyone up', 97);
   const env = environment(R, S),
@@ -120,28 +125,51 @@ async function boot(id, back) {
     place,
     places,
     q,
+    LV,
+    draw,
     hour: 9.1,
     play: false,
     scale: 1,
   });
   W.chart = new Chart(village, roads, town.houses, ground, place.OPEN);
-  W.foot = new Foot(scene, { ride, life, roads, solids, sound, place, places, homes: town.houses, feet: town.feet, crowd: models.crowd, stopFor, say });
+  W.talk = new Talk(sound, ride, say, place);
+  W.foot = new Foot(scene, {
+    talk: W.talk,
+    ride,
+    life,
+    roads,
+    solids,
+    sound,
+    place,
+    places,
+    homes: town.houses,
+    feet: town.feet,
+    crowd: models.crowd,
+    stopFor,
+    say,
+  });
   W.foot.changed = shown;
   ride.tread = v => (W.play || W.still) && sound.tread(ride, v);
-  W.dash = new Dash(ride, best);
+  W.dash = new Dash(ride, q.post > 0);
   life.gates = ride.gates = rail ? rail.gates : [];
   // the bell of the temple you are close to rings by itself now and then, and swings
   sound.bells = W.foot.bells;
   sound.rung = (b, d) => W.foot.ring(b, d, { x: b.x - 1, y: -b.z });
   sound.ponds = village.waters.map(w => w.p);
-  sound.max = best ? 5 : 3;
+  sound.max = q.post ? 5 : 3;
   window.KH = W; // for a look inside from the console
   W.beam = buildGlow(scene, town.lamps, roads);
+  // layer 2: what the ponds show upside down. Houses put themselves there, see town.js
+  scene.traverse(o => (['land', 'far', 'leaf', 'trunk'].includes(o.name) || o === S.dome || o.isLight) && o.layers.enable(2));
+  W.wide = new Wide(R, town, q.far, q.top);
+  if (q.post) W.post = new Post(R, q);
+  if (q.mirror && ponds.length) W.mirror = new Mirror(R, scene, ponds, q.mirror);
   $('about').innerHTML = about; // a file of this site
   ui({ again, visit });
   resize();
   addEventListener('resize', resize);
-  setHour(+(Q.get('h') || 9.1));
+  W.now = !Q.get('h') && store.get('time', '') === 'now';
+  setHour(W.now ? hourThere() : +(Q.get('h') || 9.1));
   title(id);
   if (Q.has('x')) {
     ride.place(+Q.get('x'), +Q.get('y'), +(Q.get('r') || 0));
@@ -155,8 +183,8 @@ async function boot(id, back) {
     const l = store.get('lost', 0);
     store.set('lost', Date.now());
     if (Date.now() - l > 60000) again();
-    else if (best) {
-      store.set('best', false);
+    else if (LV.now !== 'low') {
+      less(true);
       again();
     } else say('ફરી ખોલો', 'This phone ran short of memory. Close other apps and open the page again.', 60);
   });
@@ -218,14 +246,15 @@ function again() {
     { park: p, up } = ride,
     T = W.town.feet.tank,
     at = up ? { x: T.x, y: -T.z - 2 } : ride; // from the top of the tank you come back at its foot
-  reopen({ at: W.from, x: at.x, y: at.y, r: ride.ry, m: ride.mode, h: W.hour, v: ride.view, play: W.play, p: p && { ...p, road: 0 } });
+  reopen({ at: W.from, x: at.x, y: at.y, r: ride.ry, m: ride.mode, h: W.hour, now: W.now, v: ride.view, play: W.play, p: p && { ...p, road: 0 } });
 }
 function restore(o) {
   const { ride } = W;
   mode(o.m);
   ride.place(o.x, o.y, o.r);
   if (o.p) ride.park = { ...o.p, road: null };
-  setHour(o.h);
+  W.now = !!o.now;
+  setHour(W.now ? hourThere() : o.h);
   view(o.v | 0);
   if (o.play) {
     W.play = true;
@@ -315,6 +344,7 @@ export function step(dt) {
     lat: ride.latr,
     ry: ride.ry,
     park: ride.park,
+    own: ride.mode === 'walk' ? ride.park && [ride.park.m, ride.park.x, ride.park.h, ride.park.y, ride.park.ry] : [ride.mode, ride.x, ride.h, ride.y, ride.ry],
     avatar: W.play || W.still ? ride.avatar : null,
   });
   pl.update(e.x, e.y, false, cam.position.y > 80);
@@ -330,13 +360,21 @@ export function step(dt) {
   else S.follow(F3.set(cam.position.x + d.x * q.span * 0.55, ride.h, cam.position.z + d.z * q.span * 0.55), q.span);
   pl.shade.material.uniforms.uK.value = Math.min(1, S.sun.intensity / 2) * (1 - U.uDusk.value * 0.8);
 }
+// everything that goes into one picture
 export function draw(dt = 0) {
-  W.dash.look(W.R, W.scene);
-  W.R.render(W.scene, W.cam);
+  const { R, scene, cam, S, mirror, post } = W;
+  W.dash.look(R, scene);
+  cam.updateMatrixWorld();
+  W.wide.update(cam.position, S.dir);
+  if (mirror && !LV.plain) mirror.update(cam);
+  else U.uMirOn.value = 0;
+  if (post) post.draw(scene, cam, S, LV.plain);
+  else R.render(scene, cam);
   hud(dt);
 }
 let last = 0,
-  odd = 0;
+  odd = 0,
+  seen = 0; // pictures since the start
 function loop(t) {
   const raw = Math.min((t - last) / 1000, 0.25),
     dt = Math.min(raw, 0.05);
@@ -344,14 +382,17 @@ function loop(t) {
   if (document.hidden || W.R.getContext().isContextLost()) return;
   W.clock && tickClock(dt);
   step(dt);
-  if (!best) {
-    // shadows only in every second picture
-    W.R.shadowMap.autoUpdate = false;
-    W.R.shadowMap.needsUpdate = !(odd ^= 1);
-  }
+  W.R.shadowMap.autoUpdate = q.skip < 2;
+  if (q.skip > 1) W.R.shadowMap.needsUpdate = !(odd ^= 1); // shadows only in every second picture
   draw(dt);
   W.sound.update(W, U.uDusk.value);
+  W.talk.update();
   tune(raw);
+  // measures once, when the houses round the first view are there
+  if (seen >= 0 && ++seen > 80 && !W.town.waiting) {
+    seen = -1;
+    if (!W.play) gauge(draw);
+  }
 }
 function orbit(dt, portrait) {
   // a slow look around the place you will start from, behind the title

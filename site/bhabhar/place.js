@@ -142,3 +142,35 @@ export const zone = (x, y) => (x > -1000 ? 'town' : x > -4700 && x < -3300 && y 
 // what you look at first from the top of the water tank, and what is said there
 export const TANK = { look: [32, -104], gu: 'ટાંકી ઉપરથી આખું ભાભર', en: 'All of Bhabhar from the top. Drag to look around' };
 export const SHARP_SIGNS = true; // there is a larger picture of the signboards for computers, signs_hd.webp
+// the icon of each place in the list under the map; the others are temples
+export const KIND = {
+  cow: 'cow',
+  harigau: 'cow',
+  jalgau: 'cow',
+  nagar: 'office',
+  panch: 'office',
+  adarsh: 'school',
+  school1: 'school',
+  sarvodayb: 'school',
+  model: 'school',
+  vidya: 'school',
+  chc: 'care',
+  eye: 'care',
+  library: 'book',
+  post: 'post',
+  tank: 'tank',
+  station: 'train',
+  sub: 'power',
+  pump: 'fuel',
+  apmc: 'shop',
+  bus: 'bus',
+  tirupati: 'shop',
+  soni: 'shop',
+  lati: 'shop',
+  azad: 'tree',
+  turn: 'road',
+  dudh: 'milk',
+  talav: 'water',
+};
+// no recordings of voices yet, so the guide says nothing here. Its lines (TELL) have to come from people of Bhabhar and Sanva
+export const BELLS = [];

@@ -1,5 +1,6 @@
 // Getting there: where a ride begins, on which spot of the road to stop for a place, the tour, and riding to a place by itself.
 import { W, $, say } from './app.js';
+import { art, tip } from './icons.js';
 
 // the nearest road to a point
 function roadBy(x, y) {
@@ -41,6 +42,7 @@ export function autoTo(ids, text) {
   const A = ids.filter(i => W.places[i]).map(i => ({ ...stopFor(W.places[i]), wait: 5.5, look: lookAt(i), tilt: W.place.STOP[i]?.tilt || 0 }));
   W.ride.goTo(A, () => {
     setAuto(false);
+    if (tour) W.talk.tell(['end']);
     if (tour || performance.now() - (W.foot.dropped || -1e9) > 9000) say(tour ? 'Tour finished' : 'We are here', 'Take over, or pick a place on the map');
   });
   W.ride.auto.at = t => {
@@ -54,7 +56,11 @@ export function setAuto(on) {
   document.body.classList.toggle('auto', on);
   $('auto').setAttribute('aria-pressed', on);
   const w = W.ride.mode === 'walk';
-  $('autoT').textContent = on ? (w ? 'I will walk' : 'I will ride') : w ? 'Walk for me' : 'Ride for me';
+  const t = on ? (w ? 'I will walk' : 'I will ride') : w ? 'Walk for me' : 'Ride for me';
+  if ($('auto').getAttribute('aria-label') !== t || !$('auto').querySelector('.tip')) {
+    $('auto').setAttribute('aria-label', t);
+    $('auto').innerHTML = art('auto') + tip(t);
+  }
   if (!on) W.ride.auto = null;
 }
 

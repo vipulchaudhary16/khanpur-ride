@@ -204,6 +204,9 @@ say('roads')
 img = np.clip(img, 0, 1)
 g2 = cv2.resize(img, (W // 2, H // 2), interpolation=cv2.INTER_AREA)
 Image.fromarray((g2 * 255 + 0.5).astype(np.uint8)).save(tex('ground.webp'), quality=80, method=4)
+Image.fromarray((cv2.resize(g2, (W // 4, H // 4), interpolation=cv2.INTER_AREA) * 255 + 0.5).astype(np.uint8)).save(
+    tex('ground_s.webp'), quality=84, method=4
+)  # for weak phones
 Image.fromarray(cv2.resize(mask, (6144, 2112), interpolation=cv2.INTER_NEAREST)).save(tex('mask.png'))
 say('ground')
 say('mask')

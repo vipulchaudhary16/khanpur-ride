@@ -155,6 +155,8 @@ export class Sound {
     this.fx = 0;
     this.fy = 1;
     this.dense = 0;
+    this.vol = 1;
+    this.low = 1; // everything else goes quieter while somebody talks
   }
   start() {
     this.want = true;
@@ -168,13 +170,16 @@ export class Sound {
     const c = (this.c = new A());
     c.resume();
     this.out = c.createGain();
-    this.out.gain.value = this.on ? 0.9 : 0;
+    this.out.gain.value = this.on ? 0.9 * this.vol : 0;
     const k = c.createDynamicsCompressor();
     k.threshold.value = -16;
     k.ratio.value = 5;
     this.out.connect(k);
     k.connect(c.destination);
     this.end = k;
+    this.mouth = c.createGain();
+    this.mouth.gain.value = this.on ? 1.5 * this.vol : 0;
+    this.mouth.connect(k);
     const S = c.sampleRate,
       nb = c.createBuffer(1, S * 3, S),
       d = nb.getChannelData(0);
@@ -886,15 +891,23 @@ export class Sound {
     else if (m === 'bullet') this.honk('bike', { must: 1, rate: 0.8 });
     else this.honk('scooter', { must: 1 });
   }
+  duck(v) {
+    this.low = v;
+    if (this.c && this.on) this.set(this.out.gain, 0.9 * this.vol * v, 0.12);
+  }
   mute(on) {
     // off: fades out, then stops the sound engine completely
     this.on = on;
     clearTimeout(this.off);
     if (on) {
       if (this.want) this.start();
-      if (this.c) this.set(this.out.gain, 0.9, 0.05);
+      if (this.c) {
+        this.set(this.out.gain, 0.9 * this.vol * this.low, 0.05);
+        this.set(this.mouth.gain, 1.5 * this.vol, 0.05);
+      }
     } else if (this.c) {
       this.set(this.out.gain, 0, 0.03);
+      this.set(this.mouth.gain, 0, 0.03);
       this.off = setTimeout(() => this.c.suspend(), 250);
     }
   }
@@ -1246,7 +1259,7 @@ export class Sound {
         sx += w.pan * g;
       }
     // the talk of everybody close by, and in the bazaar that of the next streets
-    const vol = (0.36 * Math.sqrt(Math.min(n, 14) / 14) + 0.11 * clamp((this.dense - 0.3) / 0.6, 0, 1)) * (1 - 0.35 * dusk),
+    const vol = (0.36 * Math.sqrt(Math.min(n, 14) / 14) + 0.11 * clamp((this.dense - 0.3) / 0.6, 0, 1)) * (L.late ? 0.12 : 1 - 0.35 * dusk),
       p = n > 0.1 ? sx / n : 0,
       f = 1400 + 3400 * Math.min(1, n / 7);
     this.bed('talk1', 'murmur', { vol, pan: clamp(p * 0.6 - 0.45, -0.9, 0.9), f, wet: 0.35, t: 0.35, from: 0.05 });

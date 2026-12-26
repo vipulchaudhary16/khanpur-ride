@@ -1,8 +1,10 @@
 // Buttons, keys, the pad, looking around, and what is written on the screen while riding.
+import { U } from './core.js';
 import { W, $, say, sheet, store, touch } from './app.js';
-import { best } from './quality.js';
+import { LV } from './quality.js';
 import { autoTo, setAuto, begin } from './go.js';
 import { me, mini, map, openMap, placeList } from './maps.js';
+import { art, photo, tip } from './icons.js';
 
 // a boy or a girl on the seat and on foot
 function who(w) {
@@ -10,6 +12,7 @@ function who(w) {
   W.ride.setWho(w);
   store.set('who', w);
   for (const b of document.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', b.dataset.w === w);
+  for (const b of document.querySelectorAll('[data-m="walk"]')) b.innerHTML = photo('walk-' + w);
 }
 export function mode(m) {
   if (m === 'walk' && W.foot.lift) W.foot.drop();
@@ -27,9 +30,10 @@ export function shown() {
   const w = m === 'walk';
   if ($('ride')) {
     // gone in ?still
-    $('ride').textContent = w ? 'Start walking' : 'Start riding';
-    $('tour').textContent = w ? 'Walk for me' : 'Ride for me';
+    $('ride').setAttribute('aria-label', w ? 'Start walking' : 'Start riding');
+    $('tour').setAttribute('aria-label', w ? 'Walk for me' : 'Ride for me');
   }
+  if (!w) dial(m);
   setAuto(!!W.ride.auto);
 }
 
@@ -44,9 +48,10 @@ function acts() {
   box.innerHTML = '';
   L.forEach((a, i) => {
     const b = document.createElement('button');
-    b.textContent = a.t;
+    b.innerHTML = art(a.id === 'on' ? W.ride.park.m : a.id) + tip(a.t);
+    b.setAttribute('aria-label', a.t);
     b.dataset.a = a.id;
-    if (a.alt) b.className = 'alt';
+    b.className = a.alt ? 'ic alt' : 'ic';
     b.onclick = () => {
       if (W.ride.auto) setAuto(false);
       a.run();
@@ -79,6 +84,24 @@ export function view(v) {
   for (const b of document.querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', +b.dataset.v === v);
 }
 
+// the numbers round the speedometer: each vehicle has its own top speed
+let dialMax = 80;
+function dial(m) {
+  const [max, by] = m === 'tractor' ? [40, 10] : m === 'bullet' ? [100, 20] : [80, 20],
+    n = (max / by) * 4;
+  dialMax = max;
+  let s = '';
+  for (let v = 0; v <= n; v++) {
+    const a = ((v / n) * 260 - 130) * (Math.PI / 180),
+      big = v % 4 === 0,
+      at = r => [60 + Math.sin(a) * r, 60 - Math.cos(a) * r].map(k => +k.toFixed(1)),
+      [x, y] = at(31);
+    s += `<path d="M${at(48)}L${at(big ? 40 : 44)}" stroke="${v / n > 0.79 ? '#ff5a36' : '#fff3dc'}" stroke-width="${big ? 2.4 : 1.2}"/>`;
+    if (big) s += `<text x="${x}" y="${y + 3.6}" text-anchor="middle" fill="#fff3dc" font-size="10.5" font-weight="700">${(v / 4) * by}</text>`;
+  }
+  $('ticks').innerHTML = s;
+}
+
 function start(auto) {
   W.play = true;
   begin(W.from);
@@ -86,10 +109,18 @@ function start(auto) {
   W.ride.camInit = false;
   document.body.classList.add('play');
   $('intro').classList.add('gone');
-  const s = W.place.STARTS[W.from];
-  auto
-    ? autoTo('tour', [s.gu, s.en])
-    : say(s.gu, touch ? 'Left pad steers, Go rides. Drag the picture to look around' : 'Arrow keys to ride. Swipe on the touchpad, or drag, to look around', 6);
+  const s = W.place.STARTS[W.from],
+    guided = W.talk.start(auto, touch, !store.get('told', false));
+  if (guided && !auto) store.set('told', true);
+  if (auto) autoTo('tour', [s.gu, s.en]);
+  else if (!guided)
+    say(
+      s.gu,
+      touch
+        ? 'Right pedal to go, left pedal to brake. Slide the handlebar between them to steer'
+        : 'Arrow keys to ride. Swipe on the touchpad, or drag, to look around',
+      6,
+    );
 }
 let hudT = 0,
   seen = '';
@@ -99,7 +130,10 @@ export function hud(dt) {
   if (hudT > 0) return;
   hudT = 0.12;
   const r = W.ride;
-  $('kmh').textContent = Math.round(Math.abs(r.v) * 3.6);
+  const kmh = Math.abs(r.v) * 3.6;
+  $('kmh').textContent = Math.round(kmh);
+  $('needle').style.transform = `rotate(${(Math.min(kmh / dialMax, 1.03) * 260 - 130).toFixed(1)}deg)`;
+  $('pad').style.setProperty('--t', (r.auto ? Math.max(-1, Math.min(1, (r.st || 0) * 2.2)) : r.in.turn).toFixed(2));
   let p = null,
     d = 34;
   for (const k in W.places) {
@@ -117,6 +151,7 @@ export function hud(dt) {
       : W.place.zoneName(r.x, r.y, W.village.zones, r.road) || (r.road ? ['ખેતરનો રસ્તો', 'Farm road'] : ['ખેતર', 'In the fields']);
   if (name[0] !== seen) {
     seen = name[0];
+    if (p || r.road) W.talk.near(p ? p.id : 'r_' + r.road.id);
     $('gu').textContent = name[0];
     $('en').textContent = name[1];
   }
@@ -131,24 +166,47 @@ export function hud(dt) {
 }
 
 export function setHour(h) {
-  W.hour = Math.min(Math.max(h, 8.75), 18.4);
+  W.hour = ((h % 24) + 24) % 24;
   W.S.set(W.hour);
-  W.R.toneMappingExposure = 1.0;
+  W.R.toneMappingExposure = 1 + U.uNight.value.w * 0.5; // eyes get used to the dark
   if (Math.abs((W.eh || 0) - W.hour) > 0.25) {
     W.eh = W.hour;
     W.env.make();
   }
   const H12 = Math.floor(W.hour),
     m = Math.floor((W.hour - H12) * 60);
-  $('clock').textContent = `${((H12 + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${H12 < 12 ? 'am' : 'pm'}`;
+  $('clock').textContent = `${W.now ? 'In Gujarat now: ' : ''}${((H12 + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${H12 < 12 ? 'am' : 'pm'}`;
   if (+$('time').value !== W.hour) $('time').value = W.hour;
+  $('now').setAttribute('aria-pressed', !!W.now);
+  for (const b of document.querySelectorAll('[data-h]')) b.setAttribute('aria-pressed', !W.now && Math.abs(b.dataset.h - W.hour) < 0.02);
+}
+// the time in Gujarat, wherever the phone is
+export const hourThere = () => {
+  const d = new Date();
+  return (d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600 + 5.5) % 24;
+};
+function now(on) {
+  W.now = on;
+  store.set('time', on ? 'now' : '');
+  if (!on) return $('now').setAttribute('aria-pressed', false);
+  W.clock = $('run').checked = false;
+  setHour(hourThere());
 }
 export function tickClock(dt) {
-  setHour(W.hour + (dt / 3600) * 60);
-  if (W.hour >= 18.39) W.clock = false;
+  setHour(W.hour + (dt / 60) * (U.uNight.value.w > 0.9 ? 3 : 1)); // an hour a minute, and the night goes faster
 }
 
 function buttons({ again, visit }) {
+  for (const e of document.querySelectorAll('svg[data-i]')) e.outerHTML = art(e.dataset.i);
+  for (const b of document.querySelectorAll('[data-m]')) if (b.dataset.m !== 'walk') b.innerHTML = photo(b.dataset.m);
+  for (const b of document.querySelectorAll('[data-w]')) b.innerHTML = photo(b.dataset.w);
+  for (const b of document.querySelectorAll('button[aria-label]')) b.title = b.getAttribute('aria-label');
+  const tab = t => {
+    for (const e of document.querySelectorAll('.tabs [data-t]')) e.setAttribute('aria-selected', e.dataset.t === t);
+    for (const e of document.querySelectorAll('.c[data-t]')) e.classList.toggle('on', e.dataset.t === t);
+  };
+  for (const b of document.querySelectorAll('.tabs [data-t]')) b.onclick = () => tab(b.dataset.t);
+  tab('ride');
   for (const b of document.querySelectorAll('[data-m]')) b.onclick = () => mode(b.dataset.m);
   for (const b of document.querySelectorAll('[data-v]')) b.onclick = () => view(+b.dataset.v);
   for (const b of document.querySelectorAll('[data-w]')) b.onclick = () => who(b.dataset.w);
@@ -163,18 +221,44 @@ function buttons({ again, visit }) {
     say(['Behind the rider', 'Rider’s eyes', 'Roadside camera'][W.ride.view], '', 1.4);
   };
   $('mini').onclick = openMap;
-  $('set').onclick = () => sheet('setS');
+  $('set').onclick = $('set0').onclick = () => sheet('setS');
   for (const b of document.querySelectorAll('.sheet .x')) b.onclick = () => sheet(null);
   for (const b of document.querySelectorAll('[data-at]')) b.onclick = () => visit(b.dataset.at);
   $('other').onclick = () => visit();
   $('horn').onclick = horn;
-  $('time').oninput = e => {
-    W.clock = false;
-    $('run').checked = false;
-    setHour(+e.target.value);
+  const at = h => {
+    W.clock = $('run').checked = false;
+    now(false);
+    setHour(h);
   };
+  $('time').oninput = e => at(+e.target.value);
+  for (const b of document.querySelectorAll('[data-h]')) b.onclick = () => at(+b.dataset.h);
+  $('now').onclick = () => now(true);
+  setInterval(() => W.now && !document.hidden && setHour(hourThere()), 15000);
   $('run').onchange = e => {
     W.clock = e.target.checked;
+    if (W.clock) now(false);
+  };
+  // the guide: on or off, and once more from the start. Hidden until there are recordings
+  W.talk.on = $('guide').checked = store.get('guide', true);
+  $('guide').onchange = e => {
+    W.talk.on = e.target.checked;
+    store.set('guide', W.talk.on);
+    if (!W.talk.on) W.talk.stop();
+  };
+  $('tell').onclick = () => {
+    sheet(null);
+    if (!W.talk.on) $('guide').click();
+    if (!W.sound.on) $('mute').click();
+    if (W.play) W.talk.start(false, touch, 1);
+    else store.set('told', false);
+  };
+  W.talk.ready.then(() => ($('talkS').hidden = !W.talk.list.guide));
+  $('vol').value = W.sound.vol = store.get('vol', 1);
+  $('vol').oninput = e => {
+    W.sound.vol = +e.target.value;
+    store.set('vol', W.sound.vol);
+    quiet(false);
   };
   const quiet = off => {
     W.sound.mute(!off);
@@ -192,11 +276,16 @@ function buttons({ again, visit }) {
     };
   $('snd').onchange = e => quiet(e.target.checked);
   quiet(!store.get('snd', true));
-  $('best').checked = best;
-  $('best').onchange = e => {
-    store.set('best', e.target.checked);
-    again();
-  };
+  const name = k => k[0].toUpperCase() + k.slice(1);
+  for (const b of document.querySelectorAll('[data-q]')) {
+    b.setAttribute('aria-pressed', b.dataset.q === LV.pick);
+    b.onclick = () => {
+      if (b.dataset.q === LV.pick) return;
+      store.set('level', b.dataset.q);
+      again();
+    };
+  }
+  $('qNow').textContent = LV.pick === 'auto' ? `Auto picked ${name(LV.now)} for this device` : LV.now === 'ultra' ? 'Ultra needs a strong computer' : '';
   const full = document.documentElement.requestFullscreen;
   if (full && document.fullscreenEnabled)
     $('full').onclick = () => {
@@ -352,6 +441,8 @@ function keyboard() {
       I.go = u ? 1 : 0;
       I.stop = d ? 1 : 0;
       I.run = K.ShiftLeft ? 1 : 0;
+      $('gas').classList.toggle('dn', !!u);
+      $('brk').classList.toggle('dn', !!d);
     };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;

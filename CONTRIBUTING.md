@@ -17,12 +17,12 @@ Plain ES modules and three.js r170 (`site/lib`). No packages, no build step. Mos
 
 | File | Holds |
 | --- | --- |
-| `place.js` | where you start (`STARTS`), the tour (`tourFrom`), where it stops and looks (`STOP`: `at`, `look`, `tilt`), the edge of the map (`LIMITS`), names on the map (`RANK`, `ALWAYS_NAMED`, `WINDOWS`), people who ask for a lift and where they go (`WAIT`, `goals`), what a spot without a name is called (`zoneName`), how people live there (`zone`: `town`, `farm` or `gaushala`), the view from the tank (`TANK`) |
+| `place.js` | where you start (`STARTS`), the tour (`tourFrom`), where it stops and looks (`STOP`: `at`, `look`, `tilt`), the edge of the map (`LIMITS`), names on the map (`RANK`, `ALWAYS_NAMED`, `WINDOWS`), people who ask for a lift and where they go (`WAIT`, `goals`), what a spot without a name is called (`zoneName`), how people live there (`zone`: `town`, `farm` or `gaushala`), the view from the tank (`TANK`), the icon of each place in the list (`KIND`), what the guide says only here (`TELL`), temples with a bell (`BELLS`) |
 | `build.js` | landmarks that only this place has: one builder per type in `T`, what blocks the way there in `SOLID`, boards and other things beside the roads (`roadside`), what is seen from far away (`ALWAYS`, `FAR`), what is no building (`OPEN`) |
 | `people.js` | who stands around the landmarks, and what is parked there |
 | `about.html` | what is real and what is guessed, shown in the settings |
 | `village.json` | the layout: roads, houses, landmarks, trees, fields, ponds. Written by a script in `map/`; long lists are packed as base64 numbers |
-| `ground.webp`, `mask.png`, `relief.png` | the painted ground, what grows where, and the depth of the ponds (red: depth, 85 per metre; green: how flat the land is) |
+| `ground.webp`, `mask.png`, `relief.png` | the painted ground, what grows where, and the depth of the ponds (red: depth, 85 per metre; green: how flat the land is). `ground_s.webp` is a smaller ground for weak phones |
 | `signs.webp`, `signs.json` | all signboards in one picture, and where each one is. `signs_hd.webp` is a sharper copy for computers (`SHARP_SIGNS`) |
 | `share.jpg` | the picture on the first screen and on WhatsApp, 1200 × 630 |
 
@@ -41,9 +41,11 @@ A village on a map that is already there needs only step 3 and a start in `START
 | --- | --- |
 | `main.js` | the first screen, loading a village, the frame loop |
 | `app.js` | what all parts share: the running ride `W`, what the device remembers, messages |
-| `quality.js` | picture quality: `LOW` for touch screens, `HIGH` for others. `tune()` and `lighten()` take away pixels, then shapes, when a device is slow |
-| `ui.js`, `maps.js`, `go.js` | buttons, keys and pads; the small and the big map; tour, "ride for me" and where a village starts |
-| `core.js` | loading, sky and light by hour, haze, shadows, ground height `H(x, y)`, water depth `depth(x, y)`, size of the map `EXT` |
+| `quality.js` | which picture level is on (`LV`, `q`), the speed check (`gauge`), and what is taken away when a device is slow: `tune()` and `lighten()` take pixels, then shapes, `less()` starts one level lower next time |
+| `look.js` | the levels themselves (`LEVELS`: low, medium, high, ultra), choosing one for the device (`probe`, `choose`), and what makes the picture look real: skin, cloth, gold and fur (`BODY`), shade under feet and wheels (`Contact`), stones, far shadows and shade beside walls (`Wide`), reflections in the ponds (`Mirror`, sees layer 2), glow, soft corners and sun rays (`Post`) |
+| `icons.js` | the icons (`svg[data-i]` gets its own from `ART`) and the small pictures of riders and vehicles in `site/ui/`, taken from the models of the game. Make them again if a model changes |
+| `ui.js`, `maps.js`, `go.js` | buttons, keys, handlebar, pedals and dial, the time in Gujarat (`hourThere`, always UTC + 5:30); the small and the big map; tour, "ride for me" and where a village starts |
+| `core.js` | loading, sky and light by hour (`Sky.set`, 0 to 24; `uNight` is how much it is night), haze, shadows, ground height `H(x, y)`, water depth `depth(x, y)`, size of the map `EXT` |
 | `world.js` | land, roads (`Roads`: `near`, `at`, `pos`, `ground`), water, fields, trees, poles |
 | `town.js` | loads the houses square by square (80 m) around the rider; far houses as plain blocks (`Shapes`), which have to look like the real ones from the tank and in "Top view" |
 | `worker.js`, `chunk.js` | build one square in the background: houses, yards, railway, boards. Without a worker the page does it itself |
@@ -57,9 +59,10 @@ A village on a map that is already there needs only step 3 and a start in `START
 | `ride.js` | speeds and handling (`SPEC`), collisions (`Solids`), finding the way (`Ways`), self-riding (`steerAuto`), way out of a yard on foot (`toWay`), cameras |
 | `hero.js` | the boy and the girl who ride and walk: shape, clothes, walk (`cyc` = metres per stride, `pace` = walking speed) and how they sit on each vehicle. `setWho` in `ride.js` puts them on. They wear no helmet, so that you can see them. The girl's cloth is made in `girlBody` (`skirt`, `odhni`, `over`, then her ornaments); `drape` swings the ghaghro on its own ten bones and keeps the legs inside, `seat` is its shape on a vehicle, and `away` marks the sleeves left out in "Rider's eyes" |
 | `foot.js` | getting down and on, bells, the tank climb (`toStair` walks there by itself, then `climb`, `aloft`, `descend`), the view from above (`topView`, `zoomTop`), lifts. `acts()` lists the buttons that fit right now |
-| `dash.js` | speedometers, the tractor's gauges and the mirrors in the driver's view. Mirrors show the road only in best quality |
+| `dash.js` | speedometers, the tractor's gauges and the mirrors in the driver's view. Mirrors show the road only on High and Ultra |
 | `bullet.js`, `auto.js`, `pose.js` | shapes of the Bullet, auto-rickshaw and chhakdo; extra poses for people |
-| `sound.js` | every sound |
+| `talk.js` | who talks and when: the guide (`start`, `near`) and people who want a lift (`person`). Recordings lie in `site/<world>/voice/<man, dada, woman or guide>/<line>.m4a`; `list.json` there says which exist. A missing one stays silent. The rest of the sound goes quieter meanwhile (`duck`) |
+| `sound.js` | every other sound |
 
 Directions:
 
@@ -79,6 +82,10 @@ The code is formatted with Prettier (`--print-width 160 --single-quote --arrow-p
 - **Signboards:** edit the text in the `signs.py` of that world and run it. Keep the board ids.
 - **Sounds:** see `sound/README.md`.
 
+## Small pictures for weak phones
+
+`site/tex/s/` holds half-size copies of `surf`, `surf_n`, `crop`, `crop_a`, `leaf` and `leaf_a`, used only on Low. If one of the big ones changes, make its small copy again (`leaf_a` also got more contrast, or trees look thin). `ground.py` makes the small ground of each world.
+
 ## Checking a change
 
 Serve `site/` (see `README.md`) and add these to the address:
@@ -87,18 +94,22 @@ Serve `site/` (see `README.md`) and add these to the address:
 | --- | --- |
 | `?at=sanva` | opens a village without the first screen |
 | `&still` | no title screen, one picture, no motion. `step(0.05)` and `draw()` from `js/main.js` move on by hand |
-| `&h=17.5` | hour, 8.75 to 18.4 |
+| `&h=17.5` | hour, 0 to 24 |
+| `&q=low`, `medium`, `high`, `ultra` | picture level |
 | `&x=&y=&r=` | where you stand and which way you look |
 | `&m=bullet`, `tractor`, `walk` | how you go |
 | `&v=1` | view 0 to 2 |
 
 - `KH` in the console holds everything: `KH.ride`, `KH.places`, `KH.R.info.render`.
-- Test both quality levels. `localStorage['ride.best']` is `true` or `false`.
+- Test all four picture levels. `KH.LV` tells which one is on and how long one picture took (`ms`). Medium and Low have no `Post` and no `Mirror`. To see a very weak device, start Chrome with `--use-angle=swiftshader`.
+- `NEED` in `look.js` was measured by drawing the same views at each level at two window sizes, many times before each `readPixels` (one at a time gives times that are too long). Measure again after making the picture heavier.
+- After changing the ride controls, check that nothing overlaps from 320 x 454 up to 1440 x 900, sideways phones too, on every vehicle and on foot.
+- After changing voices or lines, ride once from the start on a fresh browser profile (the long welcome comes only on the first ride), give one lift, and try mute.
 - A change in the engine touches all villages: look at all three.
 - After moving roads or buildings, let the full tour run once by scooter, Bullet, tractor and on foot, in Bhabhar's world from both starts, and check that nobody gets stuck.
 - After changing a temple, the station or a tank, walk in and out, ring the bell, climb up and down once, and open "Top view".
 - After changing the boy or the girl, look at both on every vehicle, from behind and in "Rider's eyes".
-- Keep a phone view under about 180 draw calls and 800,000 triangles (`KH.R.info.render`). Bhabhar's bazaar comes closest to that. The number leaves out the shadows, which cost up to 250,000 more.
+- Keep a phone view under about 180 draw calls and 800,000 triangles (`KH.R.info.render`; on High and Ultra `KH.post.info`). Bhabhar's bazaar comes closest to that. The number leaves out the shadows, which cost up to 250,000 more.
 
 ## Real and guessed
 

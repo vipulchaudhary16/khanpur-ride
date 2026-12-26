@@ -84,6 +84,7 @@ export class Town {
     this.busy = 0;
     this.fines = [];
     this.casts = [];
+    this.stamp = 0; // counts up when houses come or go, see Wide in look.js
     // what can be seen from far off is always there in full: landmarks close to each other as one shape, then kerbs and bridges
     const sets = new Map();
     for (const b of data.b)
@@ -155,7 +156,9 @@ export class Town {
       g.computeBoundingSphere();
       const m = new THREE.Mesh(g, this.arch);
       m.castShadow = m.receiveShadow = true;
+      m.layers.enable(2); // layer 2: seen in the water of a pond
       this.casts.push(m);
+      this.stamp++;
       m.onBeforeShadow = () => g.setDrawRange(0, a.cast);
       m.onAfterShadow = () => g.setDrawRange(0, Infinity);
       m.name = 'arch';
@@ -237,6 +240,7 @@ export class Town {
       p.geometry.dispose();
     }
     for (const f of o.fine) this.fines.splice(this.fines.indexOf(f), 1);
+    this.stamp++;
     if (o.parts[0]?.name === 'arch') this.casts.splice(this.casts.indexOf(o.parts[0]), 1);
   }
   // x, y = the camera; hx, hy = where it is heading. all = build everything now (for pictures)
@@ -325,7 +329,7 @@ export class Town {
 /* ---------- plain shapes for everything further off ---------- */
 const FAR = `
 varying vec4 vQ; varying vec4 vI; varying vec4 vWc; varying vec4 vRc;
-uniform sampler2D uNoise; uniform vec3 uSkyUp;
+uniform sampler2D uNoise; uniform vec3 uSkyUp; uniform vec4 uNight;
 float h1(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 float in1(float x,float a,float b,float w){ return clamp((x-a)/w+.5,0.,1.)*clamp((b-x)/w+.5,0.,1.); }
 vec3 gay(float n){ return .5+.5*cos(6.2832*(n+vec3(0.,.33,.67))); }
@@ -424,7 +428,7 @@ class Shapes {
   }
   else if(F<6.5) c=sd<.72?vec3(.018,.018,.020):vec3(.62,.63,.60); else c=w*(.78+.24*ns);
   diffuseColor.rgb=c; }`,
-        femit: 'totalEmissiveRadiance+=vec3(1.,.56,.22)*uDusk*lit_*.55;',
+        femit: 'totalEmissiveRadiance+=vec3(1.,.56,.22)*uDusk*(1.-.5*uNight.w)*lit_*.55;',
       }),
       dark = depthMat(form, {});
     this.groups = [];
@@ -434,6 +438,7 @@ class Shapes {
       m.customDepthMaterial = dark;
       m.matrixAutoUpdate = false;
       m.name = 'far-house';
+      m.layers.enable(2);
       m.renderOrder = -3;
       g.boundingBox = box;
       g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());

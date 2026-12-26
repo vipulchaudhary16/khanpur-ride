@@ -1,18 +1,9 @@
 // The round map in the corner and the big map with its places. How the land is drawn on them is in chart.js.
 import { W, $, say, sheet } from './app.js';
 import { stopFor, lookAt, autoTo, setAuto } from './go.js';
+import { ICON, art, photo } from './icons.js';
 
-// how you travel, as 24 x 24 line icons
-const ICON = {
-    scooter:
-      'M8.2 17.5a2.7 2.7 0 1 1-5.4 0a2.7 2.7 0 1 1 5.4 0M21.2 17.5a2.7 2.7 0 1 1-5.4 0a2.7 2.7 0 1 1 5.4 0M8.2 17.5h5.3l4.2-4.2L15.6 5.5h-3M3.4 13.4c.6-2 2-3.2 4.3-3.2h4',
-    bullet:
-      'M8.8 16.6a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0M22.2 16.6a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0M5.3 16.6h7.4l3-5.2M18.7 16.6L16 6.4h-3M3.2 10.6h5.6c.8-1.6 2.2-2.2 4-2.2h3.6M8.8 10.6l1.6 6',
-    tractor:
-      'M11.6 15.5a4.8 4.8 0 1 1-9.6 0a4.8 4.8 0 1 1 9.6 0M21.6 17.8a2.4 2.4 0 1 1-4.8 0a2.4 2.4 0 1 1 4.8 0M11.6 17.5h5.2M5 10.5v-6h6.5l1.6 6h6.4a1.5 1.5 0 0 1 1.5 1.5v3.4M16.5 10.5V6',
-    walk: 'M14.6 3.6a1.7 1.7 0 1 1-3.4 0a1.7 1.7 0 1 1 3.4 0M12.4 8l-1.2 6 3.6 2.6 1.2 5M11.2 14l-1 3.6-3.4 4M7.4 12.4L8.8 9l3.6-1 2.2 3.2 3.2 1.2',
-  },
-  ON = { scooter: 'on the scooter', bullet: 'on the Bullet', tractor: 'on the tractor', walk: 'on foot' };
+const ON = { scooter: 'on the scooter', bullet: 'on the Bullet', tractor: 'on the tractor', walk: 'on foot' };
 function badge(c, x, y, s) {
   // you on the small round map: it turns with you, so the pointer is always up
   c.save();
@@ -227,7 +218,7 @@ export function zoom(z) {
 }
 export function placeList() {
   const box = $('list'),
-    { RANK, WINDOWS } = W.place;
+    { RANK, WINDOWS, KIND } = W.place;
   for (const [k, { t }] of Object.entries(WINDOWS)) {
     const b = document.createElement('button');
     b.textContent = t;
@@ -241,6 +232,7 @@ export function placeList() {
       n = document.createElement('span');
     g.textContent = p.gu;
     n.textContent = p.en;
+    e.innerHTML = art(KIND[p.id] || 'temple');
     e.append(g, n);
     e.dataset.p = p.id;
     e.onclick = () => pickPlace(p);
@@ -251,6 +243,7 @@ const widest = () => Object.keys(W.place.WINDOWS).pop();
 export function openMap() {
   sheet('mapS');
   W.pick = null;
+  going();
   $('goRide').disabled = $('goJump').disabled = true;
   for (const e of document.querySelectorAll('[data-p]')) e.setAttribute('aria-pressed', false);
   const { x, y } = W.ride,
@@ -258,12 +251,17 @@ export function openMap() {
     [k] = Object.entries(W.place.WINDOWS).find(sees) || [widest()];
   requestAnimationFrame(() => zoom(k)); // the smallest view that has you in it
 }
+// the big button under the map shows what will take you there
+function going() {
+  const m = W.ride.mode;
+  $('goRide').innerHTML = photo(m === 'walk' ? 'walk-' + W.ride.who : m) + art('route');
+  $('goRide').setAttribute('aria-label', m === 'walk' ? 'Walk there' : 'Ride there');
+}
 function pickPlace(p) {
   W.pick = p;
-  const w = W.ride.mode === 'walk';
   for (const e of document.querySelectorAll('[data-p]')) e.setAttribute('aria-pressed', e.dataset.p === p.id);
   $('goRide').disabled = $('goJump').disabled = false;
-  $('goRide').textContent = w ? 'Walk there' : 'Ride there';
+  going();
   $('goRide').onclick = () => {
     sheet(null);
     autoTo([p.id], [p.gu, 'On the way to ' + p.en]);

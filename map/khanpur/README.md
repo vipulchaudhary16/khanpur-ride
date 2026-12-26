@@ -6,7 +6,7 @@ Khanpur (Tharad taluka, Vav-Tharad district) is Vipul's village. All numbers are
 | --- | --- |
 | `village.json` | the layout to edit: roads `roads` (`med` = stretches with a middle strip, `sand` = metres after which tar turns to sand, `br` = bridges), buildings `b`, named places `places`, fields, trees, ponds `waters`, `canals` (`hw` = half width), `walls` (`k` = `posts`, `block`, `old`, `brick` or `gate`, `sg` = painted board), `herd` |
 | `pack.py` | turns it into `site/khanpur/village.json`, the small form that the page loads |
-| `ground.py` | paints the ground from it: `ground.webp`, `mask.png`, `relief.png` |
+| `ground.py` | paints the ground from it: `ground.webp`, `ground_s.webp`, `mask.png`, `relief.png` |
 | `signs.py` | paints the signboards: `signs.webp`, `signs.json`. The arrows come from a font of the computer it runs on |
 | `layout.py` | wrote `village.json` in the first place, from `roads.json` (PMGSY) and `osm.json` (OpenStreetMap). Running it again places the guessed houses, fields and trees anew |
 
@@ -37,7 +37,7 @@ The scripts need `pip install numpy shapely opencv-python-headless pillow`, and 
 
 ## Guessed
 
-All other houses, fields, trees, the anganwadi's spot, the back of the school, "My house", everything inside the temples, where their bells hang, the tank's stair and roof, and the people who ask for a lift. The girl's dress and ornaments follow pictures of north Gujarat's ghaghro, odhni and blouse; nothing was found that shows Khanpur's own style, so ask Vipul for a photo.
+All other houses, fields, trees, the anganwadi's spot, the back of the school, "My house", everything inside the temples, where their bells hang, the tank's stair and roof, the people who ask for a lift, and the light before 8.45 in the morning and after 6.24 in the evening (the evening skies used again, darkened, with a moon that is always full and in the same place). The girl's dress and ornaments follow pictures of north Gujarat's ghaghro, odhni and blouse; nothing was found that shows Khanpur's own style, so ask Vipul for a photo.
 
 ## Still open
 

@@ -149,6 +149,7 @@ for r in L['R']:
 img = np.clip(img, 0, 1)
 g2 = cv2.resize(img, (2048, 2048), interpolation=cv2.INTER_AREA)
 Image.fromarray((g2 * 255 + 0.5).astype(np.uint8)).save(out_('ground.webp'), quality=84, method=6)
+Image.open(out_('ground.webp')).resize((1024, 1024), Image.LANCZOS).save(out_('ground_s.webp'), quality=90, method=6)  # for weak phones
 m1 = mask.copy()
 for r in L['R']:  # 10 = made road, nothing grows there
     if r['k'] != 'dirt':
