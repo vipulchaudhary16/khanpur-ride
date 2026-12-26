@@ -879,6 +879,26 @@ export const STONE = [
   { a: [252, 246, 236], b: [226, 120, 40], c: [250, 222, 160] }, // white and saffron
   { a: [248, 238, 228], b: [222, 160, 132], c: [250, 224, 206] }, // white with pink stone
 ];
+// leaves of a shrub or a climber, loose triangles in a ball R wide and h high round x, y, z (y: the middle)
+export const leaves = (m, r, { x = 0, y = 0, z = 0, R = 1, h = 1, n = 100, big = 0.3, tones }) => {
+  for (let i = 0; i < n; i++) {
+    const a = r() * 6.283,
+      e = (r() * 2 - 1) * 1.5,
+      k = 0.55 + Math.sqrt(r()) * 0.5,
+      X = x + Math.cos(a) * Math.cos(e) * R * k,
+      Y = y + Math.sin(e) * h * 0.5 * k,
+      Z = z + Math.sin(a) * Math.cos(e) * R * k,
+      s = big * (0.7 + r() * 0.6),
+      b = r() * 6.283,
+      A = [X - Math.cos(b) * s, Y - s * 0.4, Z - Math.sin(b) * s],
+      B = [X + Math.cos(b) * s, Y - s * 0.3, Z + Math.sin(b) * s],
+      C = [X + (r() - 0.5) * s, Y + s * 0.8, Z + (r() - 0.5) * s],
+      t = dim(pick(r, tones), 0.8 + r() * 0.3),
+      o = 0.72 + 0.28 * Math.sin(e);
+    m.tri(A, B, C, L.flat, t, o);
+    m.tri(A, C, B, L.flat, dim(t, 0.86), o);
+  }
+};
 // a cloth pennant on a pole
 export const pennant = (m, x, z, y0, y1, c, n = 1.1) => {
   m.pole([x, y0, z], [x, y1, z], 0.03, L.flat, [150, 146, 140], 5);

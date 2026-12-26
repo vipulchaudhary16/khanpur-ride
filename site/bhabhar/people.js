@@ -69,12 +69,28 @@ export function people(life, data) {
     life.park('truck', ...loc(b, 6.4, 1), b.r + Math.PI, 0);
   }
   for (const b of bl('cowcirc')) {
-    // the cow and her calf on the pedestal, pale as stone
-    life.put('cow', b.x + 0.1, b.y + 0.35, 0.6, 'stand', { up: 2.91, s: 1.3, rate: 0, ph: 0, statue: 1 });
-    life.put('cow', b.x - 0.3, b.y - 0.85, 0.9, 'stand', { up: 2.91, s: 0.64, rate: 0, ph: 0.3, statue: 1 });
-    for (let i = 0; i < 4; i++) life.put('man', ...loc(b, -13 - i * 1.1, 9 + (i % 2)), rnd(0, 6), 'stand');
-    for (let i = 0; i < 4; i++) life.park(i === 3 ? 'chhakdo' : 'rick', ...loc(b, 14 + i * 2.2, 13.4), 1.35, i);
+    // the white cow under the roof
+    life.put('cow', b.x, b.y, -2.18, 'stand', { up: 1.94, s: 0.98, rate: 0, ph: 0, statue: 1 });
+    for (const [x, y, a] of [
+      [-803.2, 261.4, 1.2],
+      [-802.4, 260.2, 4.2],
+      [-805.4, 250.6, 2.2],
+      [-797.4, 257.4, 5],
+    ])
+      life.put(pick(['man', 'man', 'dada']), x, y, a, 'stand');
+    life.put('woman', -804.6, 241.4, 1.9, 'stand');
+    life.put('kid', -805.2, 240.6, 1.6, 'stand');
   }
+  // the shelter: women and old men with their bags, waiting for a van
+  for (const b of bl('vishram'))
+    life.wait(b, [
+      ['woman', -2.9, -b.d / 2 + 1.75, 0.2, 'sit', 0.9],
+      ['woman', -2.2, -b.d / 2 + 1.75, -0.3, 'sit', 0.9],
+      ['dada', 0.3, -b.d / 2 + 1.75, 0.1, 'sit', 0.9],
+      ['woman', 2.6, -b.d / 2 + 1.75, 0.3, 'sit', 0.9],
+      ['man', 1.4, b.d / 2 + 1.2, 0.4],
+      ['woman', -1.6, b.d / 2 + 1.5, -0.5],
+    ]);
   // goats on the field track west of Sanva
   life.shepherd(life.roads.by.r19, 90, 18);
   for (const [x, y] of [

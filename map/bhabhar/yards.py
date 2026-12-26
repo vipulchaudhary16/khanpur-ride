@@ -17,6 +17,8 @@ FENCES = ['mud', 'thorn', 'brick', 'block', 'plaster']
 THINGS = [
     'khatlo', 'chhana', 'cakes', 'hay', 'pula', 'wood', 'tie', 'pump', 'drum', 'line', 'cart', 'trolley', 'plough', 'bricks', 'sand', 'gravel', 'chulo', 'tulsi', 'cutter', 'chhapri', 'tub', 'sacks', 'heap', 'thorns', 'litter',
     'cattle', 'goats', 'pipes', 'logs', 'laari', 'bin', 'dp', 'bench', 'umbrella', 'cricket', 'vehicle', 'otlo', 'tyres', 'tanker', 'mandap', 'gate',
+    'stall', 'rubble', 'hoarding', 'trough', 'net', 'irongate', 'bougain',
+    'van', 'pickup', 'car', 'jeep', 'bike', 'scooter', 'rick', 'chhakdo', 'tractor', 'truck',
 ]  # fmt: skip
 big = lambda g: max(g.geoms, key=lambda q: q.area) if hasattr(g, 'geoms') and len(g.geoms) else g
 polys = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and not q.is_empty]
@@ -385,17 +387,17 @@ class Yards:
                     if n >= 2 and a < min(0.62, n / 15) and ok(rect(c[0], c[1], r, 2.1, 1.3), j):
                         put('umbrella' if b < 0.2 else 'laari', c, r)
                     s += 6.5 + e * 9
-        # further apart: bins, benches, transformers
+        # further apart: bins, benches, transformers. Ten tries on each road with dice of its own, so that a new road elsewhere moves none
         for t, gap, w, d, off in (('dp', 210, 3.0, 1.0, 1.1), ('bin', 90, 1.4, 0.8, 0.7), ('bench', 120, 1.8, 0.7, 0.8)):
+            tries = []
+            for j, g in enumerate(self.RG):
+                if self.RK[j] not in ('rail', 'dirt') and g.length >= 20:
+                    m = g.interpolate(0.5, normalized=True)
+                    rng = dice(m.x, m.y, gap)
+                    tries += [(rng.random(), j, 5 + rng.random() * (g.length - 10), 1 if rng.random() < 0.5 else -1) for _ in range(10)]
             seen = []
-            rng = np.random.default_rng(gap)
-            for _ in range(5200):
-                j = int(rng.integers(0, len(self.RG)))
-                g = self.RG[j]
-                if self.RK[j] in ('rail', 'dirt') or g.length < 20:
-                    continue
-                s = 5 + rng.random() * (g.length - 10)
-                c, r = side(j, s, 1 if rng.random() < 0.5 else -1, off + d / 2)
+            for _, j, s, q in sorted(tries):
+                c, r = side(j, s, q, off + d / 2)
                 p = Point(c)
                 if any(math.hypot(c[0] - a, c[1] - b) < gap for a, b in seen):
                     continue
@@ -416,8 +418,8 @@ class Yards:
         c += np.c_[chance(c, 40), chance(c, 41)] * 3
         c = c[chance(c, 42) < 2.2 * 9 / per]
         put = defaultdict(list)
-        for g in G:
-            shapely.prepare(g)
+        near = STRtree(G)
+        shapely.prepare(near.geometries)
         for i in chance(c, 43).argsort():
             x, y = c[i]
             k = int(x // step), int(y // step)
@@ -427,7 +429,7 @@ class Yards:
             t, _, w, d = mix[int(rng.choice(len(mix), p=W))]
             b = rng.random() * 6.283
             s = rect(x, y, b, w, d)
-            if any(g.contains(s) for g in G):
+            if len(near.query(s, predicate='within')):
                 self.add(t, x, y, b)
                 put[k].append((x, y))
 

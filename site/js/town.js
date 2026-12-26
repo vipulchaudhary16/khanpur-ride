@@ -468,7 +468,24 @@ class Shapes {
           W.set([...o.wall.map(v => Math.min(v, 255)), o.face], i * 4);
           R.set([...o.roof, (bare === 1 && b.s & 1 ? 3 : bare) * 80], i * 4);
           // shown, what is on the roof, which way the front is, kind of upper floors and a closed shutter
-          const up = b.t === 'dukan' ? (c.k < 0.42 ? 0 : c.k < 0.66 ? 1 : c.k < 0.84 ? 2 : 3) : b.t === 'ghar' ? (c.k < 0.62 ? 0 : 1) : b.t === 'flats' ? 0 : 1;
+          const up =
+            b.t === 'dukan'
+              ? c.k < 0.42
+                ? 0
+                : c.k < 0.66
+                  ? 1
+                  : c.k < 0.84
+                    ? 2
+                    : 3
+              : b.t === 'ghar'
+                ? c.k < 0.62
+                  ? 0
+                  : 1
+                : b.t === 'flats' || b.t === 'arcade'
+                  ? 0
+                  : b.t === 'clinic'
+                    ? 2
+                    : 1;
           S.set([1, o.tank + 1 + (o.head + 1) * 4, swap ? 1 : 0, up + (o.shut ? 4 : 0)], i * 4);
           V.set(b.x, y, -b.y);
           box.expandByPoint(V);

@@ -8,6 +8,7 @@ import base64, json, math, os, time
 import numpy as np, cv2
 from PIL import Image
 from shapely.geometry import Polygon
+from seen import LAND
 
 T0 = time.time()
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -189,6 +190,11 @@ lay(m, (128, 118, 108), 1.0, 0.95)
 mask[m > 100] = 10
 lay(strokes(('hwy', 'rural', 'village'), 4.5), (198, 172, 138), 2.4, 0.75, 0.04, 0.35)
 lay(strokes(('cc', 'lane'), 2.5), (190, 164, 130), 2.0, 0.6, 0.04)
+for g in LAND:  # ground that has been seen: its own colour, litter and stones but no grass
+    if 'earth' in g:
+        m = fill([px(g['ring'])])
+        lay(m, g['earth'], 2.6, 0.88, 0.075, 0.12)
+        mask[m > 127] = 11
 lay(strokes(('dirt',), 1.6), (204, 178, 140), 1.4, 0.85, 0.04, 0.25)
 for kd, col in (('cc', (168, 157, 142)), ('lane', (200, 170, 130)), ('village', (128, 123, 116)), ('rural', (118, 114, 109)), ('hwy', (104, 102, 99))):
     lay(strokes((kd,), 0), col, 0.7, 0.93, 0.03)
@@ -213,7 +219,13 @@ dig = np.interp(ins - out, [-6, 0, 3, 11], [0, 0.6, 1.0, 2.3])
 ease = lambda d, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((b - d) / (b - a), 0, 1))
 rl = blank()
 cv2.polylines(rl, [px(rail)], False, 255, 9, cv2.LINE_8, 4)
-flat = np.maximum.reduce([ease(out, 25, 130), ease(far(half(rl)), 14, 110), 0.74 * ease(far(half(fill([px(p) for p in zones.values()]))), 0, 240)])
+bare = blank()
+for g in LAND:
+    if 'earth' in g:
+        fill([px(g['ring'])], 255, bare)
+flat = np.maximum.reduce(
+    [ease(far(half(bare)), 0, 60), ease(out, 25, 130), ease(far(half(rl)), 14, 110), 0.74 * ease(far(half(fill([px(p) for p in zones.values()]))), 0, 240)]
+)
 rel = np.stack([dig * 85, flat * 255, np.zeros_like(dig)], 2)
 rel = cv2.resize(rel.astype(np.float32), (W // 4, H // 4), interpolation=cv2.INTER_AREA)
 Image.fromarray((rel + 0.5).clip(0, 255).astype(np.uint8)).save(tex('relief.png'), optimize=True)

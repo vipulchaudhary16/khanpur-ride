@@ -298,6 +298,40 @@ s(
 )
 s('ruko', 200, 100, '#fff', [('રોકો', 60, '#c8102e', 'Baloo', '')], 'border:6px solid #c8102e;')
 
+# ---- at the cow circle: a hospital without its name, the waiting shelter, adverts on the hoardings ----
+s('hosp', 624, 51, '#fbfbf8', [('મલ્ટી સ્પેશિયાલિટી હોસ્પિટલ', 34, '#c8202a', 'Baloo', '')])
+s('hosp2', 480, 41, '#f6f7f8', [('ઇમરજન્સી ૨૪ કલાક  •  મેડિકલ સ્ટોર', 27, '#1c4a8c', 'Baloo', '')])
+s('vishram', 624, 41, 'linear-gradient(#a9bccb,#93a8ba)', [('મુસાફર વિશ્રામ સ્થાન  •  ભાભર', 27, '#40566b', 'Baloo', 'opacity:.8;')])
+HO, HI = 409, 182
+s(
+    'hoard0',
+    HO,
+    HI,
+    '#fbfaf6',
+    [('ખેડૂત મેળો', 66, '#c8202a', 'Mogra', ''), ('માર્કેટ યાર્ડ, ભાભર', 34, '#0b6b3a', 'Baloo', ''), ('સૌ ખેડૂત મિત્રોને ભાવભર્યું આમંત્રણ', 20, '#333', 'Hind', '')],
+    'border:3px solid #ddd;',
+)
+s(
+    'hoard1',
+    HO,
+    HI,
+    'linear-gradient(#2b3f8c 0 30%,#fbfaf6 30% 86%,#c8202a 86%)',
+    [
+        ('નવું વર્ષ મુબારક', 34, '#fff', 'Baloo', 'margin-bottom:12px;'),
+        ('કિસાન એગ્રો સેન્ટર', 44, '#2b3f8c', 'Anek', ''),
+        ('બિયારણ • ખાતર • દવા', 27, '#c8202a', 'Baloo', 'margin-bottom:16px;'),
+    ],
+    'border:3px solid #ddd;',
+)
+s(
+    'hoard2',
+    HO,
+    HI,
+    'linear-gradient(90deg,#ffd64a,#ffb21e)',
+    [('જાહેરાત માટે', 50, '#9c1420', 'Baloo', ''), ('જગ્યા ખાલી છે', 58, '#9c1420', 'Mogra', '')],
+    'border:4px solid #9c1420;',
+)
+
 # ---- painted on walls: slogans that stand on walls all over Gujarat, and adverts of the made-up shops above ----
 PW, PH = 409, 170
 wear = (

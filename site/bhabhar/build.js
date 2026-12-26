@@ -23,6 +23,7 @@ import {
   floor,
   stop,
   bell,
+  leaves,
 } from '../js/parts.js';
 import { T, SOLID } from '../js/buildings.js';
 import { beside, milestone } from '../js/roadside.js';
@@ -889,160 +890,212 @@ SOLID.station = (b, solid) => {
   solid(b.w + 2, b.d + 6, 0, 0, 1);
 };
 
-/* ---------- the round-about with the cow and calf (the animals themselves come from life.js) ---------- */
-T.cowcirc = (m, b) => {
+/* ---------- the cow's platform at Gaay Circle (the cow herself comes from people.js) ----------
+   seen in Street View, December 2025: a green step, a round whitewashed drum with a railing, thin posts and a rusty red tin roof */
+T.cowcirc = (m, b, r) => {
   const R = b.w / 2,
-    n = 48;
-  // the ring road lies higher than the ground: the island starts at its height
-  m.sub(0, 0.58, 0, 0, () => {
-    // striped kerb
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * 6.2832,
-        c = ((i + 1) / n) * 6.2832,
-        t = i % 2 ? [42, 42, 42] : [246, 206, 60],
-        p = (g, q, y) => [Math.sin(g) * q, y, Math.cos(g) * q];
-      m.quad(p(a, R, -0.5), p(c, R, -0.5), p(c, R, 0.3), p(a, R, 0.3), L.plaster, t);
-      m.quad(p(a, R, 0.3), p(c, R, 0.3), p(c, R - 0.3, 0.3), p(a, R - 0.3, 0.3), L.plaster, t);
+    D = R - 0.35, // the drum
+    GREEN = [126, 166, 120],
+    LIME = [236, 236, 228],
+    RUST = [150, 62, 50],
+    N = 8,
+    at = (a, q, y) => [Math.sin(a) * q, y, Math.cos(a) * q],
+    turned = (pr, n, l, t, o = {}) => m.lathe(pr, 0, 0, n, l, t, o);
+  // the tar lies higher than the ground: the step starts at its height
+  m.sub(0, 0.1, 0, 0, () => {
+    turned(
+      [
+        [R, -0.5],
+        [R, 0.44],
+        [R - 0.06, 0.5],
+      ],
+      32,
+      L.oldplaster,
+      GREEN,
+    );
+    turned(
+      [
+        [R - 0.06, 0.5],
+        [D, 0.52],
+      ],
+      32,
+      L.concrete,
+      [206, 210, 190],
+    );
+    turned(
+      [
+        [D, 0.5],
+        [D, 1.5],
+        [D + 0.07, 1.54],
+        [D + 0.07, 1.64],
+        [0, 1.66],
+      ],
+      32,
+      L.oldplaster,
+      LIME,
+    );
+    // green notices painted on the drum
+    for (const a of [-2.2, -1.75, -0.3, 0.25, 1.5]) {
+      const w = 0.12;
+      m.quad(at(a - w, D + 0.03, 0.78), at(a + w, D + 0.03, 0.78), at(a + w, D + 0.03, 1.24), at(a - w, D + 0.03, 1.24), L.plaster, [70, 118, 82]);
     }
-    // lawn, a paved ring, steps and the pedestal
-    m.lathe(
-      [
-        [R - 0.3, 0.24],
-        [R - 1.1, 0.42],
-        [3.3, 0.56],
-      ],
-      0,
-      0,
-      36,
-      L.drygrass,
-      [136, 186, 98],
-      {},
-    );
-    m.lathe(
-      [
-        [3.3, 0.5],
-        [3.3, 0.62],
-        [0, 0.62],
-      ],
-      0,
-      0,
-      36,
-      L.pavers,
-      [226, 196, 168],
-      {},
-    );
-    m.lathe(
-      [
-        [2.5, 0.6],
-        [2.5, 0.8],
-        [2.15, 0.8],
-        [2.15, 1.0],
-        [0, 1.0],
-      ],
-      0,
-      0,
-      8,
-      L.sandstone,
-      [244, 232, 216],
-      { turn: 0.39 },
-    );
-    m.lathe(
-      [
-        [1.9, 1.0],
-        [1.9, 1.16],
-        [1.72, 1.24],
-        [1.62, 1.3],
-        [1.62, 2.06],
-        [1.74, 2.12],
-        [1.86, 2.2],
-        [1.86, 2.32],
-        [0, 2.33],
-      ],
-      0,
-      0,
-      8,
-      L.sandstone,
-      [250, 236, 220],
-      { turn: 0.39 },
-    );
-    m.fine(() => {
-      // marigold garlands round the pedestal, low flower bushes on the lawn
-      for (let i = 0; i < 8; i++) {
-        const a = i * 0.7854 + 0.39,
-          c = a + 0.7854,
-          q = 1.79;
-        mala(m, [Math.sin(a) * q, 2.1, Math.cos(a) * q], [Math.sin(c) * q, 2.1, Math.cos(c) * q], 0.26, 11, 0.045);
-      }
-      for (let i = 0; i < 22; i++) {
-        const a = i * 0.2856 + 0.1,
-          q = R - 0.82 - (i % 3) * 0.16,
-          x = Math.sin(a) * q,
-          z = Math.cos(a) * q,
-          t = [
-            [232, 60, 90],
-            [250, 170, 40],
-            [245, 240, 235],
-            [190, 60, 170],
-          ][i % 4];
-        m.lathe(
-          [
-            [0.2, 0.34],
-            [0.27, 0.46],
-            [0.2, 0.62],
-            [0, 0.68],
-          ],
-          x,
-          z,
-          7,
-          L.drygrass,
-          [70, 120, 50],
-        );
-        for (let j = 0; j < 4; j++)
-          m.box(
-            x - 0.05 + Math.sin(j * 1.6) * 0.16,
-            x + 0.05 + Math.sin(j * 1.6) * 0.16,
-            0.58,
-            0.66,
-            z - 0.05 + Math.cos(j * 1.6) * 0.16,
-            z + 0.05 + Math.cos(j * 1.6) * 0.16,
-            L.flat,
-            t,
-          );
-      }
-    });
-    // railing round the pavement, four lamps
+    // two pipes outside, a low iron fence inside
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * 6.2832,
-        c = ((i + 1) / 24) * 6.2832,
-        q = 3.2,
-        p = (g, y) => [Math.sin(g) * q, y, Math.cos(g) * q];
-      m.pole(p(a, 0.6), p(a, 1.42), 0.025, L.flat, [214, 216, 220], 4);
-      for (const y of [1.0, 1.4]) m.pole(p(a, y), p(c, y), 0.02, L.flat, [214, 216, 220], 4);
+        c = ((i + 1) / 24) * 6.2832;
+      for (const [y, t] of [
+        [1.9, [226, 222, 214]],
+        [2.14, RUST],
+      ])
+        m.pole(at(a, D, y), at(c, D, y), 0.028, L.flat, t, 4);
+      if (i % 3 === 0) m.pole(at(a, D, 1.62), at(a, D, 2.16), 0.028, L.flat, RUST, 4);
     }
-    for (let i = 0; i < 4; i++) {
-      const a = i * 1.5708 + 0.785,
-        x = Math.sin(a) * 3.75,
-        z = Math.cos(a) * 3.75;
-      m.pole([x, 0.45, z], [x, 3.1, z], 0.045, L.flat, IRON, 6);
-      m.lathe(
-        [
-          [0.06, 3.1],
-          [0.19, 3.26],
-          [0.19, 3.42],
-          [0, 3.55],
-        ],
-        x,
-        z,
-        8,
-        L.lamp,
-        [255, 240, 200],
-      );
+    m.fine(() => {
+      for (let i = 0; i < 76; i++) {
+        const a = (i / 76) * 6.2832;
+        m.pole(at(a, D - 0.2, 1.64), at(a, D - 0.2, 2.32), 0.013, L.flat, RUST, 3);
+      }
+    });
+    // posts and the roof: a flat cone of tin with a hanging edge
+    for (let i = 0; i < N; i++) {
+      const a = ((i + 0.5) / N) * 6.2832;
+      m.pole(at(a, D - 0.1, 1.64), at(a, D - 0.1, 3.72), 0.042, L.flat, [74, 50, 44], 6);
+      m.pole(at(a, D - 0.1, 3.66), [0, 4.2, 0], 0.03, L.flat, [74, 50, 44], 4);
     }
+    turned(
+      [
+        [R - 0.1, 3.68],
+        [0, 4.3],
+      ],
+      24,
+      L.tin,
+      RUST,
+    );
+    turned(
+      [
+        [0, 4.25],
+        [R - 0.12, 3.64],
+      ],
+      24,
+      L.tin,
+      [92, 60, 52],
+    );
+    for (let i = 0; i < 36; i++) {
+      const a = (i / 36) * 6.2832,
+        c = ((i + 1) / 36) * 6.2832,
+        q = R - 0.1,
+        y = i % 2 ? 3.45 : 3.5;
+      m.quad(at(a, q, y), at(c, q, y), at(c, q, 3.7), at(a, q, 3.7), L.tin, RUST);
+      m.quad(at(c, q - 0.02, y), at(a, q - 0.02, y), at(a, q - 0.02, 3.7), at(c, q - 0.02, 3.7), L.tin, [104, 60, 50]);
+    }
+    // the cow's low plinth, a few saffron pennants and garlands
+    m.sub(0, 0, 0, -2.18, () => m.box(-0.5, 0.5, 1.64, 1.84, -1.15, 1.15, L.plaster, LIME));
+    m.fine(() => {
+      for (let i = 0; i < N; i += 2) {
+        const a = ((i + 0.5) / N) * 6.2832,
+          c = ((i + 1.5) / N) * 6.2832;
+        mala(m, at(a, D - 0.1, 3.5), at(c, D - 0.1, 3.5), 0.26, 11, 0.035);
+        const p = at(a, D - 0.04, 3.2),
+          q = at(a + 0.2, D + 0.1, 3.0),
+          s = at(a, D - 0.04, 2.82);
+        m.tri(p, q, s, L.flat, [232, 96, 34]);
+        m.tri(s, q, p, L.flat, [232, 96, 34]);
+      }
+    });
   });
-  // a round island, for bumping into: four crossed boxes make an octagon
+  // a climber on its north side has grown over the roof
+  const TONES = [
+    [168, 186, 104],
+    [142, 164, 88],
+    [196, 204, 126],
+    [186, 160, 98],
+  ];
+  for (const [x, z] of [
+    [0.1, -2.1],
+    [0.5, -2.0],
+  ])
+    m.pole([x, 1.7, z], [x * 1.4, 4.3, z - 0.6], 0.035, L.bark, [130, 112, 92], 4);
+  for (const [n, big] of [
+    [90, 0.26],
+    [260, 0.1],
+  ]) {
+    const grow = () => {
+      leaves(m, r, { x: 0.35, y: 4.35, z: -2.75, R: 1.05, h: 2.1, n, big, tones: TONES });
+      leaves(m, r, { x: 0.0, y: 2.7, z: -2.4, R: 0.7, h: 1.7, n: n >> 1, big, tones: TONES });
+    };
+    big > 0.2 ? grow() : m.fine(grow);
+  }
+  // the tall light beside it, towards the highway: six lamps in a ring
+  m.sub(2.5, 0.92, -4.2, 0, () => {
+    m.box(-0.4, 0.4, -1.7, -0.6, -0.4, 0.4, L.concrete, [206, 204, 196]);
+    m.pole([0, -0.6, 0], [0, 7, 0], 0.13, L.flat, STEEL, 8);
+    m.pole([0, 7, 0], [0, 13.6, 0], 0.09, L.flat, STEEL, 8);
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * 6.2832,
+        x = Math.sin(a) * 0.95,
+        z = Math.cos(a) * 0.95;
+      m.pole([0, 13.4, 0], [x, 13.5, z], 0.03, L.flat, STEEL, 4);
+      m.sub(x, 13.4, z, a, () => m.box(-0.2, 0.2, -0.12, 0.16, -0.05, 0.16, L.flat, [70, 72, 76]));
+    }
+    stop(m, -0.4, 0.4, -0.4, 0.4, { foot: 0, thin: 1 });
+  });
+  // round, for bumping into: four crossed boxes make an octagon
   for (let i = 0; i < 4; i++) m.sub(0, 0, 0, i * 0.7854, () => stop(m, -R * 0.414, R * 0.414, -R, R, { foot: 0, thin: 1 }));
 };
 SOLID.cowcirc = () => {};
+
+/* ---------- waiting shelter by the road south of the circle ----------
+   seen in Street View, December 2025: a flat roof with a blue-grey edge on white legs that get wider upwards, seats, a railing */
+T.vishram = (m, b, r, S) => {
+  const w = b.w / 2,
+    d = b.d / 2,
+    p = 0.45,
+    h = 3.05,
+    LIME = [240, 240, 234],
+    EDGE = [158, 176, 192],
+    DARK = [74, 58, 50];
+  m.box(-w, w, 0, p, -d, d, L.concrete, [208, 200, 188], { ao0: 0.6, lt: L.floor });
+  m.box(-w * 0.45, w * 0.45, 0, p * 0.5, d, d + 0.36, L.concrete, [196, 188, 176], { ao0: 0.6 });
+  // legs: a plate across the shelter, narrow at the floor, wide under the roof; before it a leaning post
+  const plate = (x, pts) => {
+    const e = 0.13,
+      R = pts.map(([z, y]) => [x + e, y, z]),
+      Q = pts.map(([z, y]) => [x - e, y, z]);
+    m.quad(...R, L.plaster, LIME, [0.65, 0.65, 0.9, 0.9]);
+    m.quad(Q[1], Q[0], Q[3], Q[2], L.plaster, LIME, [0.65, 0.65, 0.9, 0.9]);
+    m.quad(Q[0], R[0], R[3], Q[3], L.plaster, LIME, 0.9);
+    m.quad(R[1], Q[1], Q[2], R[2], L.plaster, LIME, 0.8);
+  };
+  for (const x of [-w + 0.3, -w * 0.33, w * 0.33, w - 0.3]) {
+    plate(x, [
+      [-d + 1.3, p],
+      [-d + 0.4, p],
+      [-d + 0.05, h],
+      [-d + 2.2, h],
+    ]);
+    m.pole([x, p, d - 0.9], [x, h, d - 0.25], 0.09, L.flat, DARK, 6);
+  }
+  // roof with its edge and the lettering
+  m.box(-w - 0.35, w + 0.35, h, h + 0.14, -d - 0.3, d + 0.45, L.concrete, [198, 194, 186], { ao0: 0.6 });
+  for (const [x0, x1, z0, z1] of [
+    [-w - 0.38, w + 0.38, d + 0.38, d + 0.48],
+    [-w - 0.38, w + 0.38, -d - 0.33, -d - 0.23],
+    [-w - 0.38, -w - 0.28, -d - 0.23, d + 0.38],
+    [w + 0.28, w + 0.38, -d - 0.23, d + 0.38],
+  ])
+    m.box(x0, x1, h - 0.12, h + 0.46, z0, z1, L.plaster, EDGE, { ao0: 0.9 });
+  S('vishram', 0, h + 0.17, d + 0.487, w * 1.9, (w * 1.9 * 41) / 624, m);
+  // seats of concrete between the legs, two iron benches, a railing in front with a way in
+  for (const x of [-w * 0.66, 0, w * 0.66]) m.box(x - 0.95, x + 0.95, p, p + 0.45, -d + 1.35, -d + 1.85, L.plaster, LIME, { ao0: 0.7 });
+  for (const x of [-w * 0.5, w * 0.55]) {
+    m.box(x - 0.8, x + 0.8, p + 0.4, p + 0.45, d - 1.55, d - 1.15, L.planks, [120, 84, 64]);
+    for (const a of [-0.7, 0.7]) m.box(x + a - 0.03, x + a + 0.03, p, p + 0.4, d - 1.5, d - 1.2, L.flat, IRON, { skip: 'u' });
+  }
+  for (const s of [-1, 1]) {
+    for (const y of [0.5, 0.92]) m.pole([s * w * 0.5, p + y, d - 0.1], [s * (w - 0.05), p + y, d - 0.1], 0.024, L.flat, [150, 154, 158], 4);
+    for (const x of [0.5, 0.75, 0.99]) m.pole([s * w * x, p, d - 0.1], [s * w * x, p + 0.94, d - 0.1], 0.026, L.flat, [150, 154, 158], 4);
+  }
+};
 
 /* ---------- water tank ---------- */
 T.esr = m => overhead(m, { y: 15.4, R: 5.6, B: [70, 130, 176], Y: [246, 236, 214], cols: 8 });
@@ -1277,6 +1330,7 @@ export const FAR = {
   station: [4.6, 0.9, 3, [250, 226, 176]],
   panchayat: [4, 0.6, 0],
   shelter: [3, 1, 4],
+  vishram: [3.1, 0.4, 4],
   mandali: [3.8, 0.6, 2],
   dehri: [1.4, 0, 5],
   subst: [1, 0, 5],

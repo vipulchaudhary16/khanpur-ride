@@ -2,8 +2,8 @@
 // corners, handcarts, heaps. Where they stand comes from village.json (for Bhabhar worked out in map/bhabhar/yards.py).
 import { THREE, H, b64, patch } from './core.js';
 import { L, WHITE, rng, pick, dim } from './mesher.js';
-import { WOOD, CLOTH, IRON, clothes, gatePosts, tankOn, hayStack, chhana, wallRun } from './parts.js';
-import { tyre, pileOfSacks } from './street.js';
+import { WOOD, CLOTH, IRON, clothes, gatePosts, tankOn, hayStack, chhana, wallRun, pickets } from './parts.js';
+import { tyre, pileOfSacks, rack, crates, hang, bench as plank, stool, BRIGHT, SILK, FOOD, VEG } from './street.js';
 
 /* ---------- unpacking ---------- */
 const FENCE = { MUD: 0, THORN: 1, BRICK: 2, BLOCK: 3, PLASTER: 4 },
@@ -1312,23 +1312,8 @@ export const THING = {
   umbrella(m, r, q) {
     // somebody selling from a cloth on the ground, under a big umbrella
     const a = PLASTIC[q % 5],
-      b = q % 3 ? [240, 236, 226] : PLASTIC[(q + 2) % 5],
-      R = 1.25,
-      y = 1.75,
-      n = 8;
-    m.pole([0.25, 0, -0.45], [0.25, y + 0.5, -0.45], 0.022, L.metal, STEEL, 5);
-    for (let i = 0; i < n; i++) {
-      const g = (i / n) * 6.283,
-        h = ((i + 1) / n) * 6.283,
-        A = [0.25 + Math.cos(h) * R, y, -0.45 + Math.sin(h) * R],
-        B = [0.25 + Math.cos(g) * R, y, -0.45 + Math.sin(g) * R],
-        C = [0.25, y + 0.45, -0.45],
-        t = i & 1 ? a : b;
-      m.tri(A, B, C, L.flat, t, 1);
-      m.tri(B, A, C, L.flat, dim(t, 0.6), 0.6);
-      m.quad([A[0], y - 0.13, A[2]], [B[0], y - 0.13, B[2]], B, A, L.flat, dim(t, 0.92), 0.95);
-      m.quad([B[0], y - 0.13, B[2]], [A[0], y - 0.13, A[2]], A, B, L.flat, dim(t, 0.6), 0.7);
-    }
+      b = q % 3 ? [240, 236, 226] : PLASTIC[(q + 2) % 5];
+    parasol(m, 0.25, -0.45, 1.25, 1.75, 0.45, [a, b]);
     m.quad(
       [-1.0, 0.03, 0.6],
       [1.0, 0.03, 0.6],
@@ -1453,7 +1438,15 @@ export const THING = {
     ]);
     for (const s of [-1, 1]) m.box(s * 0.62 - 0.06, s * 0.62 + 0.06, 0, 0.4, -0.2, 0.18, L.concrete, t, { ao0: 0.65 });
     m.box(-0.85, 0.85, 0.4, 0.47, -0.22, 0.24, L.concrete, t, { lt: L.floor });
-    m.box(-0.85, 0.85, 0.47, 0.92, -0.27, -0.2, L.concrete, t);
+    m.box(-0.85, 0.85, 0.47, 0.92, -0.27, -0.2, L.concrete, q > 199 ? [240, 238, 232] : t);
+    // given by a shop, whose name stood on the back once
+    if (q > 199)
+      for (const [y0, y1, c, w] of [
+        [0.5, 0.6, [188, 52, 44], 0.85],
+        [0.66, 0.8, [188, 52, 44], 0.5],
+        [0.84, 0.88, [40, 84, 150], 0.36],
+      ])
+        m.quad([-w, y0, -0.195], [w, y0, -0.195], [w, y1, -0.195], [-w, y1, -0.195], L.flat, c, 0.95);
   },
   cricket(m, r) {
     // three stumps and a brick at the other end
@@ -1583,6 +1576,22 @@ export const THING = {
     m.box(-0.06, 0.06, 0.95, 1.05, -l - 0.3, -l - 0.05, L.metal, [200, 160, 60]);
   },
 };
+// a big umbrella on a stick: R wide, its edge y high, its top so much higher, in stripes of these colours
+function parasol(m, x, z, R, y, up, colours, n = 8) {
+  const at = i => [x + Math.cos((i / n) * 6.283) * R, y, z + Math.sin((i / n) * 6.283) * R],
+    low = p => [p[0], y - 0.13, p[2]],
+    C = [x, y + up, z];
+  m.pole([x, 0, z], [x, y + up + 0.05, z], 0.022, L.metal, STEEL, 5);
+  for (let i = 0; i < n; i++) {
+    const A = at(i + 1),
+      B = at(i),
+      t = colours[(i + 1) % colours.length];
+    m.tri(A, B, C, L.flat, t, 1);
+    m.tri(B, A, C, L.flat, dim(t, 0.6), 0.6);
+    m.quad(low(A), low(B), B, A, L.flat, dim(t, 0.92), 0.95);
+    m.quad(low(B), low(A), A, B, L.flat, dim(t, 0.6), 0.7);
+  }
+}
 const LAARI = (m, r, q) => {
   // four-wheeled handcart; q decides what is sold from it
   const kind = q % 10,
@@ -1619,7 +1628,23 @@ const LAARI = (m, r, q) => {
   }
   // the roof: a sheet or cloth on four sticks
   const h = 2.02;
-  if (kind !== 8 || q & 16) {
+  if (q & 128)
+    parasol(
+      m,
+      0.3,
+      0.1,
+      1.75,
+      2.05,
+      0.62,
+      [
+        [206, 176, 150],
+        [170, 92, 60],
+        [120, 112, 112],
+        [214, 190, 164],
+      ],
+      12,
+    );
+  else if (kind !== 8 || q & 16) {
     for (const a of [-1, 1])
       for (const b of [-1, 1])
         m.pole([a * (w - 0.04), y - 0.1, b * (d - 0.04)], [a * (w - 0.04), h + (b < 0 ? 0.12 : 0), b * (d - 0.04)], 0.016, L.metal, [150, 150, 154], 4);
@@ -1819,6 +1844,322 @@ const LAARI = (m, r, q) => {
   });
 };
 
+/* ---------- at the big crossings ---------- */
+const TARP = [
+  [132, 118, 88],
+  [44, 104, 74],
+  [58, 92, 140],
+  [150, 120, 70],
+];
+const TINS = [
+  [176, 84, 66],
+  [110, 128, 142],
+  [150, 146, 136],
+];
+// a tarpaulin over a row of poles, sagging between them: x from -w to w, front edge at height a, back edge at height b
+const awning = (m, r, w, z0, z1, a, b, bays, t) => {
+  const n = bays * 4,
+    k = 3,
+    P = Array.from({ length: k + 1 }, (_, j) =>
+      Array.from({ length: n + 1 }, (_, i) => {
+        const u = i / n,
+          v = j / k,
+          edge = j === 0 || j === k ? 0.5 : 1;
+        return [
+          -w + 2 * w * u,
+          a + (b - a) * v - 0.15 * edge * Math.sin(Math.PI * ((u * bays) % 1)) - 0.05 * Math.sin(Math.PI * v) + (r() - 0.5) * 0.04,
+          z0 + (z1 - z0) * v + (j ? 0 : (r() - 0.5) * 0.1),
+        ];
+      }),
+    );
+  for (let j = 0; j < k; j++)
+    for (let i = 0; i < n; i++) {
+      const q = [P[j][i], P[j][i + 1], P[j + 1][i + 1], P[j + 1][i]],
+        c = dim(t, 0.9 + ((i * 7 + j * 3) % 5) * 0.04);
+      m.quad(...q, L.lipan, c, 1);
+      m.quad(q[3], q[2], q[1], q[0], L.lipan, dim(c, 0.6), 0.55);
+    }
+  // the edge hangs down in front
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [P[0][i], P[0][i + 1]],
+      lo = ([x, y, z], e) => [x, y - 0.16 - e, z + 0.01],
+      e0 = 0.05 * Math.abs(Math.sin(i * 1.7)),
+      e1 = 0.05 * Math.abs(Math.sin((i + 1) * 1.7));
+    m.quad(lo(p, e0), lo(q, e1), q, p, L.lipan, dim(t, 0.92), 0.95);
+    m.quad(lo(q, e1), lo(p, e0), p, q, L.lipan, dim(t, 0.55), 0.6);
+  }
+};
+// a block lying any way it fell: middle, size, turned, tipped
+const lump = (m, x, y, z, w, h, d, a, e, l, t) => {
+  const ca = Math.cos(a),
+    sa = Math.sin(a),
+    ce = Math.cos(e),
+    se = Math.sin(e),
+    c = (u, v, k) => {
+      const X = u * w,
+        Y = v * h * ce - k * d * se,
+        Z = v * h * se + k * d * ce;
+      return [x + X * ca + Z * sa, y + Y, z - X * sa + Z * ca];
+    },
+    q = (...i) => m.quad(...i.map(n => c(n & 1 ? 0.5 : -0.5, n & 2 ? 0.5 : -0.5, n & 4 ? 0.5 : -0.5)), l, t, [0.75, 0.75, 1, 1]);
+  q(4, 5, 7, 6);
+  q(1, 0, 2, 3);
+  q(5, 1, 3, 7);
+  q(0, 4, 6, 2);
+  q(6, 7, 3, 2);
+};
+Object.assign(THING, {
+  // a seller's shed of poles and tarpaulin with a cabin at one end. q % 3: 0 snacks and fruit, 1 clothes, 2 tea; then 4 colours of the
+  // tarpaulin, 3 of the cabin and from 48 on a cabin of old cloth in a wooden frame
+  stall(m, r, q) {
+    const w = 2.7,
+      d = 1.35,
+      kind = q % 3,
+      h = 2.2;
+    for (const [x, z, y] of [
+      [-w, d, h],
+      [0, d + 0.06, h + 0.03],
+      [w, d, h],
+      [-w, -d, h + 0.42],
+      [0, -d, h + 0.46],
+      [w, -d, h + 0.42],
+    ])
+      m.pole([x + (r() - 0.5) * 0.16, 0, z], [x, y, z + (r() - 0.5) * 0.08], 0.036, L.bark, [168, 142, 112], 5);
+    awning(m, r, w + 0.35, d + 0.75, -d - 0.25, h - 0.12, h + 0.46, 2, TARP[(q >> 2) % 4]);
+    // back of old cloth and sheets
+    m.quad([-w, 0.05, -d], [w, 0.05, -d], [w, h + 0.3, -d], [-w, h + 0.3, -d], L.lipan, [120, 112, 100], [0.5, 0.5, 0.7, 0.7]);
+    m.quad([w, 0.05, -d - 0.02], [-w, 0.05, -d - 0.02], [-w, h + 0.3, -d - 0.02], [w, h + 0.3, -d - 0.02], L.sheet, [150, 140, 126], 0.8);
+    // cabin that can be locked at night
+    if (q < 48) m.box(-w - 1.25, -w - 0.02, 0.12, 2.15, -d, d - 0.25, L.tin, TINS[(q >> 4) % 3], { ao0: 0.7 });
+    else {
+      m.box(-w - 1.25, -w - 0.02, 0.12, 2.15, -d, d - 0.25, L.lipan, [206, 200, 188], { ao0: 0.7 });
+      for (const x of [-w - 1.25, -w - 0.02]) for (const z of [-d, d - 0.25]) m.box(x - 0.05, x + 0.05, 0, 2.2, z - 0.05, z + 0.05, L.planks, [150, 66, 48]);
+      for (const y of [0.12, 1.1, 2.1]) m.box(-w - 1.3, -w + 0.03, y, y + 0.07, d - 0.27, d - 0.2, L.planks, [150, 66, 48]);
+    }
+    m.box(-w - 1.3, -w + 0.03, 2.15, 2.21, -d - 0.05, d - 0.05, L.tin, [150, 140, 130]);
+    m.box(-w - 1.1, -w - 0.2, 0.85, 1.85, d - 0.25, d - 0.235, L.flat, [38, 34, 34], { skip: 'b' });
+    if (kind === 0) {
+      // rows of packets on strings, fruit and biscuits on planks
+      m.box(-w + 0.1, w - 0.1, 0.62, 0.67, -0.55, 0.95, L.planks, [150, 118, 86], { ao0: 0.6 });
+      for (const x of [-w + 0.3, 0, w - 0.3])
+        for (const z of [-0.4, 0.8]) m.box(x - 0.04, x + 0.04, 0, 0.62, z - 0.04, z + 0.04, L.planks, [130, 100, 74], { skip: 'tu' });
+      rack(m, -w + 0.15, w - 0.15, 0.7, 2.1, -d + 0.05, 4, BRIGHT, r, { w: 0.2, h: 0.8, k: 0.7 });
+      crates(m, -w + 0.25, 0.4, 0.62, 0.95, r, VEG);
+      for (let i = 0; i < 5; i++) {
+        const x = 0.62 + (i % 3) * 0.62,
+          y = 0.67 + (i > 2 ? 0.24 : 0);
+        m.box(x - 0.28, x + 0.28, y, y + 0.23, 0.2, 0.75, L.flat, pick(r, FOOD), { ao0: 0.75 });
+      }
+      hang(m, -w + 0.15, w - 0.15, h - 0.16, d - 0.02, r, BRIGHT, { strips: 1, h: 1.0, step: 0.2, w: 0.13 });
+      hang(m, -w + 0.15, w - 0.15, h - 0.1, d - 0.35, r, BRIGHT, { strips: 1, h: 0.8, step: 0.26, w: 0.12 });
+    } else if (kind === 1) {
+      rack(m, -w + 0.15, w - 0.15, 0.3, 1.5, -d + 0.05, 3, SILK, r, { w: 0.34, h: 0.7, k: 0.65 });
+      m.box(-w + 0.3, w - 0.3, 0.35, 0.42, -0.4, 0.9, L.planks, [150, 118, 86], { ao0: 0.6 });
+      m.fine(() => {
+        for (let i = 0; i < 26; i++) {
+          const x = -w + 0.45 + r() * (2 * w - 0.9),
+            z = -0.3 + r() * 1.1;
+          m.box(x - 0.13, x + 0.13, 0.42, 0.45 + r() * 0.1, z - 0.1, z + 0.1, L.lit, pick(r, SILK), { skip: 'u' });
+        }
+      });
+      hang(m, -w + 0.1, w - 0.1, h - 0.1, d + 0.02, r, SILK, { h: 1.05, step: 0.44, w: 0.4 });
+      hang(m, -w + 0.2, w - 0.2, h + 0.05, -0.1, r, SILK, { h: 1.0, step: 0.5, w: 0.42 });
+    } else {
+      // hearth of mud with a kettle, glasses, two benches for the guests
+      m.box(-0.75, 0.55, 0, 0.72, 0.1, 0.75, L.lipan, [190, 150, 116], { ao0: 0.7 });
+      for (const [x, k] of [
+        [-0.4, 1],
+        [0.2, 0.8],
+      ])
+        m.lathe(
+          [
+            [0.19 * k, 0.74],
+            [0.22 * k, 0.84],
+            [0.16 * k, 0.98],
+            [0.05, 1.03],
+            [0, 1.05],
+          ],
+          x,
+          0.42,
+          12,
+          L.metal,
+          STEEL,
+        );
+      rack(m, -w + 0.15, w - 0.15, 0.9, 1.9, -d + 0.05, 2, FOOD, r, { w: 0.18, h: 0.6 });
+      plank(m, -w + 0.2, -0.95, 0, d + 0.55);
+      plank(m, 0.8, w - 0.2, 0, d + 0.5);
+      stool(m, 1.5, 0, -0.3, [190, 50, 50]);
+    }
+  },
+  // what is left of a wall or a road that was broken up: lumps of concrete, bricks, earth
+  rubble(m, r, q) {
+    const R = 1.9 + (q % 4) * 0.25,
+      up = mound(m, 0, 0, R, 0.42 + (q % 3) * 0.12, L.soil, [206, 190, 170], r, 16);
+    for (let i = 0; i < 15; i++) {
+      const a = r() * 6.283,
+        e = Math.sqrt(r()) * R * 0.95,
+        x = Math.cos(a) * e,
+        z = Math.sin(a) * e,
+        k = 0.3 + r() * 0.65;
+      lump(
+        m,
+        x,
+        up(x, z) + 0.05 + r() * 0.14,
+        z,
+        k * 1.5,
+        0.12 + r() * 0.16,
+        k,
+        r() * 6.28,
+        (r() - 0.5) * 0.9,
+        L.concrete,
+        dim([214, 206, 196], 0.72 + r() * 0.34),
+      );
+    }
+    m.fine(() => {
+      for (let i = 0; i < 46; i++) {
+        const a = r() * 6.283,
+          e = (0.3 + r() * 0.95) * R,
+          x = Math.cos(a) * e,
+          z = Math.sin(a) * e,
+          k = 0.07 + r() * 0.13,
+          brick = r() < 0.35;
+        lump(
+          m,
+          x,
+          Math.max(up(x, z), 0) + 0.03,
+          z,
+          k * 1.6,
+          k * 0.8,
+          k,
+          r() * 6.28,
+          (r() - 0.5) * 1.4,
+          brick ? L.brick : L.concrete,
+          brick ? WHITE : dim([210, 202, 190], 0.7 + r() * 0.35),
+        );
+      }
+    });
+    scraps(m, r, 14, R + 0.8);
+  },
+  // big board for adverts on steel legs; q = which picture, 3 = the paper has gone but for one corner
+  hoarding(m, r, q, sign) {
+    const torn = q % 4 === 3,
+      w = 3.05,
+      y0 = 2.1,
+      y1 = y0 + 2.95,
+      n = 4;
+    for (let i = 0; i < n; i++) {
+      const x = -w + 0.35 + ((2 * w - 0.7) * i) / (n - 1);
+      m.box(x - 0.05, x + 0.05, 0, y1 - 0.1, -0.16, -0.06, L.metal, [78, 76, 76], { skip: 'u' });
+      m.pole([x, 0, -1.5], [x, y0 + 1.7, -0.14], 0.03, L.metal, [84, 80, 78], 4);
+    }
+    m.box(-w, w, y0, y1, -0.06, 0, L.sheet, [66, 68, 72], { ao0: 0.9 });
+    if (torn) {
+      m.quad([-w + 0.1, y1 - 1.7, 0.012], [-w + 1.5, y1 - 0.9, 0.012], [-w + 3.2, y1 - 0.08, 0.012], [-w + 0.1, y1 - 0.08, 0.012], L.flat, [222, 216, 220]);
+      m.tri([-w + 0.1, y1 - 0.5, 0.02], [-w + 1.2, y1 - 0.08, 0.02], [-w + 0.1, y1 - 0.08, 0.02], L.flat, [132, 60, 120]);
+    } else sign('hoard' + (q % 4), 0, (y0 + y1) / 2, 0.012, 2 * w - 0.1, y1 - y0 - 0.08, m);
+  },
+  // drinking trough for the cattle under a small roof
+  trough(m) {
+    const w = 1.8,
+      d = 0.7,
+      t = [240, 240, 234];
+    m.box(-w, w, 0, 0.85, d - 0.16, d, L.plaster, t, { ao0: 0.6 });
+    m.box(-w, w, 0, 0.85, -d, -d + 0.16, L.plaster, t, { ao0: 0.6 });
+    for (const s of [-1, 1]) m.box(s > 0 ? w - 0.16 : -w, s > 0 ? w : -w + 0.16, 0, 0.85, -d + 0.16, d - 0.16, L.plaster, t, { ao0: 0.6 });
+    m.quad([-w + 0.16, 0.68, d - 0.16], [w - 0.16, 0.68, d - 0.16], [w - 0.16, 0.68, -d + 0.16], [-w + 0.16, 0.68, -d + 0.16], L.glass, [0, 0, 0]);
+    for (const x of [-1, 1])
+      for (const z of [-1, 1])
+        m.pole([x * (w + 0.1), 0, z * (d + 0.25)], [x * (w + 0.1), z > 0 ? 2.5 : 2.3, z * (d + 0.25)], 0.035, L.metal, [150, 146, 140], 5);
+    const [A, B, C, D] = [
+      [-w - 0.45, 2.55, d + 0.6],
+      [w + 0.45, 2.55, d + 0.6],
+      [w + 0.45, 2.27, -d - 0.6],
+      [-w - 0.45, 2.27, -d - 0.6],
+    ];
+    m.quad(A, B, C, D, L.tin, [196, 190, 180]);
+    m.quad(D, C, B, A, L.tin, [120, 116, 110], 0.6);
+    m.box(-0.5, 0.5, 2.6, 2.68, -0.2, 0.2, L.flat, [120, 116, 110]);
+  },
+  // six metres of green netting on white posts, as round gardens and nurseries
+  net(m, r, q) {
+    const t = [58, 136, 104],
+      n = 8;
+    for (const x of [-3, 0]) m.box(x - 0.08, x + 0.08, 0, 1.25, -0.08, 0.08, L.concrete, [232, 230, 222], { ao0: 0.7 });
+    const P = Array.from({ length: n + 1 }, (_, i) => [
+      -3 + (6 * i) / n,
+      1.12 - 0.12 * Math.abs(Math.sin((i / n) * 6.283)) + (r() - 0.5) * 0.1,
+      0.09 + Math.sin(i * 1.3 + q) * 0.07,
+    ]);
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [P[i], P[i + 1]],
+        g = dim(t, 0.85 + r() * 0.3);
+      m.quad([a[0], -0.05, a[2]], [b[0], -0.05, b[2]], b, a, L.lipan, g, [0.75, 0.75, 1, 1]);
+      m.quad([b[0], -0.05, b[2] - 0.01], [a[0], -0.05, a[2] - 0.01], [a[0], a[1], a[2] - 0.01], [b[0], b[1], b[2] - 0.01], L.lipan, dim(g, 0.8), 0.8);
+    }
+  },
+  // white iron gate between red posts, sheets with green cloth on both sides
+  irongate(m) {
+    const w = 2.3,
+      t = [238, 238, 234];
+    for (const s of [-1, 1]) {
+      m.box(s * (w + 0.14) - 0.14, s * (w + 0.14) + 0.14, 0, 1.95, -0.14, 0.14, L.plaster, [186, 74, 60], { ao0: 0.7 });
+      m.box(s * (w + 0.14) - 0.18, s * (w + 0.14) + 0.18, 1.95, 2.05, -0.18, 0.18, L.plaster, [240, 236, 226]);
+      const [a, b] = s < 0 ? [-w - 4, -w - 0.28] : [w + 0.28, w + 4];
+      m.box(a, b, 0.05, 1.75, -0.03, 0.03, L.lipan, [50, 118, 88], { ao0: 0.75 });
+      m.box(a, b, 1.75, 1.8, -0.04, 0.04, L.metal, [120, 124, 128], { skip: 'u' });
+    }
+    for (const y of [0.18, 0.95, 1.62]) m.box(-w, w, y, y + 0.05, -0.025, 0.025, L.flat, t);
+    for (const x of [-w, -0.03, 0.03, w]) m.box(x - 0.03, x + 0.03, 0.12, 1.7, -0.03, 0.03, L.flat, t);
+    pickets(m, -w + 0.1, w - 0.1, 0.18, 1.66, 0, t, 0.16, 0.012);
+  },
+  // bougainvillea in flower: green below, all pink on top
+  bougain(m, r, q) {
+    const R = 2.1 + (q % 4) * 0.2,
+      h = 3.2 + (q % 3) * 0.3,
+      leaf = (big, n) => {
+        for (let i = 0; i < n; i++) {
+          const a = r() * 6.283,
+            u = r(),
+            e = Math.pow(u, 0.6) * 1.45,
+            k = 0.8 + r() * 0.28,
+            x = Math.cos(a) * Math.cos(e) * R * k,
+            y = 0.35 + (h - 0.35) * (0.12 + 0.88 * Math.sin(e)) * k,
+            z = Math.sin(a) * Math.cos(e) * R * k,
+            s = big * (0.7 + r() * 0.6),
+            b = r() * 6.283,
+            pink = r() < 0.32 + 0.6 * Math.sin(e),
+            t = pink
+              ? pick(r, [
+                  [222, 64, 128],
+                  [236, 96, 150],
+                  [198, 44, 110],
+                  [244, 130, 172],
+                ])
+              : pick(r, [
+                  [74, 104, 48],
+                  [96, 126, 60],
+                  [60, 88, 44],
+                ]);
+          both(
+            m,
+            [x - Math.cos(b) * s, y - s * 0.4, z - Math.sin(b) * s],
+            [x + Math.cos(b) * s, y - s * 0.3, z + Math.sin(b) * s],
+            [x + (r() - 0.5) * s, y + s * 0.8, z + (r() - 0.5) * s],
+            L.flat,
+            dim(t, 0.8 + r() * 0.3),
+            0.62 + 0.38 * Math.sin(e),
+          );
+        }
+      };
+    for (let i = 0; i < 5; i++) {
+      const a = i * 1.26 + r();
+      m.pole([Math.cos(a) * 0.15, 0, Math.sin(a) * 0.15], [Math.cos(a) * R * 0.5, h * 0.7, Math.sin(a) * R * 0.5], 0.05, L.bark, [130, 112, 92], 5);
+    }
+    leaf(0.3, 330);
+    m.fine(() => leaf(0.1, 700));
+  },
+});
+
 /* ---------- into the squares of the map ---------- */
 export function yards(data, add) {
   for (const f of fences(data)) {
@@ -1829,9 +2170,9 @@ export function yards(data, add) {
   for (const t of things(data)) {
     const f = THING[t.k];
     if (f)
-      add(t.x, t.y, m => {
+      add(t.x, t.y, (m, sign) => {
         m.at(t.x, H(t.x, t.y) - 0.01, -t.y, t.r);
-        f(m, rng(t.i * 13 + t.q * 101 + 7), t.q);
+        f(m, rng(t.i * 13 + t.q * 101 + 7), t.q, sign);
       });
   }
 }
@@ -1865,6 +2206,12 @@ const BLOCK = {
   bench: [1.7, 0.5, 1],
   tyres: [0.7, 0.7],
   tanker: [1.9, 3.6],
+  rubble: [3.2, 2.8, 1],
+  hoarding: [6.1, 0.3],
+  trough: [3.7, 1.5],
+  net: [6, 0.2, 1],
+  irongate: [12.6, 0.25],
+  bougain: [1.6, 1.6],
 };
 export function yardSolids(data) {
   const S = [];
@@ -1888,7 +2235,8 @@ export function yardSolids(data) {
     else if (t.k === 'chhapri') {
       for (const x of [-2.05, 0, 2.05]) for (const z of [-1.55, 1.55]) box(0.14, 0.14, 1, x, z);
       box(3.7, 0.65, 1, 0, -1.15);
-    } else if (t.k === 'otlo') box(3.4 + (t.q % 3) * 0.5, 3.4 + (t.q % 3) * 0.5, 1);
+    } else if (t.k === 'stall') box(6.7, 2.7, 0, -0.6, 0);
+    else if (t.k === 'otlo') box(3.4 + (t.q % 3) * 0.5, 3.4 + (t.q % 3) * 0.5, 1);
   }
   return S;
 }

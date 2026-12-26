@@ -127,8 +127,11 @@ export const spans = roads => [
   ),
 ];
 // the middle of a divided highway from a to b: striped kerbs near the gap in it, plain ones further off, dry earth between
+// With mw given (half its width) it is a narrow one: old grey kerbs, black and white only at its two ends.
 function median(m, roads, r, a, b, part) {
   const gap = r.med.length < 2 ? null : part ? a : b,
+    out = r.mw || 1.2, // from the middle to the outer and the inner edge of the kerbs
+    in_ = r.mw ? r.mw - 0.17 : 1,
     paint = [part ? [238, 234, 226] : [236, 190, 40], [44, 42, 42]],
     P = {},
     height = s => roads.pos(r, s, P).h;
@@ -140,22 +143,31 @@ function median(m, roads, r, a, b, part) {
       h1 = height(e),
       h = (h0 + h1) / 2 + 0.03,
       up = (t, z) => z + ((h1 - h0) * t) / (2 * l), // follows the slope of the road
-      plain = gap === null || Math.abs(s - gap) > 283,
+      plain = r.mw ? s > a && e < b : gap === null || Math.abs(s - gap) > 283,
       n = plain ? 1 : Math.round((e - s) / 1.3);
     roads.pos(r, s + l, P);
     m.at(P.x, h, -P.y, Math.atan2(P.dy, P.dx));
     for (let i = 0; i < n; i++) {
       const x0 = -l + (i * 2 * l) / n,
         x1 = x0 + (2 * l) / n,
-        c = plain ? [214, 206, 192] : paint[(i + Math.round(s / 8)) % 2],
+        c = plain ? (r.mw ? [186, 172, 152] : [214, 206, 192]) : paint[(i + Math.round(s / 8)) % 2],
         k = plain ? L.concrete : L.plaster,
         [a0, b0, a1, b1] = [up(x0, -0.12), up(x1, -0.12), up(x0, 0.27), up(x1, 0.27)];
-      m.quad([x0, a0, 1.2], [x1, b0, 1.2], [x1, b1, 1.2], [x0, a1, 1.2], k, c);
-      m.quad([x1, b0, -1.2], [x0, a0, -1.2], [x0, a1, -1.2], [x1, b1, -1.2], k, c);
-      m.quad([x0, a1, 1.2], [x1, b1, 1.2], [x1, b1, 1], [x0, a1, 1], k, c);
-      m.quad([x0, a1, -1], [x1, b1, -1], [x1, b1, -1.2], [x0, a1, -1.2], k, c);
+      m.quad([x0, a0, out], [x1, b0, out], [x1, b1, out], [x0, a1, out], k, c);
+      m.quad([x1, b0, -out], [x0, a0, -out], [x0, a1, -out], [x1, b1, -out], k, c);
+      m.quad([x0, a1, out], [x1, b1, out], [x1, b1, in_], [x0, a1, in_], k, c);
+      m.quad([x0, a1, -in_], [x1, b1, -in_], [x1, b1, -out], [x0, a1, -out], k, c);
     }
-    m.quad([-l, up(-l, 0.25), 1], [l, up(l, 0.25), 1], [l, up(l, 0.25), -1], [-l, up(-l, 0.25), -1], L.drygrass, [236, 220, 176]);
+    m.quad(
+      [-l, up(-l, 0.25), in_],
+      [l, up(l, 0.25), in_],
+      [l, up(l, 0.25), -in_],
+      [-l, up(-l, 0.25), -in_],
+      ...(r.mw ? [L.sand, [226, 208, 184]] : [L.drygrass, [236, 220, 176]]),
+    );
+    // closed at its two ends
+    if (s === a) m.quad([-l, up(-l, -0.12), -out], [-l, up(-l, -0.12), out], [-l, up(-l, 0.27), out], [-l, up(-l, 0.27), -out], L.concrete, [226, 220, 208]);
+    if (e === b) m.quad([l, up(l, -0.12), out], [l, up(l, -0.12), -out], [l, up(l, 0.27), -out], [l, up(l, 0.27), out], L.concrete, [226, 220, 208]);
     s = e;
   }
   m.dust = true;

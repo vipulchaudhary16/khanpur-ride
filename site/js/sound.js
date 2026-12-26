@@ -89,6 +89,8 @@ const ENGINE = {
   tractor: ['truck', 1.1, 0.085, 0.95, 1150, 0.2],
   jeep: ['truck', 1.5, 0.05, 0.42, 1000, 0.5],
   car: ['truck', 1.75, 0.045, 0.22, 800, 0.6],
+  van: ['truck', 1.65, 0.05, 0.28, 900, 0.5],
+  pickup: ['truck', 1.35, 0.05, 0.5, 1000, 0.5],
   bus: ['truck', 0.88, 0.045, 0.85, 1100, 0.75],
   truck: ['truck', 0.76, 0.04, 1.0, 1000, 0.85],
 };
@@ -116,6 +118,8 @@ const HORN = {
     0.6,
   ],
   car: ['horn1', 1.05, [[0, 0.45]], 0.55],
+  van: ['horn1', 1.12, [[0, 0.3]], 0.5],
+  pickup: ['horn1', 0.92, [[0, 0.5]], 0.6],
 };
 // how many things may sound at once
 const VOICES = 16;

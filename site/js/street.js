@@ -15,6 +15,7 @@ import {
   gatePosts,
   pillar,
   shutter,
+  stairs,
   pickets,
   gable,
   PAINT,
@@ -1078,6 +1079,7 @@ export const TRADES = Object.keys(TRADE);
 // what the sides without a street are made of: 0 painted like the front, 1 bare cement, 2 bare brick between concrete posts.
 // It rolls its own dice; the simple far shape asks the same question, so both agree
 export const bareOf = b => {
+  if (b.own?.wall) return 0; // somebody has seen its colour
   if (b.t !== 'dukan' && b.t !== 'ghar' && b.t !== 'flats') return 0;
   const r = rng(b.s * 17 + 5)();
   return r < 0.27 ? 1 : r < 0.46 ? 2 : 0;
@@ -1392,6 +1394,10 @@ export const outline = b => {
       return { ...flat, h: 3.52 + up * 3.05 + 0.14 + c.par, wall: c.wall, face: 0 };
     case 'flats':
       return { ...flat, h: b.f * 3.05 + 0.14 + c.par, wall: c.wall, face: 7, tank: 1 };
+    case 'arcade':
+      return { ...flat, h: b.f * 3.3 + 0.6, wall: c.wall, face: 7, tank: 1, head: 0 };
+    case 'clinic':
+      return { ...flat, h: b.f * 3.3 + 1.1, wall: c.wall, face: 1, shut: 1, tank: 0, head: 0 };
     case 'juno': {
       const wall = b.own?.wall || (c.k < 0.3 ? BRICKS : OLD[(c.q * 5) | 0]),
         h = 3.33 + (b.f > 1 ? 2.7 : 0);
@@ -1904,6 +1910,283 @@ T.market = (m, b, r, S) => {
       }
     }
   });
+};
+T.arcade = (m, b, r, S) => {
+  // block of a market: a gallery runs all round it, shops behind on two floors; the top floor is only columns and a roof so far
+  const c = paint(b),
+    h = 3.3,
+    w = b.w / 2,
+    d = b.d / 2,
+    o = Math.min(1.7, Math.min(b.w, b.d) * 0.2),
+    bare = b.f > 2 ? b.f - 1 : 9, // the floor without walls
+    top = b.f * h,
+    IRONS = [56, 58, 64],
+    SHUT = [
+      [150, 156, 160],
+      [86, 122, 160],
+      [122, 128, 126],
+      [170, 160, 140],
+    ],
+    SELLS = ['garage', 'bij', 'lokhand', 'vij', 'cha', 'mobile', 'dava', 'kirana', 'photo', 'chopdi'];
+  m.box(-w, w, 0, 0.16, -d, d, L.concrete, [222, 214, 202], { ao0: 0.6, lt: L.floor, tt: [206, 198, 188] });
+  // one shop at the back of the gallery, z = the wall it is in
+  const shop = (x0, x1, y, z, open) => {
+    if (!open) return shutter(m, x0, x1, y + 0.16, y + 2.55, z + 0.03, pick(r, SHUT));
+    const Y = y + 2.55,
+      p = y + 0.16,
+      zb = z - 2.4;
+    m.quad([x0, p, z], [x1, p, z], [x1, p, zb], [x0, p, zb], L.floor, [206, 200, 192], [0.7, 0.7, 0.42, 0.42]);
+    m.quad([x0, Y, zb], [x1, Y, zb], [x1, Y, z], [x0, Y, z], L.plaster, [226, 222, 214], 0.35);
+    m.quad([x0, p, z], [x0, p, zb], [x0, Y, zb], [x0, Y, z], L.plaster, c.wall, 0.45);
+    m.quad([x1, p, zb], [x1, p, z], [x1, Y, z], [x1, Y, zb], L.plaster, c.wall, 0.45);
+    m.quad([x0, p, zb], [x1, p, zb], [x1, Y, zb], [x0, Y, zb], L.plaster, c.wall, 0.4);
+    m.box(x0, x1, Y - 0.22, Y, z - 0.16, z + 0.02, L.metal, [150, 156, 162], { skip: 'tlr' });
+    const k = pick(r, SELLS);
+    m.inside(z, () => TRADE[k](m, x0 + 0.04, x1 - 0.04, p, Y - 0.22, zb, z, r, 1.4));
+    return k;
+  };
+  // one side: l = half its length, D = how far out it is; ends = it also draws the corners; busy = how many shops are open
+  const side = (l, D, ends, busy) => {
+    const n = Math.max(2, Math.round((2 * l) / 3.7)),
+      q = (2 * l) / n,
+      e = ends ? 0 : o,
+      z = D - o;
+    for (let f = 0; f < b.f; f++) {
+      const y = f * h;
+      for (let i = ends ? 0 : 1; i <= n - (ends ? 0 : 1); i++) {
+        const x = Math.min(Math.max(-l + i * q, -l + 0.2), l - 0.2);
+        m.box(x - 0.17, x + 0.17, y + (f ? 0 : 0.16), y + h - 0.5, D - 0.38, D - 0.04, L.plaster, c.wall, { skip: 'tu', ao0: f ? 0.86 : 0.62 });
+      }
+      // beam with its painted band; ceiling of the gallery and the floor on top of it
+      m.box(-l, l, y + h - 0.5, y + h + 0.12, D - 0.32, D, L.plaster, c.wall, { ao0: 0.86, skip: 'b' });
+      m.box(-l, l, y + h - 0.3, y + h + 0.06, D, D + 0.05, L.plaster, c.trim, { skip: 'b', ao0: 0.95 });
+      m.quad(
+        [-l + e, y + h - 0.12, z],
+        [l - e, y + h - 0.12, z],
+        [l - e, y + h - 0.12, D - 0.3],
+        [-l + e, y + h - 0.12, D - 0.3],
+        L.plaster,
+        [216, 210, 198],
+        0.5,
+      );
+      if (f + 1 < b.f)
+        m.quad([-l + e, y + h + 0.12, D], [l - e, y + h + 0.12, D], [l - e, y + h + 0.12, z], [-l + e, y + h + 0.12, z], L.floor, [206, 198, 188], 0.8);
+      if (f >= bare) {
+        m.box(-l, l, y + 0.12, y + 0.62, D - 0.22, D - 0.08, L.plaster, c.wall, { ao0: 0.8, skip: 'u' });
+        continue;
+      }
+      if (f) {
+        m.box(-l, l, y + 1.02, y + 1.08, D - 0.13, D - 0.07, L.flat, IRONS);
+        for (const g of [0.3, 0.55, 0.8]) m.box(-l, l, y + g, y + g + 0.03, D - 0.115, D - 0.085, L.flat, IRONS, { skip: 'u' });
+        m.fine(() => pickets(m, -l + 0.2, l - 0.2, y + 0.12, y + 1.04, D - 0.1, IRONS, 0.62, 0.014));
+      }
+      // the shops, with their walls between
+      m.quad([-l + e, y + 2.55, z], [l - e, y + 2.55, z], [l - e, y + h - 0.1, z], [-l + e, y + h - 0.1, z], L.plaster, c.wall, 0.62);
+      for (let i = 0; i < n; i++) {
+        const a = Math.max(-l + i * q, -l + o),
+          g = Math.min(-l + (i + 1) * q, l - o);
+        if (g - a < 1.3) {
+          if (g > a) m.quad([a, y, z], [g, y, z], [g, y + 2.56, z], [a, y + 2.56, z], L.plaster, c.wall, 0.6);
+          continue;
+        }
+        for (const [u, v] of [
+          [a, a + 0.14],
+          [g - 0.14, g],
+        ])
+          m.quad([u, y, z], [v, y, z], [v, y + 2.56, z], [u, y + 2.56, z], L.plaster, c.wall, 0.62);
+        if (!f && ends && busy && i === n - 1) {
+          // the way up
+          m.quad([a + 0.14, y, z - 2.6], [g - 0.14, y, z - 2.6], [g - 0.14, y + 2.55, z - 2.6], [a + 0.14, y + 2.55, z - 2.6], L.plaster, c.wall, 0.4);
+          for (const [x, u, v] of [
+            [a + 0.14, z, z - 2.6],
+            [g - 0.14, z - 2.6, z],
+          ])
+            m.quad([x, y, u], [x, y, v], [x, y + 2.55, v], [x, y + 2.55, u], L.plaster, c.wall, 0.5);
+          stairs(m, (a + g) / 2, z - 0.1, -1, 2.6, g - a - 0.3, 10, [190, 184, 174]);
+          continue;
+        }
+        const k = shop(a + 0.14, g - 0.14, y, z, !f && r() < busy),
+          name = k || (r() < (f ? 0.22 : 0.45) && busy ? pick(r, SELLS) : 0);
+        if (name) {
+          const bw = Math.min(g - a - 0.24, 3.3);
+          m.box((a + g - bw) / 2 - 0.03, (a + g + bw) / 2 + 0.03, y + 2.6, y + 3.14, z, z + 0.07, L.flat, [90, 92, 98], { skip: 'b' });
+          S(name + ((r() * 3) | 0), (a + g) / 2, y + 2.87, z + 0.077, bw, 0.48, m);
+        }
+        // the bigger shops hang theirs outside on the beam
+        if (busy && r() < 0.24) {
+          const bw = Math.min(q * 0.94, 3.6),
+            x = -l + (i + 0.5) * q;
+          m.box(x - bw / 2 - 0.03, x + bw / 2 + 0.03, y + h - 0.52, y + h + 0.16, D + 0.05, D + 0.12, L.flat, [70, 72, 78]);
+          S((name || pick(r, SELLS)) + ((r() * 3) | 0), x, y + h - 0.18, D + 0.127, bw, 0.62, m);
+        }
+      }
+    }
+  };
+  side(w, d, 1, 0.55);
+  if (!(b.side & 2)) m.sub(0, 0, 0, Math.PI / 2, () => side(d, w, 0, 0.3));
+  if (!(b.side & 1)) m.sub(0, 0, 0, -Math.PI / 2, () => side(d, w, 0, 0.3));
+  if (!(b.side & 4)) m.sub(0, 0, 0, Math.PI, () => side(w, d, 1, 0));
+  // the empty floor: one goes right through between its columns
+  if (bare < b.f) {
+    const y = bare * h + 0.12;
+    m.quad([-w + o, y, d - o], [w - o, y, d - o], [w - o, y, -d + o], [-w + o, y, -d + o], L.concrete, [196, 188, 176], 0.55);
+    m.quad(
+      [-w + o, top - 0.12, -d + o],
+      [w - o, top - 0.12, -d + o],
+      [w - o, top - 0.12, d - o],
+      [-w + o, top - 0.12, d - o],
+      L.concrete,
+      [190, 184, 174],
+      0.36,
+    );
+    const nx = Math.max(1, Math.round((b.w - 2 * o) / 5)),
+      nz = Math.max(1, Math.round((b.d - 2 * o) / 5));
+    for (let i = 0; i <= nx; i++)
+      for (let j = 0; j <= nz; j++) {
+        const x = -w + o + 0.2 + ((b.w - 2 * o - 0.4) * i) / nx,
+          z = -d + o + 0.2 + ((b.d - 2 * o - 0.4) * j) / nz;
+        m.box(x - 0.16, x + 0.16, y, top - 0.1, z - 0.16, z + 0.16, L.plaster, c.wall, { skip: 'tu', ao0: 0.55, ao1: 0.45 });
+      }
+  }
+  // roof: it stands out all round, with a low rim in the colour of the bands
+  const g = 0.6;
+  m.box(-w - g, w + g, top + 0.06, top + 0.18, -d - g, d + g, L.concrete, [214, 206, 190], { ao0: 0.8 });
+  for (const [x0, x1, z0, z1] of [
+    [-w - g, w + g, d + g - 0.12, d + g],
+    [-w - g, w + g, -d - g, -d - g + 0.12],
+    [-w - g, -w - g + 0.12, -d - g + 0.12, d + g - 0.12],
+    [w + g - 0.12, w + g, -d - g + 0.12, d + g - 0.12],
+  ])
+    m.box(x0, x1, top + 0.02, top + 0.6, z0, z1, L.plaster, c.trim, { ao0: 0.9, tt: c.wall });
+  const x = w * 0.5,
+    z = -d * 0.3;
+  m.box(x - 1.5, x + 1.5, top + 0.18, top + 2.6, z - 1.6, z + 1.6, L.plaster, c.wall, { skip: 'u' });
+  m.box(x - 1.8, x + 1.8, top + 2.6, top + 2.72, z - 1.9, z + 1.9, L.concrete, [222, 214, 198]);
+  tankOn(m, -w * 0.45, top + 0.18, -d * 0.2, r);
+};
+T.clinic = (m, b, r, S) => {
+  // private hospital: white frame with red letters, bands of blue glass between dark sheets, a tin roof on posts on top of it all
+  const c = paint(b),
+    h = 3.3,
+    w = b.w / 2,
+    d = b.d / 2,
+    top = b.f * h,
+    H = top + 1.1,
+    DARK = c.band,
+    BLUE = [0, 0, 255],
+    p = 0.3;
+  const glass = (x0, x1, y0, y1, z) => {
+    m.quad([x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z], L.glass, r() < 0.5 ? [120, 0, 255] : BLUE);
+    const n = Math.max(1, Math.round((x1 - x0) / 1.25));
+    m.fine(() => {
+      for (let i = 0; i <= n; i++) {
+        const x = x0 + ((x1 - x0) * i) / n;
+        m.box(x - 0.018, x + 0.018, y0, y1, z, z + 0.03, L.flat, [60, 84, 102], { skip: 'btu' });
+      }
+      m.box(x0, x1, (y0 + y1) / 2 - 0.018, (y0 + y1) / 2 + 0.018, z, z + 0.03, L.flat, [60, 84, 102], { skip: 'blr' });
+    });
+  };
+  // upper floors of a side of half length l at distance z: glass, sheets, a strip of windows
+  const upper = (l, z) => {
+    for (let f = 1; f < b.f; f++) {
+      const y = f * h;
+      if (f === b.f - 1) {
+        m.box(-l, l, y - 0.1, y + 0.55, z - 0.2, z + 0.02, L.metal, DARK, { skip: 'b' });
+        glass(-l, l, y + 0.55, top - 0.15, z);
+      } else {
+        m.quad([-l, y - 0.1, z], [l, y - 0.1, z], [l, y + h - 0.1, z], [-l, y + h - 0.1, z], L.metal, DARK);
+        const a = l * 0.74;
+        m.box(-a - 0.09, a + 0.09, y + 0.8, y + 2.35, z, z + 0.07, L.plaster, [240, 240, 238], { skip: 'b' });
+        m.quad([-a, y + 0.89, z + 0.072], [a, y + 0.89, z + 0.072], [a, y + 2.26, z + 0.072], [-a, y + 2.26, z + 0.072], L.metal, dim(DARK, 0.82));
+        const n = Math.max(2, Math.round(a / 1.3));
+        for (let i = 0; i < n; i++) {
+          const x = -a + ((i + 0.5) * 2 * a) / n;
+          if (i % 2 === 0) glass(x - 0.55, x + 0.55, y + 1.02, y + 2.12, z + 0.08);
+          else
+            m.fine(() => {
+              for (let j = 0; j < 8; j++)
+                m.box(x - 0.55, x + 0.55, y + 1.02 + j * 0.14, y + 1.08 + j * 0.14, z + 0.07, z + 0.11, L.metal, dim(DARK, 0.6), { skip: 'b' });
+            });
+        }
+      }
+    }
+  };
+  // ground floor: glass doors behind the pillars of a porch, on the right the medical store
+  m.box(-w, w, 0, p, -d, d + 0.9, L.floor, [214, 210, 204], { ao0: 0.6, lt: L.floor });
+  m.box(-w * 0.3, w * 0.3, 0, p * 0.5, d + 0.9, d + 1.25, L.floor, [200, 196, 190], { ao0: 0.6 });
+  const x1 = w * 0.34,
+    z = d - 1.5;
+  m.quad([-w, p, z], [x1, p, z], [x1, h - 0.6, z], [-w, h - 0.6, z], L.plaster, [244, 244, 242], 0.7);
+  glass(-w * 0.8, w * 0.24, p + 0.06, h - 0.9, z + 0.02);
+  for (const x of [-w * 0.42, -w * 0.12]) m.box(x - 0.05, x + 0.05, p + 0.9, p + 1.35, z + 0.03, z + 0.09, L.metal, [210, 214, 218]);
+  m.quad([-w, h - 0.62, z], [w, h - 0.62, z], [w, h - 0.62, d], [-w, h - 0.62, d], L.plaster, [236, 236, 232], 0.6);
+  m.inside(d - 0.1, () => {
+    m.quad([x1 + 0.1, p, d - 3], [w - 0.3, p, d - 3], [w - 0.3, h - 0.62, d - 3], [x1 + 0.1, h - 0.62, d - 3], L.plaster, WHITE, 0.5);
+    for (const [x, a, e] of [
+      [x1 + 0.1, d - 0.1, d - 3],
+      [w - 0.3, d - 3, d - 0.1],
+    ])
+      m.quad([x, p, a], [x, p, e], [x, h - 0.62, e], [x, h - 0.62, a], L.plaster, WHITE, 0.55);
+    TRADE.dava(m, x1 + 0.14, w - 0.34, p, h - 0.64, d - 3, d - 0.15, r, 1.4);
+  });
+  for (const x of [-w + 0.25, -w * 0.33, x1, w - 0.15]) m.box(x - 0.2, x + 0.2, p, h - 0.6, d - 0.42, d, L.plaster, c.wall, { ao0: 0.7, skip: 'tu' });
+  // white band over the porch with the board of the store
+  m.box(-w, w, h - 0.62, h + 0.14, d - 0.4, d + 0.35, L.plaster, c.wall, { ao0: 0.85 });
+  S('hosp2', w * 0.12, h - 0.24, d + 0.357, Math.min(w * 1.5, 7), 0.6, m);
+  upper(w - 0.55, d);
+  // the frame
+  for (const s of [-1, 1]) m.box(s > 0 ? w - 0.6 : -w, s > 0 ? w : -w + 0.6, h, H, d - 0.5, d + 0.35, L.plaster, c.wall, { ao0: 0.92 });
+  m.box(-w, w, top - 0.15, H, d - 0.5, d + 0.35, L.plaster, c.wall, { ao0: 0.92 });
+  S('hosp', 0, (top + H) / 2 - 0.08, d + 0.357, b.w * 0.9, b.w * 0.9 * 0.082, m);
+  // the other walls: glass and sheets run on round the corner, behind them plain plaster
+  for (const [bit, a] of [
+    [2, 1],
+    [1, -1],
+  ])
+    if (!(b.side & bit))
+      m.sub(a * w, 0, 0, (a * Math.PI) / 2, () => {
+        const f = d * 0.45, // half of the part in front
+          x = -a * (d - f);
+        m.wall(-d, d, 0, h, 0, L.plaster, c.wall, [], { band: 0.7, bt: dim(c.wall, 0.8), bl: L.plaster });
+        m.sub(x, 0, 0.02, 0, () => upper(f, 0));
+        const q0 = a > 0 ? -d + 2 * f : -d,
+          q1 = a > 0 ? d : d - 2 * f,
+          hs = [];
+        for (let k = 1; k < b.f; k++) for (let i = 0; i < 3; i++) hs.push(hole(q0 + ((i + 0.5) * (q1 - q0)) / 3, k * h + 0.95, 1.1, 1.25));
+        m.wall(q0, q1, h, top, 0, L.plaster, c.wall, hs, { u: 0.4 });
+        hs.forEach(q => windowAt(m, (q.x0 + q.x1) / 2, q.y0, 1.1, 1.25, 0, r, { ...c, col: [70, 74, 80] }));
+        m.box(-d, d, top - 0.15, top + 0.75, -0.2, 0.06, L.plaster, c.wall, { ao0: 0.92 });
+      });
+  if (!(b.side & 4))
+    m.sub(0, 0, -d, Math.PI, () => {
+      const hs = [];
+      for (let k = 0; k < b.f; k++) for (let i = 0; i < 4; i++) hs.push(hole(-w + ((i + 0.5) * b.w) / 4, k * h + 1, 1.1, 1.2));
+      m.wall(-w, w, 0, top + 0.75, 0, L.plaster, c.wall, hs, { u: 0.2, band: 0.7, bt: dim(c.wall, 0.8), bl: L.plaster });
+      hs.forEach(q => windowAt(m, (q.x0 + q.x1) / 2, q.y0, 1.1, 1.2, 0, r, { ...c, col: [70, 74, 80] }));
+    });
+  // roof, a set-back floor of dark sheets, and the tin roof on its frame
+  m.box(-w + 0.05, w - 0.05, top - 0.04, top + 0.12, -d + 0.05, d - 0.45, L.concrete, [214, 208, 198]);
+  const R = [-w * 0.55, w * 0.8, -d * 0.7, d * 0.55];
+  m.box(R[0], R[1], top + 0.12, top + 2.5, R[2], R[3], L.metal, dim(DARK, 0.9), { skip: 'u', ao0: 0.85 });
+  m.box(R[0] - 0.3, R[1] + 0.3, top + 2.5, top + 2.62, R[2] - 0.3, R[3] + 0.3, L.concrete, [120, 122, 124]);
+  m.sub(-w * 0.35, 0, d * 0.35, 0, () => {
+    const a = w * 0.62,
+      e = d * 0.42,
+      y0 = top + 2.9,
+      y1 = top + 4.1,
+      A = [-a - 0.4, y0, e + 0.5],
+      B = [a + 0.4, y0, e + 0.5],
+      C = [a + 0.4, y1, -e - 0.4],
+      D = [-a - 0.4, y1, -e - 0.4];
+    m.quad(A, B, C, D, L.tin, [150, 152, 156]);
+    m.quad(D, C, B, A, L.tin, [84, 84, 88], 0.6);
+    for (const x of [-a, 0, a]) {
+      m.pole([x, top + 0.1, e], [x, y0 + 0.08, e], 0.05, L.metal, [92, 94, 98], 5);
+      m.pole([x, top + 0.1, -e], [x, y1 - 0.1, -e], 0.05, L.metal, [92, 94, 98], 5);
+      m.fine(() => m.pole([x, y0 + 0.02, e], [x, y1 - 0.14, -e], 0.035, L.metal, [92, 94, 98], 4));
+    }
+  });
+  tankOn(m, w * 0.6, top + 2.62, -d * 0.4, r);
 };
 T.kuti = (m, b, r) => {
   // one small room: store, kitchen or washroom

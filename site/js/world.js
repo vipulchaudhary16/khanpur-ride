@@ -86,6 +86,16 @@ export class Roads {
             o.arms.push({ r, end, at: h.s });
             r.rim = (r.rim || 0) | (end ? 2 : 1);
           }
+        // an open crossing without kerbs lies level with the ground round it; its roads rise from there over 130 m
+        if (o.bare) {
+          const low = RAISE[o.k] - 0.14;
+          o.y = o.y.map(y => y - low);
+          for (const { r, end } of o.arms)
+            r.y = r.y.map((y, i) => {
+              const t = Math.min(Math.max(1 - (end ? r.len - r.s[i] : r.s[i]) / 130, 0), 1);
+              return y - low * t * t * (3 - 2 * t);
+            });
+        }
       }
     // side roads meet the bigger road at its height
     const ends = (r, i0, dir) => {
@@ -270,11 +280,14 @@ export function groundMaterial(road, lite) {
     vec3 dt=det(P,l,mean); vec3 alb=mac*mix(vec3(1.),dt,.92*fu); alb*=.90+.22*nf.b; if(town){ alb=mix(alb,alb*vec3(.86,.88,.92),smoothstep(.35,.7,ns.g)); ${lite ? '' : 'alb*=mix(vec3(1.),texture(tSurf,vec3(P/1.7,13.)).rgb/vec3(.162,.153,.142),.42*(1.-smoothstep(12.,40.,D)));'} } gUV=P/2.7; gN=texture(tSurfN,vec3(gUV,l)).xyz; gRo=gN.z; gN=vec3(gN.x*2.-1.,1.-gN.y*2.,1.); float bs=town?.62:1.1*fu;
     ${
       road
-        ? `{ float k=floor(vR.w+.5),u=vR.x,au=abs(u),hw=vR.z,v=vR.y; if(k<5.5){ float sh=(1.-smoothstep(hw+.5,hw+2.2,au))*smoothstep(.0,.12,vLift+(ns.a-.5)*.05); vec3 sm_=vec3(.505,.355,.212)*(.82+.36*ns.b); alb=mix(alb,sm_*mix(vec3(1.),${lite ? 'dt' : 'det(P,14.,vec3(.552,.392,.231))'},.92)*(.90+.22*nf.b),sh); } float rg=k<.5?.14:k<1.5?.55:k<2.5?.7:k<3.5?.30:1.1; float on=1.-smoothstep(-.16,.16,au-hw+((nf.r-.5)*.9+(ns.g-.5)*.9)*rg); if(k>5.5) on=0.;
+        ? `{ float k=floor(vR.w+.5),u=vR.x,au=abs(u),hw=vR.z,v=vR.y; if(k<5.5){ float sh=(1.-smoothstep(hw+.5,hw+2.2,au))*smoothstep(.0,.12,vLift+(ns.a-.5)*.05); vec3 sm_=mix(vec3(.505,.355,.212),mac,k<.5?smoothstep(0.,.25,-vR.w):0.)*(.82+.36*ns.b); alb=mix(alb,sm_*mix(vec3(1.),${lite ? 'dt' : 'det(P,14.,vec3(.552,.392,.231))'},.92)*(.90+.22*nf.b),sh); } float rg=k<.5?.14:k<1.5?.55:k<2.5?.7:k<3.5?.30:1.1; float ba=k<.5?clamp(-vR.w/.45,0.,1.):0.; float on=1.-smoothstep(-.16-1.1*ba,.16+.5*ba,au-hw+((nf.r-.5)*.9+(ns.g-.5)*.9)*(rg+1.3*ba)); if(k>5.5) on=0.;
       vec2 ru=vec2(u,v); vec4 rn=texture2D(uNoise,ru*vec2(.11,.017)),rf=texture2D(uNoise,ru*.31); vec3 c; vec3 bn; vec3 sand=vec3(.56,.41,.26);
-      if(k<2.5){ vec2 q=ru/3.; c=texture(tSurf,vec3(q,13.)).rgb; bn=texture(tSurfN,vec3(q,13.)).xyz; c*=k<.5?.80:k<1.5?1.05:1.18; c*=.86+.30*rn.g; float dv=step(.1,vR.w)*step(vR.w,.4),mid=(hw+1.2)*.5; float lane=k<.5?(dv>.5?abs(abs(au-mid)-1.8):abs(au-2.4)):au; float tr=exp(-pow((abs(lane-.0)-.80)/.30,2.)); c*=1.-.13*tr*(.6+.6*rn.r); float pt=smoothstep(.70,.73,texture2D(uNoise,vec2(u*.10,v*.045)).b)*(k<.5?.25:1.); c=mix(c,c*vec3(.70,.70,.72),pt*.7);
+      if(k<2.5){ vec2 q=ru/3.; c=texture(tSurf,vec3(q,13.)).rgb; bn=texture(tSurfN,vec3(q,13.)).xyz; c*=k<.5?.80:k<1.5?1.05:1.18; c*=.86+.30*rn.g; float dv=step(.1,vR.w)*step(vR.w,.4),mid=(hw+1.2)*.5; float lane=k<.5?(dv>.5?abs(abs(au-mid)-1.8):abs(au-2.4)):au; float tr=exp(-pow((abs(lane-.0)-.80)/.30,2.)); c*=1.-.13*tr*(.6+.6*rn.r)*(1.-ba); float pt=smoothstep(.70,.73,texture2D(uNoise,vec2(u*.10,v*.045)).b)*(k<.5?.25:1.); c=mix(c,c*vec3(.70,.70,.72),pt*.7);
         float du=smoothstep(hw-1.25,hw+.1,au+(rf.r-.5)*1.1)*(k<.5?.45:.75)+(k>.5?.22:.05)*smoothstep(.5,.8,rf.g)*(1.-tr*.7); c=mix(c,sand*(.8+.4*rf.b),clamp(du,0.,.92));
-        if(k<.5){ float w=smoothstep(.22,.50,rf.r+.25); float m=step(dv>.5?abs(au-mid):au,.065)*step(mod(v,9.),3.)+step(abs(au-(hw-.32)),.06); c=mix(c,vec3(.72,.72,.68),m*w*.88); }
+        if(k<.5){ float w=smoothstep(.22,.50,rf.r+.25); float m=step(dv>.5?abs(au-mid):au,.065)*step(mod(v,9.),3.)+step(abs(au-(hw-.32)),.06); c=mix(c,vec3(.72,.72,.68),m*w*.88*(1.-smoothstep(0.,.45,ba)));
+          // worn: no lines, no lanes, one sheet of tar under fine dust, thicker in some places and swept thin where most wheels pass
+          if(ba>.004){ vec4 wn=texture2D(uNoise,P*.0125+.37),wf=texture2D(uNoise,P*.23); vec3 ta=mix(texture(tSurf,vec3(P/3.,13.)).rgb,texture(tSurf,vec3(P.yx/.9,13.)).rgb,.6); float gr=clamp(ta.g/.153-1.,-.7,1.2); // the stones of the tar show through the dust
+ vec3 cw=mix(vec3(.150,.140,.128),ta*.92,.62)*(.88+.24*wn.r); float th=wn.b+(wf.r-.5)*.34+(wn.g-.5)*.3; vec4 wg=texture2D(uNoise,P*1.9); cw=mix(cw,vec3(.385,.30,.213)*(.80+.40*wf.b)*(.86+.28*wg.r),clamp(.36+.34*smoothstep(.36,.80,th)-.30*gr,.05,.85)); cw*=1.+.20*gr; c=mix(c,cw,smoothstep(0.,.75,ba)); } }
         else if(k<1.5) c=mix(c,vec3(.70,.69,.64),step(au,.05)*step(mod(v,9.),3.)*smoothstep(.30,.62,rf.r+.2)*.36); }
       else if(k<3.5){ vec2 q=ru/1.16; c=texture(tSurf,vec3(q,12.)).rgb*(.92+.25*rn.g); bn=texture(tSurfN,vec3(q,12.)).xyz; c=mix(c,sand*(.85+.3*rf.b),clamp(.18+.75*smoothstep(.45,.75,rf.g)*.6+.5*smoothstep(hw-.6,hw+.1,au),0.,.85)); }
       else { vec2 q=ru/2.6; c=texture(tSurf,vec3(q,14.)).rgb*(k<4.5?1.06:1.)*(.9+.2*rn.g); bn=texture(tSurfN,vec3(q,14.)).xyz; float tr=exp(-pow((au-.74)/.30,2.)); c*=mix(1.,1.10,tr); if(k>4.5){ float gs=(1.-smoothstep(.15,.42,au+(rf.r-.5)*.5)); c=mix(c,vec3(.36,.30,.15)*(.7+.6*rf.g),gs*.55); } bn=mix(bn,vec3(.5,.5,.9),tr*.7); }
@@ -483,7 +496,7 @@ export function buildRoads(scene, roads, canals, lite) {
             q = Math.hypot(du, dh);
           P.push(c[0], c[1], c[2]);
           N.push((-dh / q) * nx * 127, (du / q) * 127, (dh / q) * ny * 127, 0);
-          R.push(c[3], p[3], p[5] ?? hw, k);
+          R.push(c[3], p[3], p[5] ?? hw, p[6] ?? k);
         });
       });
       for (let i = 0; i < seg.length - 1; i++)
@@ -492,6 +505,15 @@ export function buildRoads(scene, roads, canals, lite) {
           I.push(o, o + 1, o + m, o + 1, o + m + 1, o + m);
         }
     }
+  };
+  // an open crossing without lines (`bare`): its tar is worn and dusty, and so are the roads that end there, less and less over 130 m;
+  // on the last 55 m they get wider
+  const dusty = new Map(roads.list.filter(r => r.bare).flatMap(o => o.arms.map(a => [a.r, a.end])));
+  const worn = (r, s, reach = 130) => {
+    if (r.bare) return 1;
+    if (!dusty.has(r)) return 0;
+    const t = Math.min(Math.max(1 - (dusty.get(r) ? r.len - s : s) / reach, 0), 1);
+    return t * t * (3 - 2 * t);
   };
   const pieces = roads.list.flatMap(r => {
     const m = r.sand ? r.s.findIndex(s => s >= r.sand) : r.p.length - 1;
@@ -502,7 +524,12 @@ export function buildRoads(scene, roads, canals, lite) {
       half = r.w / 2,
       cam = k < 3 ? 0.05 : 0.02,
       lift = (6 - KIND[r.k]) * 0.006 + (r.loop ? 0.014 : 0),
-      line = r.p.map((p, i) => [p[0], p[1], r.y[i] + lift, r.s[i], onBridge(r, r.s[i]), half]).slice(i0, i1 + 1);
+      // what the shader reads: 0.25 = highway with two halves, 0 to -0.45 = more and more worn, else the kind of road
+      look = s => (k ? k : worn(r, s) ? -0.45 * worn(r, s) : r.med && s > r.med[0][0] - 1 && s < r.med[r.med.length - 1][1] + 1 ? 0.25 : 0),
+      // roads widen where they run into an open crossing
+      line = r.p
+        .map((p, i) => [p[0], p[1], r.y[i] + lift, r.s[i], onBridge(r, r.s[i]), half + (r.loop ? 0 : 4 * worn(r, r.s[i], 55) ** 2), look(r.s[i])])
+        .slice(i0, i1 + 1);
     // where nothing as big goes on, the road runs out in a round, ragged end
     for (const e of [0, 1]) {
       const n = line.length - 1,
@@ -527,13 +554,14 @@ export function buildRoads(scene, roads, canals, lite) {
           q[3] + (p[3] - q[3]) * f,
           p[4],
           half * Math.max(Math.sqrt(1 - t * t), 0.06),
+          p[6],
         ];
       });
       e ? line.splice(n, 1, ...cap) : line.splice(0, 1, ...cap.reverse());
     }
     strip(
       line,
-      r.med ? 0.25 : k, // 0.25 = highway with two halves
+      k,
       half,
       (p, nx = 0, ny = 0) => {
         const g = u => H(p[0] + nx * u, p[1] + ny * u),
@@ -556,7 +584,7 @@ export function buildRoads(scene, roads, canals, lite) {
             : g(u) - (depth(p[0] + nx * u * 2, p[1] + ny * u * 2) > 0 ? 0.9 : 0.22),
         ]);
       },
-      p => [-half - 0.9, half + 0.9].map(u => [u, p[2] + 0.12]),
+      p => [-1, 1].map(q => [q * (Math.max(half, p[5]) + 0.9), p[2] + 0.12]),
       r.loop,
     );
   }
@@ -1037,9 +1065,9 @@ export function buildPlants(scene, data, meta, leafT, farT, q, roads) {
     key: 'far',
     vpars: `attribute vec4 aA,aB; varying vec2 vU; varying vec3 vN3; varying float vF,vH,vB;`,
     vbegin: `{ vec3 d=cameraPosition-aA.xyz; float D=length(d.xz); vec3 f=vec3(d.x,0.,d.z)/max(D,.01),r=vec3(f.z,0.,-f.x); float isT=step(5.,aB.z); float an=atan(f.x,f.z)+aB.w*6.2831853; float c=aB.x+(isT>.5?mod(floor(an/6.2831853*8.+.5),8.):floor(aB.w*2.99)); vU=(vec2(mod(c,8.),floor(c/8.))+vec2(mix(uv.x,1.-uv.x,step(.5,fract(aB.w*7.))*(1.-isT)),1.-uv.y)*.99+.005)/vec2(8.,6.);
-      float s=aA.w*aB.y; { float E_=isT>.5?${q.treeFar.toFixed(1)}:${q.bushFar.toFixed(1)}; s*=1.-smoothstep(E_-80.,E_-10.,D); } vec3 v=normalize(d),u=normalize(mix(vec3(0.,1.,0.),vec3(0.,1.,0.)-v*v.y,smoothstep(24.,60.,d.y)*step(.01,1.-v.y))); transformed=aA.xyz+r*position.x*s+vec3(0.,s,0.)+u*(position.y*2.-1.)*s; vN3=normalize(r*position.x*.9+vec3(0.,position.y*1.5-.35,0.)+f*.55); vF=isT>.5?smoothstep(${(N0 - 7).toFixed(1)},${(N0 - 3.5).toFixed(1)},D+max(d.y-45.,0.)*2.):1.; vH=aB.w; vB=isT<.5&&aB.x<37.5?1.:0.; }`,
+      float s=aA.w*aB.y; { float E_=isT>.5?${q.treeFar.toFixed(1)}:${q.bushFar.toFixed(1)}; s*=1.-smoothstep(E_-80.,E_-10.,D); } vec3 v=normalize(d),u=normalize(mix(vec3(0.,1.,0.),vec3(0.,1.,0.)-v*v.y,smoothstep(24.,60.,d.y)*step(.01,1.-v.y))); transformed=aA.xyz+r*position.x*s+vec3(0.,s,0.)+u*(position.y*2.-1.)*s; vN3=normalize(r*position.x*.9+vec3(0.,position.y*1.5-.35,0.)+f*.55); vF=isT>.5?smoothstep(${(N0 - 7).toFixed(1)},${(N0 - 3.5).toFixed(1)},D+max(d.y-45.,0.)*2.):1.; vH=aB.w; vB=isT<.5&&aB.x<37.5?(aB.z>3.5?2.:1.):0.; }`,
     fpars: `uniform sampler2D tFar; varying vec2 vU; varying vec3 vN3; varying float vF,vH,vB; ${EDGE} ${LEAFC}`,
-    fmap: `vec4 t_=texture2D(tFar,vU,-.6); float D=distance(vW,cameraPosition); float cv=edge(t_.a*(1.+min(D*.004,.9)),.42,vF); if(cv<.03) discard; diffuseColor=vec4(dusty(t_.rgb)*(.84+.34*fract(vH*13.7))*mix(vec3(1.),vec3(1.10,1.02,.84),fract(vH*5.3))*mix(vec3(1.),vec3(.62,.83,.55),vB),cv);`, // baval is a fresh green
+    fmap: `vec4 t_=texture2D(tFar,vU,-.6); float D=distance(vW,cameraPosition); float cv=edge(t_.a*(1.+min(D*.004,.9)),.42,vF); if(cv<.03) discard; diffuseColor=vec4(dusty(t_.rgb)*(.84+.34*fract(vH*13.7))*mix(vec3(1.),vec3(1.10,1.02,.84),fract(vH*5.3))*(vB>1.5?vec3(.50,.60,.42):mix(vec3(1.),vec3(.62,.83,.55),vB)),cv);`, // baval is a fresh green
     fnormal: 'normal=normalize((viewMatrix*vec4(vN3,0.)).xyz);' + LEAFY('.42'),
     flight: GLOW + THROUGH('.8'),
   };
@@ -1100,9 +1128,9 @@ export function buildPlants(scene, data, meta, leafT, farT, q, roads) {
           A2[o + 1] = t.h - k * 0.05;
           A2[o + 2] = -t.y;
           A2[o + 3] = t.s;
-          C2[o] = k ? BP[t.sp].cell : t.sp * 8;
-          C2[o + 1] = k ? BP[t.sp].half : TP[t.sp].half;
-          C2[o + 2] = k ? 3 : 8;
+          C2[o] = k ? BP[t.sp & 3].cell : t.sp * 8;
+          C2[o + 1] = k ? BP[t.sp & 3].half : TP[t.sp].half;
+          C2[o + 2] = k ? (t.sp > 3 ? 4 : 3) : 8; // 4: dusty and dark, in a thicket by the road
           C2[o + 3] = t.r;
           if (d < 520 && s < q.shades && (!k || lit(t))) {
             const e = s++ * 4;

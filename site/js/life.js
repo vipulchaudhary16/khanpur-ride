@@ -4,7 +4,7 @@ import { rng } from './mesher.js';
 import { paint } from './street.js';
 import { baseOf } from './chunk.js';
 import { morePoses, sitting } from './pose.js';
-import { RICK, CHHAKDO, rickGeo, chhakdoGeo } from './auto.js';
+import { RICK, CHHAKDO, VAN, PICKUP, rickGeo, chhakdoGeo, vanGeo, pickupGeo } from './auto.js';
 import { things } from './yard.js';
 const { Vector3: V3, Matrix4, Quaternion, Color } = THREE;
 const lin = h => {
@@ -311,6 +311,8 @@ const WHEEL = {
   },
   rick: RICK,
   chhakdo: CHHAKDO,
+  van: VAN,
+  pickup: PICKUP,
 };
 const PAINTS = {
     car: [0xd9dadb, 0x9aa0a6, 0x7c1f22, 0x2d4a72, 0xf1f1ee, 0x555a60],
@@ -324,10 +326,12 @@ const PAINTS = {
     cart: [0xffffff],
     rick: [0x1c1c1f, 0x2c7a3c, 0x1c1c1f, 0x2c7a3c, 0x24406e],
     chhakdo: [0xa3201c, 0x1d4e9c, 0x1f6b35, 0xc7571a],
+    van: [0xf3f3ef, 0xf3f3ef, 0xecebe5, 0xf3f3ef, 0xb9bdc1],
+    pickup: [0xf4f4f0, 0xecebe5, 0xf4f4f0],
   },
   SECOND = { bus: 0xb23a1e, truck: 0x23508f, bike: 0x8f1d1d, rick: 0xeeb01e, chhakdo: 0xe8b83a },
   // how many of each can be drawn at once
-  CAP = { bike: 46, scooter: 26, rick: 18, chhakdo: 10, tractor: 12, trolley: 10, truck: 10, bus: 9, car: 14, jeep: 14, cart: 5 };
+  CAP = { bike: 46, scooter: 26, rick: 18, chhakdo: 10, tractor: 12, trolley: 10, truck: 10, bus: 9, car: 14, jeep: 14, cart: 5, van: 18, pickup: 12 };
 class Fleet {
   // instanced vehicles: in full with turning wheels close by, plainer and in one piece further off, and one that only the sun sees
   constructor(scene, models, mat, more, q) {
@@ -435,18 +439,33 @@ const FIRST = {
   },
   // what drives on each kind of road
   ON = {
-    hwy: ['truck', 'truck', 'truck', 'bus', 'bus', 'car', 'car', 'jeep', 'jeep', 'bike', 'bike', 'tractor', 'rick'],
-    rural: ['bike', 'bike', 'bike', 'bike', 'tractor', 'tractor', 'jeep', 'jeep', 'car', 'cart', 'rick', 'chhakdo', 'bus'],
-    street: ['bike', 'bike', 'bike', 'bike', 'scooter', 'rick', 'rick', 'rick', 'chhakdo', 'car', 'tractor', 'cart'],
+    hwy: ['truck', 'truck', 'truck', 'bus', 'bus', 'car', 'car', 'jeep', 'van', 'pickup', 'bike', 'bike', 'bike', 'tractor', 'rick'],
+    rural: ['bike', 'bike', 'bike', 'bike', 'tractor', 'tractor', 'jeep', 'pickup', 'van', 'car', 'cart', 'rick', 'chhakdo', 'bus'],
+    street: ['bike', 'bike', 'bike', 'bike', 'scooter', 'rick', 'rick', 'rick', 'chhakdo', 'car', 'van', 'tractor', 'cart'],
     lane: ['bike', 'bike', 'bike', 'scooter', 'rick'],
   },
-  TOP = { truck: 14.5, bus: 16, car: 20, jeep: 18.5, bike: 15, scooter: 12, tractor: 6.4, rick: 11.5, chhakdo: 10.5, cart: 1.35 },
+  TOP = { truck: 14.5, bus: 16, car: 20, jeep: 18.5, bike: 15, scooter: 12, tractor: 6.4, rick: 11.5, chhakdo: 10.5, cart: 1.35, van: 17, pickup: 16 },
   LIMIT = { hwy: 1, rural: 0.82, village: 0.55, cc: 0.42, lane: 0.33, dirt: 0.4 },
-  WIDE = { truck: 1.25, bus: 1.25, tractor: 0.95, car: 0.9, jeep: 0.9, cart: 0.9, rick: 0.72, chhakdo: 0.8, bike: 0.45, scooter: 0.45 },
-  LONG = { truck: 4.2, bus: 5, tractor: 3.2, car: 2.1, jeep: 2.2, cart: 3.2, rick: 1.4, chhakdo: 1.7, bike: 1, scooter: 0.9 };
+  WIDE = {
+    truck: 1.25,
+    bus: 1.25,
+    tractor: 0.95,
+    car: 0.9,
+    jeep: 0.9,
+    cart: 0.9,
+    rick: 0.72,
+    chhakdo: 0.8,
+    bike: 0.45,
+    scooter: 0.45,
+    van: 0.86,
+    pickup: 0.92,
+  },
+  LONG = { truck: 4.2, bus: 5, tractor: 3.2, car: 2.1, jeep: 2.2, cart: 3.2, rick: 1.4, chhakdo: 1.7, bike: 1, scooter: 0.9, van: 1.85, pickup: 2.45 };
 // the narrowest road each kind drives on; the lanes of a bazaar are left to what is small
 const needs = (kind, bazaar) =>
     WIDE[kind] > 1 ? 5.5 : WIDE[kind] < 0.5 ? 0 : WIDE[kind] < 0.85 ? 3.2 : !bazaar && (kind === 'tractor' || kind === 'cart') ? 3.5 : 4.3,
+  // how far from the middle of the road the traffic keeps; beside a narrow kerb in the middle of its own half
+  lane = r => (r.mw ? (r.w / 2 + r.mw) / 2 : Math.min(r.w * 0.25, 2.4)),
   kindOfRoad = r => (r.k === 'hwy' ? 'hwy' : r.k === 'rural' || r.k === 'dirt' ? 'rural' : r.k === 'lane' ? 'lane' : 'street'),
   HOME = new Set(['ghar', 'juno', 'pucca', 'tiled', 'tall', 'kuti', 'flats']);
 
@@ -472,7 +491,7 @@ export class Life {
       this.D[m.name] = new Kind(scene, small, c, b, true);
     }
     this.vmat = vehicleMaterial(env);
-    this.fleet = new Fleet(scene, models.vehicles, this.vmat, { rick: rickGeo(), chhakdo: chhakdoGeo() }, q);
+    this.fleet = new Fleet(scene, models.vehicles, this.vmat, { rick: rickGeo(), chhakdo: chhakdoGeo(), van: vanGeo(), pickup: pickupGeo() }, q);
     this.A = []; // people and animals that walk, or stand at one fixed place
     this.V = []; // traffic
     this.sq = new Map(); // 80 m square -> who stands there and what is parked there
@@ -656,7 +675,7 @@ export class Life {
           const [X, Y] = loc(b, (r() - 0.5) * Math.max(0, w - 1.5), d + 2.6);
           if (clear(X, Y, 1.2))
             this.park(
-              farm ? one(['tractor', 'tractor', 'jeep', 'chhakdo']) : one(['car', 'jeep', 'car', 'rick']),
+              farm ? one(['tractor', 'tractor', 'pickup', 'chhakdo']) : one(['car', 'jeep', 'van', 'rick']),
               X,
               Y,
               b.r + 1.5 + r() * 0.2,
@@ -684,6 +703,16 @@ export class Life {
             cows ? { rate: 0.09, s: 0.8 + r() * 0.25 } : {},
           );
         if (!cows && r() < 0.4) this.park('tractor', ...loc(b, w * 0.5, d + 2.6), b.r + 1.57, 0, o.p);
+      } else if (b.t === 'arcade') {
+        // customers in the gallery and before it, motorcycles in a row
+        for (let j = 0; j < 4; j++)
+          if (r() < 0.8) put(one(['man', 'man', 'dada', 'woman']), b, (r() - 0.5) * (b.w - 2), d - 0.8, r() * 6.28, 'stand', baseOf(b) + 0.16);
+        if (b.free > 3)
+          for (let x = -w + 0.8; x < w - 0.8; x += 0.85 + r() * 0.3) {
+            const [X, Y] = loc(b, x, d + 1.7 + r() * 0.3);
+            if (r() < 0.72 && o.p.length < 16 && clear(X, Y, 0.5))
+              this.park(r() < 0.7 ? 'bike' : 'scooter', X, Y, b.r + 0.35 + (r() - 0.5) * 0.2, (r() * 9) | 0, o.p);
+          }
       } else if (b.t === 'godown') {
         if (b.free > 5 && r() < 0.24) {
           const [X, Y] = loc(b, 0, d + 3);
@@ -794,8 +823,28 @@ export class Life {
       case 'trolley':
         this.park('trolley', t.x, t.y, t.r, t.q, parked);
         break;
+      case 'stall':
+        put(r() < 0.7 ? 'man' : 'dada', t, 0.6 + r(), -0.75, (r() - 0.5) * 0.6, 'stand');
+        for (let i = 0; i < 3; i++)
+          if (r() < 0.7) stand(one(['man', 'man', 'woman', 'dada', 'kid']), -1.6 + i * 1.5 + (r() - 0.5) * 0.4, 1.9 + r() * 0.4, Math.PI + (r() - 0.5) * 0.9);
+        break;
+      case 'trough':
+        for (let i = 0; i < 2; i++) beast(i ? 'cow' : 'buffalo', -0.8 + i * 1.5, 1.75, Math.PI + (r() - 0.5) * 0.3, 'graze');
+        break;
+      case 'van':
+      case 'pickup':
+      case 'car':
+      case 'jeep':
+      case 'bike':
+      case 'scooter':
+      case 'rick':
+      case 'chhakdo':
+      case 'tractor':
+      case 'truck':
+        this.park(t.k, t.x, t.y, t.r, t.q, parked);
+        break;
       case 'vehicle':
-        this.park(one(['car', 'jeep', 'car', 'rick', 'chhakdo', 'tractor', 'truck', 'bike', 'jeep', 'scooter']), t.x, t.y, t.r, t.q, parked);
+        this.park(one(['car', 'van', 'pickup', 'rick', 'chhakdo', 'tractor', 'truck', 'bike', 'jeep', 'van', 'scooter']), t.x, t.y, t.r, t.q, parked);
         break;
     }
   }
@@ -1347,7 +1396,7 @@ export class Life {
     for (const v of this.V) {
       const r = v.road;
       if (v.off || !r) continue;
-      let off = v.dir * Math.min(r.w * 0.25, 2.4),
+      let off = v.dir * lane(r),
         want = this.want(v);
       if (me && me.road === r && r.w < 6) {
         const g = (me.s - v.s) * v.dir;
@@ -1416,7 +1465,7 @@ export class Life {
           v.out = n.out;
           v.left = n.left;
           this.roads.pos(n.road, v.s, q);
-          v.o = v.dir * Math.min(n.road.w * 0.25, 2.4);
+          v.o = v.dir * lane(n.road);
           v.ex = x - q.x + q.dy * v.o;
           v.ey = y - q.y - q.dx * v.o;
         } else if (v.d > 120 || r.k === 'hwy') {

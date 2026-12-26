@@ -15,7 +15,7 @@ import math, os, sys, time, zlib
 from collections import Counter
 import numpy as np, cv2, shapely
 from shapely.geometry import LineString, Point, Polygon
-from shapely.ops import linemerge, nearest_points, unary_union
+from shapely.ops import linemerge, nearest_points, substring, unary_union
 from shapely.prepared import prep
 from shapely.strtree import STRtree
 
@@ -25,7 +25,7 @@ import common
 from common import Box, b64, chance, dice, neighbours
 from roads import EXT, RANK, clear, ends_snap, flows, gaps, load, net, prune, smooth
 from houses import apart, boxes, fronts, off_roads, rows
-from seen import ROADS as KNOWN, SEEN
+from seen import LAND, LINES, ROADS as KNOWN, SEEN, THINGS as STANDS
 from yards import Yards, pack
 
 T0 = time.time()
@@ -67,7 +67,13 @@ def seen_roads(reach):
     for q in KNOWN[:]:
         d, _, r = min((LineString(r['p']).distance(Point(q['x'], q['y'])), i, r) for i, r in enumerate(R))
         if d < reach:
-            r['seen'] = {k: q[k] for k in ('k', 'w') if k in q}
+            r['seen'] = {k: q[k] for k in ('k', 'w', 'kerb') if k in q}
+            if 'to' in q:  # cut in two there; what lies beyond is another road
+                g = LineString(r['p'])
+                s = g.project(Point(q['to']))
+                two = sorted((substring(g, 0, s), substring(g, s, g.length)), key=lambda l: l.distance(Point(q['x'], q['y'])))
+                R.append({k: v for k, v in r.items() if k != 'seen'} | dict(p=list(two[1].coords)))
+                r['p'] = list(two[0].coords)
             KNOWN.remove(q)
     for r in R:
         r.update(r.get('seen', {}))
@@ -137,7 +143,8 @@ seen_roads(20)
 if KNOWN:
     print('NO ROAD NEAR', KNOWN)
 NAMED = [  # id, a point on the road, English, Gujarati
-    ('nh', (900, 455), 'National Highway 68', 'નેશનલ હાઇવે ૬૮'),
+    ('nh', (400, 320), 'State Highway 72', 'સ્ટેટ હાઇવે ૭૨'),
+    ('nhe', (1400, 600), 'State Highway 72', 'સ્ટેટ હાઇવે ૭૨'),
     ('nhs', (-690, -600), 'National Highway 68, to Radhanpur', 'નેશનલ હાઇવે ૬૮'),
     ('suigam', (-2500, 700), 'Suigam highway', 'સુઈગામ હાઇવે'),
     ('morwada', (-3000, -1050), 'Morwada road', 'મોરવાડા રોડ'),
@@ -154,9 +161,11 @@ for id, at, en, gu in NAMED:
 t = next(r for r in R if r.get('id') == 'terwada')
 way = [np.array(q, float) for q in ((1744, -567.6), (1753, -565.4), (1762, -565.4))]
 t['p'] = [*t['p'], *way] if math.dist(t['p'][-1], way[0]) < math.dist(t['p'][0], way[0]) else [*way[::-1], *t['p']]
-# GUESS: the cow circle. The maps show only one point where the three highways meet; here they end at a ring of road that
-# everyone goes round clockwise, as at every circle in India (its points run that way round, and close.)
-CIRCLE, CR = (-811.0, 314.0), 9.6  # its middle, and how far from there the middle of the ring is
+# The cow circle, as seen in December 2025: no built round-about, but one wide, dusty sheet of tar without any lines where the
+# road from Radhanpur meets the highway. The cow's roofed platform stands in the mouth of that road, a few metres south of the
+# highway, and traffic passes it on both sides. For the drivers it is a ring they follow clockwise (its points run that way
+# round, and close.)
+CIRCLE, CR = (-809.0, 306.0), 9.6  # its middle, and how far from there the middle of the ring is
 for r in R:
     if r.get('id') in ('nh', 'nhs', 'suigam'):
         g = LineString(r['p']).difference(Point(CIRCLE).buffer(CR, 64))
@@ -167,7 +176,8 @@ R.append(
         n=None,
         s='ring',
         k='hwy',
-        w=8.4,
+        w=11.4,
+        bare=1,
         id='circle',
         en='Cow circle',
         gu='ગાય સર્કલ',
@@ -354,10 +364,11 @@ mark(
     f=1,
 )
 mark('sub', 'subst', -512, -1068, 'Power substation', 'વીજ સબસ્ટેશન', w=52, d=40, face=['nhs'], clear_=0)
-mark('pump', 'pump', 1372, 611, 'Petrol pump', 'પેટ્રોલ પંપ', w=26, d=20, sg='pump', face=['nh'], clear_=3, front=5)
+mark('pump', 'pump', 1372, 611, 'Petrol pump', 'પેટ્રોલ પંપ', w=26, d=20, sg='pump', face=['nhe'], clear_=3, front=5)
 mark('apmc', 'toran2', 742, 350, 'Market yard (APMC)', 'માર્કેટ યાર્ડ', w=12, d=2.2, sg='apmc', face=['nh'], clear_=0.5)
 mark('bus', 'busst', 836, 465.5, 'Bus stand', 'બસ સ્ટેન્ડ', w=30, d=12, sg='bus', face=['nh'], clear_=2, front=17)
-mark('cow', 'cowcirc', *CIRCLE, 'Cow circle', 'ગાય સર્કલ', w=10.4, d=10.4, r=0.0, clear_=9)
+mark('vishram', 'vishram', -797.5, 236, w=8.8, d=4.4, r=angle(-1, 0), clear_=0.5)  # waiting shelter, seen in Street View
+mark('cow', 'cowcirc', *CIRCLE, 'Cow circle', 'ગાય સર્કલ', w=5.6, d=5.6, r=0.0, clear_=12)
 mark('harigau', 'toran2', -3905, 900, 'Haridham gaushala', 'હરિધામ ગૌશાળા', w=9, d=2, sg='harigau', face=['suigam'], clear_=0.5)
 mark('jalgau', 'toran2', -4235, 960, 'Jalaram gaushala', 'જલારામ ગૌશાળા', w=9, d=2, sg='jalgau', face=['suigam'], clear_=0.5)
 # the platform: a long strip beside the line, on the station's side
@@ -439,7 +450,7 @@ for b in B:  # what was split keeps its trade
         b.sg = True
 neighbours(B)
 
-TYPES = ['pucca', 'tall', 'tiled', 'shed', 'dukan', 'ghar', 'juno', 'flats', 'godown', 'kuti', 'patra', 'market']
+TYPES = ['pucca', 'tall', 'tiled', 'shed', 'dukan', 'ghar', 'juno', 'flats', 'godown', 'kuti', 'patra', 'market', 'arcade', 'clinic']
 #         what the shop sells, how common
 TRADE = [
     ('kirana', 14),
@@ -586,6 +597,10 @@ rt = STRtree(
     + OPEN
 )
 bad[rt.query(pt, predicate='within')[0]] = True
+GROUND = [Polygon(g['ring']) for g in LAND]
+for g, q in zip(LAND, GROUND):
+    if g.get('clear'):
+        bad |= shapely.contains(q, pt)
 t, u, v, w = t[~bad], u[~bad], v[~bad], w[~bad]
 hh = np.clip(t[:, 2] * 1.32 + 0.6, 2.6, 13)  # the map of heights reads low for small crowns
 thick = t[:, 3]
@@ -594,10 +609,38 @@ sp[(sp == 3) & (v > 0.05)] = 1  # banyans are rare
 kind_h = np.array([8.5, 10.0, 7.9, 12.2])
 size = np.clip(hh / kind_h[sp] * (0.92 + 0.18 * w), 0.36, 1.26)
 TREES = np.c_[t[:, :2], sp, size]
-print('trees', len(TREES), np.bincount(sp))
+
+# ground that has been seen: nothing else is guessed there, but it has trees and bushes of its own, as many as seen.py says
+spot = STRtree([Point(q['x'], q['y']).buffer(3.4) for q in STANDS] + [p.buffer(1.6) for p in AP] + [g.buffer(r['w'] / 2 + 2.4) for g, r in zip(ALLG, R)])
+
+
+def grow(g, ring, many, apart, k):
+    """so many places on 100 square metres, not nearer to each other than apart"""
+    rng, o = dice(*ring.centroid.coords[0], k), []
+    x0, y0, x1, y1 = ring.bounds
+    for _ in range(round(ring.area * g.get(many, 0) / 100) * 4):
+        p = x0 + (x1 - x0) * rng.random(), y0 + (y1 - y0) * rng.random()
+        if len(o) * 100 < ring.area * g.get(many, 0) and ring.contains(Point(p)) and not len(spot.query(Point(p), predicate='within')):
+            if all(math.hypot(p[0] - a[0], p[1] - a[1]) > apart for a in o):
+                o.append((*p, *rng.random(2)))
+    return o
+
+
+low_ = [(x, y, 1 if a < 0.5 else 2, 0.36 + 0.3 * b) for g, q in zip(LAND, GROUND) for x, y, a, b in grow(g, q, 'trees', 3.2, 50)]
+TALL = (8.5, 10, 7.9, 12.2)  # how high the four kinds of tree are
+low_ += [(q['x'], q['y'], q['q'], q['h'] / TALL[q['q']]) for q in STANDS if q['t'] == 'tree']
+TREES = np.vstack([TREES, low_])
+# kinds from 4 on are the same bushes, dusty and dark as they stand in a thicket by the road
+WILD = [(x, y, 4 + (a < 0.72), (g.get('tall', 2.2) / 3.1) * (0.62 + 0.5 * b)) for g, q in zip(LAND, GROUND) for x, y, a, b in grow(g, q, 'bushes', 1.5, 51)]
+WILD += [(q['x'], q['y'], q['q'], q['h'] / (3.7, 3.08, 2.67, 2.37)[q['q'] % 4]) for q in STANDS if q['t'] == 'bush']
+print('trees', len(TREES), np.bincount(sp), 'on seen ground', len(low_), 'bushes', len(WILD))
 
 # ---- yards: plots, walls, hedges, and what stands in them (GUESS, see yards.py) ---------------------
-Y = Yards(B, solid, [*[(g, r['w'], r['k']) for g, r in zip(ALLG, R)], (rail, 9.0, 'rail')], [Polygon(y).buffer(0.6) for y in YARDS] + OPEN, POND, TREES)
+Y = Yards(
+    B, solid, [*[(g, r['w'], r['k']) for g, r in zip(ALLG, R)], (rail, 9.0, 'rail')], [Polygon(y).buffer(0.6) for y in YARDS] + OPEN + GROUND, POND, TREES
+)
+for q in (q for q in STANDS if q['t'] not in ('tree', 'bush')):
+    Y.add(q['t'], q['x'], q['y'], math.pi - math.radians(q.get('front', 0)), q.get('q'))
 
 
 def margin(lo, hi):
@@ -720,6 +763,7 @@ cut = (
     + [rail.buffer(16, cap_style=2)]
     + [p.buffer(3.6) for p in AP]
     + [p.buffer(7) for p in POND]
+    + GROUND
 )
 cut += (
     [TOWN.simplify(3).buffer(6), Polygon(GOWS).buffer(5)]
@@ -794,6 +838,8 @@ block = STRtree(
     + [Polygon(y).buffer(0.5) for y in YARDS]
     + [p['g'].buffer(-0.4) for p in Y.plots]
     + OPEN
+    + GROUND
+    + [Point(CIRCLE).buffer(40)]
 )
 for c, a, o, br, q in FIELDS:
     rng = dice(*q.centroid.coords[0], 4)
@@ -866,12 +912,20 @@ VAC = np.array(VAC)
 off = np.zeros(len(VAC), bool)
 off[block.query(shapely.points(VAC[:, 0], VAC[:, 1]), predicate='within')[0]] = True
 print('scrub on plots', int((~off).sum()), 'of', len(off))
-BUSH = np.vstack([BUSH[~bad], VAC[~off], ORCH])
+BUSH = np.vstack([BUSH[~bad], VAC[~off], ORCH, *([WILD] if WILD else [])])
 print('bushes', len(BUSH), 'hedges', len(HEDGE))
 
 tick('bushes')
 # ---- poles -------------------------------------------------------------------------
 POLES = []
+
+
+def kerbs(r):
+    """the kerb down the middle of a road: from and to, in metres along it"""
+    g = LineString(r['p'])
+    return [sorted(round(g.project(Point(p)), 1) for p in e) for e in r.get('kerb', [])]
+
+
 NOGO = STRtree([p.buffer(0.35) for p in AP] + [Polygon(y).buffer(0.2) for y in YARDS] + [p['g'].buffer(-0.3) for p in Y.plots] + OPEN)
 near_road = lambda p, skip: any(ALLG[j].distance(p) < R[j]['w'] / 2 + 0.25 for j in ALLT.query(p.buffer(8)) if j != skip)
 
@@ -907,12 +961,15 @@ for j, r in enumerate(R):
         continue
     g, w = ALLG[j], r['w'] / 2
     inside = TOWN60.contains(g.centroid)
-    if r['id'] == 'nh':  # street lamps on both sides through the town, open country beyond
-        a, b = sorted((g.project(Point(-820, 330)), g.project(Point(1040, 470))))
-        for q in (1, -1):
-            run(j, 4, 34, w + 1.5, a + (17 if q > 0 else 0), b, q)
-        run(j, 0, 58, w + 6, 10, a, 1)
-        run(j, 0, 58, w + 6, b, None, 1)
+    if r['id'] == 'nh':  # lamps with two arms on the kerb down the middle, the power line on the north side
+        for a, b in kerbs(r):
+            run(j, 3, 29, 0, a + 5, b - 4)
+        run(j, 0, 46, w + 5.5, 110, side=-1)
+    elif r['id'] in ('nhs', 'suigam'):  # up to the circle: lamps on one side, east or north, and the power line across from them
+        q = 1 if r['id'] == 'nhs' else -1
+        run(j, 4, 37, w + (6.4 if q > 0 else 1.7), g.length - (444 if q > 0 else 431), g.length - (60 if q > 0 else 5), q)
+        run(j, 0, 58, w + 6, 6, g.length - 440, 1)
+        run(j, 0, 46, w + 6.5, g.length - 430, g.length - (125 if q > 0 else 30), -q)
     elif r['id'] == 'vav':
         s0 = g.project(Point(-64, 195))
         s1 = g.project(Point(40, 1300))
@@ -926,6 +983,9 @@ for j, r in enumerate(R):
         run(j, 1, 40, w + 1.4)
     elif g.length > 34 and (r['k'] == 'cc' or (r['k'] == 'lane' and g.length > 60)):
         run(j, 1, 31, w + 0.32, 8, None, 1 if j % 2 else -1)
+for l in LINES:
+    d = [(b[0] - a[0], b[1] - a[1]) for a, b in zip([l[0], *l], [*l[1:], l[-1]])]
+    POLES.append(dict(k=0, p=[[x, y, round(math.atan2(b, a), 3)] for (x, y), (a, b) in zip(l, d)]))
 print('pole runs', len(POLES), sum(len(p['p']) for p in POLES), Counter(p['k'] for p in POLES))
 # the big power lines stand where they really stand
 TOWERS = []
@@ -963,8 +1023,8 @@ def board(id, road, x, y, to, w, h, y0=1.7):
     BOARDS.append([road, round(p.x, 1), round(p.y, 1), d, id, w, h, y0])
 
 
-C_, T_ = (-811, 314), (-6331, -1490)  # the circle; the turn-off for Sanva
-for road, x, y in (('nhs', -640, -1330), ('nh', 2080, 1060), ('suigam', -1560, 520), ('vav', 60, 1420), ('terwada', 1700, -573)):
+C_, T_ = CIRCLE, (-6331, -1490)  # the circle; the turn-off for Sanva
+for road, x, y in (('nhs', -640, -1330), ('nhe', 2080, 1060), ('suigam', -1560, 520), ('vav', 60, 1420), ('terwada', 1700, -573)):
     board('nbh', road, x, y, (0, 0), 1.7, 0.85)
 for road, x, y in (('nhs', -745, 60), ('nh', -600, 330), ('suigam', -1040, 360)):
     board('d' + road, road, x, y, C_, 3.6, 1.8, 2.3)
@@ -976,12 +1036,12 @@ board('dsa', 'suigam', -5010, 1118, (-5088, 1141), 2.2, 1.1)
 board('dsb', 'suigam', -5190, 1165, (-5088, 1141), 2.2, 1.1)
 board('swachh', 'nh', 420, 330, (900, 455), 3.2, 1.6, 1.5)
 board('welcome', 'nhs', -650, -1180, (-700, -400), 4.4, 2.2, 2.4)
-board('welcome', 'nh', 1880, 960, (900, 455), 4.4, 2.2, 2.4)
+board('welcome', 'nhe', 1880, 960, (900, 455), 4.4, 2.2, 2.4)
 print('boards', len(BOARDS), {i: round(min(LineString(RL[i]).distance(Point(p)) for p in ((0, 0),))) for i in ('vav', 'nh', 'nhs')})
 SIGNS = []  # round and three-cornered road signs: road, x, y, direction, kind
 for road, x, y, to, k in (
     ('nh', -330, 215, (0, 205), 's40'),
-    ('nh', 1000, 470, (0, 205), 's40'),
+    ('nhe', 1000, 470, (0, 205), 's40'),
     ('nhs', -655, -1100, (-740, 0), 's40'),
     ('r20', -6380, -1330, (-6478, -852), 's30'),
     ('r20', -6470, -760, (-6478, -852), 's30'),
@@ -1129,6 +1189,8 @@ for r in R:
             o=p[0].tolist(),
             p=b64(np.diff(p, axis=0), '<i2'),
             **({'loop': 1} if r.get('loop') else {}),
+            **({'bare': 1} if r.get('bare') else {}),
+            **({'med': kerbs(r), 'mw': 0.5} if r.get('kerb') else {}),
         )
     )
 # what is only painted on the ground: all fields, also bare and wild ones, and trodden yards

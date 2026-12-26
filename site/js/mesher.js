@@ -314,7 +314,7 @@ export class Mesher {
   }
 }
 
-// glass: red = light behind it after dark; red and green = an open door with a dark room behind, which mirrors nothing
+// glass: red = light behind it after dark; red and green = an open door with a dark room behind, which mirrors nothing; blue = blue panes
 export function archMaterial() {
   return patch(
     new THREE.MeshLambertMaterial(),
@@ -328,7 +328,7 @@ export function archMaterial() {
       float ns=texture2D(uNoise,vec2(vW.x+vW.y*.6,vW.z-vW.y*.4)*.085).r,n2=texture2D(uNoise,vec2(vW.x-vW.z,vW.y*.35)*.21).g; if(ly_<24.5){ alb*=.86+.26*ns; alb*=1.-.16*smoothstep(.45,.85,n2);
       if(ly_<1.5||(ly_>3.5&&ly_<5.5)){ float up=abs(dot(normalize(vNormal),viewMatrix[1].xyz)); float sx=vW.x+vW.z; float s1=texture2D(uNoise,vec2(sx*.31,vW.y*.021+.37)).r,s2=texture2D(uNoise,vec2(sx*.93+.4,vW.y*.05)).g; alb*=1.-(1.-smoothstep(.15,.5,up))*(.30*smoothstep(.50,.78,s1)*(.45+.55*s2)+.10*smoothstep(.55,.8,s2)); }
       float ft=smoothstep(.9,0.,vL2.y+(ns-.5)*.8); alb=mix(alb,vec3(.40,.285,.18)*(.65+.6*n2),ft*.45); }
-      if(ly_>24.5&&ly_<25.5) alb=mix(vec3(.016,.020,.024),vec3(.017,.013,.010)*vC.a,DOORWAY); diffuseColor.rgb=alb;`,
+      if(ly_>24.5&&ly_<25.5) alb=mix(vec3(.016,.020,.024)+vec3(.020,.115,.205)*vC.b,vec3(.017,.013,.010)*vC.a,DOORWAY); diffuseColor.rgb=alb;`,
       fnormal: 'normal=bump(normal,-vViewPosition,vU,vec3(nm_.xy*.9,1.));',
       femit:
         'if(ly_>26.5) totalEmissiveRadiance+=vC.rgb*(.05+uDusk*.55); else if(ly_>25.5) totalEmissiveRadiance+=vC.rgb*(.08+uDusk*5.); else if(ly_>24.5) totalEmissiveRadiance+=vec3(1.,.50,.17)*uDusk*vC.r*mix(.55,.40*(1.25-vC.a),DOORWAY);',

@@ -575,7 +575,7 @@ export class Rider {
     if (!g.on) {
       const d = this.canalAt(x, y);
       if (d < 12.6) g.y = Math.max(g.y, H(x, y) + (d < 6.4 ? 2.95 : (2.95 * (12.6 - d)) / 6.2));
-    } else if (g.h.r.med && Math.abs(g.h.lat) < 1.2 && onMedian(g.h.r, g.h.s)) g.y += 0.22;
+    } else if (g.h.r.med && Math.abs(g.h.lat) < (g.h.r.mw || 1.2) && onMedian(g.h.r, g.h.s)) g.y += 0.22;
     return g;
   }
   // can a walker stand here? (people who sit or stand still count too)
@@ -999,7 +999,7 @@ export class Rider {
         r =
           (k === 'bus' || k === 'truck' ? 1.5 : k === 'bike' ? 0.5 : k === 'rick' || k === 'chhakdo' ? 0.75 : q === this.park && k !== 'tractor' ? 0.3 : 1.0) +
           S.rad,
-        L = { bus: 4.2, truck: 3.4, tractor: 1.0, car: 1.3, jeep: 1.4, cart: 1.6, rick: 0.8, chhakdo: 1.1 }[k] || 0.4;
+        L = { bus: 4.2, truck: 3.4, tractor: 1.0, car: 1.3, jeep: 1.4, cart: 1.6, rick: 0.8, chhakdo: 1.1, van: 1.1, pickup: 1.6 }[k] || 0.4;
       for (const o of [-L, 0, L]) touch(q, off(q, q.x + Math.sin(q.ry) * o, q.y - Math.cos(q.ry) * o, r, q.v), 0.1);
     }
     for (const q of this.life.near) {

@@ -44,7 +44,7 @@ The Jalaram temple's mark lies on the edge of the road, so the temple stands 8 m
 ## Guessed
 
 - How every building, temple, shop, board, wall and vehicle looks, also which houses are painted, bare brick or cement. All shop names are made up.
-- Cow circle: the name was seen on a map; the ring road, the island and the statue are made up.
+- Cow circle: seen in Street View (December 2025): the roofed platform with the white cow, the tall light, the wide tar without lines, the hospital and the market blocks behind it. Sizes are judged by eye.
 - Spots of the bus stand, the market gate, the Gayatri temple and the two gaushala gates.
 - Sanva: the square with its temple, bird tower and water trough, the milk co-operative, the shrine by the pond, the shelter at the turn-off and the name painted on it.
 - Railway: one track without wires, the platform, the gates and the trains, and the last 30 m of road up to the station.
@@ -58,9 +58,8 @@ In `layout.py` every guessed landmark is marked `GUESS`. A guess is always made 
 
 Ask the people from Bhabhar and Sanva. Never make these up.
 
-- Photos: Bhabhar's bazaar, Tirupati Market crossing, bus stand, station, cow circle, Jalaram temple; Sanva's temples, square, pond, panchayat, school, main street, turn-off. Until then every look is a guess.
+- Photos: Bhabhar's bazaar, Tirupati Market crossing, bus stand, station, Jalaram temple; Sanva's temples, square, pond, panchayat, school, main street, turn-off. Until then every look is a guess.
 - Which temples Sanva has and where; where its square and milk co-operative really are; whether its lanes are sand or paved (now: sandy).
-- What stands in the middle of the cow circle, and whether it is called that.
 - The right spots of the bus stand, market gate and Gayatri temple.
 - How "Sanva" is written in Gujarati. સનવા is a guess.
 - Whether the railway is electrified and double.
