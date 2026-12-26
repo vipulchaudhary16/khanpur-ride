@@ -402,7 +402,7 @@ function extras(V, D, roads, rects) {
   board('road1', a[0], a[1], a[2] + Math.PI, 2.6, 1.07);
   a = near('main', j + 75, -1, 4.6);
   board('road0', a[0], a[1], a[2], 2.6, 1.07);
-  a = near('app', 9, 1, 4.4);
+  a = near('main', j + 13, -1, 3.8); // at the corner, between the main road and the pan parlour
   board('name', a[0], a[1], a[2] + Math.PI, 1.7, 0.65);
   a = near('main', 27, 1, 5.2);
   board('name', a[0], a[1], a[2] + Math.PI, 1.9, 0.73);
@@ -793,7 +793,7 @@ const TOUR = ['shenal', 'parlour', 'goga', 'shiv', 'hanuman', 'school', 'dairy',
 const STOP = {
   canal: ['nh', 440, 1476],
   shenal: ['main', 290, 426],
-  parlour: ['main', 291, 341],
+  parlour: ['main', 292, 374], // before the turn, the shop is straight ahead
   goga: ['app', 104, 266],
   sikotar: ['app', 57, 241],
   chowk: ['bazaar', -97, 116],

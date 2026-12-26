@@ -3,6 +3,7 @@
 // Axes as in build.js: x = along the front, y = up, z = towards the front. In T.home x is east and z is the side of the road.
 import { THREE, H, patch } from './core.js';
 import { TYPES as T, L, rng, hole, windowAt, doorAt, charpai, pots, tankOn, dish, stairs, clothes, hayStack, chhana, barLeaf, gable, sack, place, floor, stop } from './build.js';
+import { thambhlo, pataro, kinar, dado, bori, chhatri, CEMENT, KOTA, FLOWER } from './vado.js';
 
 const CREAM = [252, 240, 214],
   PINK = [238, 190, 170],
@@ -17,7 +18,7 @@ const CREAM = [252, 240, 214],
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t),
   dim = (c, k) => c.map(v => Math.min(255, v * k));
 // a block that stops everyone
-const block = (m, x0, x1, z0, z1, o = {}) => stop(m, x0, x1, z0, z1, { foot: 0, ...o });
+export const block = (m, x0, x1, z0, z1, o = {}) => stop(m, x0, x1, z0, z1, { foot: 0, ...o });
 
 /* ---------- parts of the house ---------- */
 // cream pillar with a turned shaft, pink foot and head, as along the verandahs
@@ -62,14 +63,14 @@ function kathedo(m, x0, x1, y, h, z, c = CREAM) {
   }
 }
 // iron sheets or tiles over four corner heights: back left, back right, front right, front left as [x, y, z]
-function sheet(m, a, b, c, d, l, t, under = [206, 206, 202], th = 0.04) {
+export function sheet(m, a, b, c, d, l, t, under = [206, 206, 202], th = 0.04) {
   m.quad(d, c, b, a, l, t, 1, { rot: l === L.tin });
   const u = p => [p[0], p[1] - th, p[2]];
   m.quad(u(a), u(b), u(c), u(d), l, under, 0.72, { rot: l === L.tin });
   m.quad(u(d), u(c), c, d, L.flat, dim(t, 0.72), 0.8);
 }
 // a wall whose top follows a roof: points [x, height] from left to right, facing +z
-function skyWall(m, p, z, l, t, y0 = 0, o = {}) {
+export function skyWall(m, p, z, l, t, y0 = 0, o = {}) {
   for (let i = 0; i + 1 < p.length; i++) {
     const [a, ya] = p[i],
       [b, yb] = p[i + 1],
@@ -80,9 +81,9 @@ function skyWall(m, p, z, l, t, y0 = 0, o = {}) {
   }
 }
 // steel drum or milk can
-const drum = (m, x, y, z, r, h, c) =>
+export const drum = (m, x, y, z, r, h, c) =>
   m.lathe([[r, y], [r * 1.03, y + h * 0.04], [r, y + h * 0.08], [r, y + h * 0.32], [r * 1.04, y + h * 0.35], [r, y + h * 0.38], [r, y + h * 0.64], [r * 1.04, y + h * 0.67], [r, y + h * 0.7], [r, y + h * 0.95], [r * 1.03, y + h], [r * 0.9, y + h * 0.985], [0, y + h * 0.98]], x, z, 12, L.flat, c, { ao: v => 0.7 + 0.3 * Math.min((v - y) / 0.4, 1) });
-const matlu = (m, x, y, z, s, c) =>
+export const matlu = (m, x, y, z, s, c) =>
   m.lathe([[0.06 * s, y], [0.15 * s, y + 0.07 * s], [0.18 * s, y + 0.17 * s], [0.14 * s, y + 0.28 * s], [0.075 * s, y + 0.33 * s], [0.1 * s, y + 0.37 * s], [0, y + 0.36 * s]], x, z, 10, L.flat, c, { ao: v => 0.65 + 0.35 * Math.min((v - y) / 0.2, 1) });
 // plastic chair
 function khurshi(m, x, z, ry, c) {
@@ -98,85 +99,181 @@ function khurshi(m, x, z, ry, c) {
   );
 }
 // a door with two boarded leaves and a small step of light under the lintel; shut
-const bar = (m, x, y, w, h, z, r, wall, col = RED) => doorAt(m, x, y, w, h, z, r, { wall, col, open: false }),
+export const bar = (m, x, y, w, h, z, r, wall, col = RED) => doorAt(m, x, y, w, h, z, r, { wall, col, open: false }),
   bari = (m, x, y, w, h, z, r, wall, col = RED) => windowAt(m, x, y, w, h, z, r, { wall, col, shade: false });
 
 /* ---------- the house ---------- */
 T.home = (m, b, r, S, F, G) => {
-  /* the long house on the left: tin gable roof, rooms behind a verandah on cream and pink pillars */
+  /* the long house on the left: roof of cement sheets, rooms behind a verandah on red-brown pillars (Vipul's photo) */
   m.sub(-16.8, 0, -7.2, 0, () => {
     const w = 5.6,
       d = 3.05,
       p = 0.38,
       e = 2.95,
       k = 4.35,
-      zr = -0.35;
-    m.box(-w, w, 0, p, -d, d, L.stone, [216, 196, 176], { ao0: 0.6, lt: L.floor, tt: [214, 200, 186] });
-    const O = [hole(-3.9, p, 1.05, 2.0), hole(-1.9, p + 0.85, 1.0, 1.1), hole(0.3, p, 1.05, 2.0), hole(2.3, p + 0.85, 1.0, 1.1), hole(4.3, p, 1.05, 2.0)];
-    m.wall(-w, w, p, e + 1.0, zr, L.plaster, CREAM, O, { band: p + 0.95, bt: PINK, eave: 0.5, shade: 0.86 });
-    O.forEach((o, i) => (i % 2 ? bari : bar)(m, (o.x0 + o.x1) / 2, o.y0, o.x1 - o.x0, o.y1 - o.y0, zr, r, CREAM));
+      zr = -0.35,
+      C = [250, 234, 180],
+      yo = e - ((k - e) * 0.5) / d;
+    m.box(-w, w, 0, p, -d, d, L.aras, KOTA.map(v => v * 1.25), { ao0: 0.6, tt: KOTA.map(v => v * 1.12), skip: 'u' });
+    const O = [hole(-3.9, p, 1.05, 2.0), hole(-1.9, p + 0.95, 1.0, 1.1), hole(0.3, p, 1.05, 2.0), hole(2.3, p + 0.95, 1.0, 1.1), hole(4.3, p, 1.05, 2.0)];
+    m.wall(-w, w, p, e + 1.0, zr, L.plaster, C, O, { eave: 0.5, shade: 0.88 });
+    O.forEach((o, i) => (i % 2 ? bari : bar)(m, (o.x0 + o.x1) / 2, o.y0, o.x1 - o.x0, o.y1 - o.y0, zr, r, C));
+    dado(m, [[-w + 0.2, -4.43], [-3.37, -0.23], [0.83, 3.77], [4.83, w]], p, p + 0.92, zr + 0.012, L.phul, FLOWER, 0);
     m.sub(0, 0, -d, Math.PI, () => m.wall(-w, w, 0, e, 0, L.oldplaster, CREAM));
     for (const s of [1, -1])
       m.sub(s * w, 0, 0, (s * Math.PI) / 2, () => {
-        const a = s > 0 ? 0.35 : -d,
-          c = s > 0 ? d : -0.35;
-        m.wall(a, c, 0, e, 0, L.oldplaster, CREAM);
+        // at the far end the wall runs on to the front of the verandah
+        m.wall(s > 0 ? 0.35 : -d, d, 0, e, 0, L.oldplaster, CREAM);
         m.tri([-d, e, 0], [d, e, 0], [0, k, 0], L.oldplaster, CREAM, 0.95);
         m.tri([d, e, -0.12], [-d, e, -0.12], [0, k, -0.12], L.oldplaster, CREAM, 0.6);
         m.box(-0.2, 0.2, e + 0.45, e + 0.85, 0.005, 0.02, L.flat, DARK, { skip: 'b' });
       });
-    gable(m, w, d, e, k, L.tin, TIN, 0.32);
-    for (let i = 0; i < 5; i++) stambh(m, -w + 0.2 + (i * (2 * w - 0.4)) / 4, d - 0.2, p, e - 0.13);
-    m.box(-w, w, e - 0.13, e + 0.05, d - 0.29, d - 0.11, L.planks, dim(RED, 0.9));
+    m.quad([-w + 0.2, p, d], [-w + 0.2, p, zr], [-w + 0.2, e + 0.95, zr], [-w + 0.2, e, d], L.plaster, C, [0.85, 0.75, 0.6, 0.8]);
+    m.sub(-w + 0.2, 0, 0, Math.PI / 2, () => dado(m, [[-d, -zr]], p, p + 0.92, 0.012, L.phul, FLOWER, 0));
+    m.quad([-w, 0, d + 0.002], [-w + 0.2, 0, d + 0.002], [-w + 0.2, e, d + 0.002], [-w, e, d + 0.002], L.plaster, C, [0.7, 0.7, 1, 1]);
+    block(m, -w, -w + 0.2, zr, d);
+    for (const s of [1, -1]) m.sub(0, 0, 0, s > 0 ? 0 : Math.PI, () => pataro(m, [-w - 0.12, k + 0.05, 0], [w + 0.12, k + 0.05, 0], [w + 0.12, yo + 0.05, d + 0.5], [-w - 0.12, yo + 0.05, d + 0.5]));
+    m.pole([-w - 0.1, k + 0.08, 0], [w + 0.1, k + 0.08, 0], 0.1, L.concrete, [204, 196, 184], 8);
+    for (const s of [1, -1]) kinar(m, s > 0 ? w - 0.12 : -w - 0.14, s > 0 ? w + 0.14 : -w + 0.12, [[d + 0.12, e - 0.03], [0, k], [-d - 0.12, e - 0.03]], 0.22, L.oldplaster, [206, 194, 172], [156, 146, 132]);
+    const px = i => -w + 0.95 + (i * (2 * w - 1.15)) / 4;
+    for (let i = 0; i < 5; i++) thambhlo(m, px(i), d - 0.26, p, e - 0.13, { base: 0.26, hira: 1 });
+    m.box(-w, w, e - 0.13, e + 0.05, d - 0.35, d - 0.17, L.planks, [92, 56, 44]);
     m.fine(() => {
-      for (let i = 0; i < 12; i++) m.pole([-w + 0.3 + i * 0.98, e + 0.02, d - 0.05], [-w + 0.3 + i * 0.98, e + 0.95, zr], 0.035, L.planks, WOOD, 4);
-      // clothes over a line in the verandah, green, white and red, and a mirror and a calendar on the wall
-      m.pole([-w + 0.3, p + 1.75, d - 0.75], [-w + 5.6, p + 1.75, d - 0.75], 0.007, L.flat, [206, 206, 200], 3);
-      for (const [x, n, h, c] of [[-4.7, 0.75, 1.0, [56, 122, 74]], [-3.7, 0.9, 0.8, [238, 236, 228]], [-2.5, 0.65, 1.1, [176, 44, 44]], [-1.6, 0.5, 0.7, [214, 168, 60]], [-0.8, 0.55, 0.85, [70, 98, 150]]])
+      for (let i = 0; i < 12; i++) m.pole([-w + 0.3 + i * 0.98, e + 0.02, d - 0.05], [-w + 0.3 + i * 0.98, e + 0.95, zr], 0.035, L.planks, [104, 68, 54], 4);
+      // painted flowers with four petals over the windows and doors, sockets on the end wall
+      const petal = (x, y, c) => {
+        for (let q = 0; q < 4; q++) {
+          const a = (q * Math.PI) / 2,
+            u = [Math.cos(a), Math.sin(a)],
+            v = [-u[1], u[0]],
+            z = zr + 0.02,
+            P = (f, g) => [x + u[0] * f + v[0] * g, y + u[1] * f + v[1] * g, z];
+          m.quad(P(0.02, 0), P(0.1, -0.055), P(0.22, 0), P(0.1, 0.055), L.flat, c);
+        }
+      };
+      for (const x of [-4.9, -2.9, -0.9, 1.35, 3.35]) petal(x, p + 1.72, [156, 104, 62]);
+      m.sub(-w + 0.2, 0, 0, Math.PI / 2, () => {
+        m.box(-1.75, -1.35, p + 1.32, p + 1.47, 0, 0.04, L.flat, [226, 224, 216], { skip: 'b' });
+        m.box(-1.6, -1.42, p + 1.18, p + 1.3, 0, 0.04, L.flat, [226, 224, 216], { skip: 'b' });
+        m.box(-1.3, -0.95, p + 1.6, p + 1.92, 0, 0.1, L.flat, [52, 46, 44], { skip: 'b' });
+      });
+      // clothes over a line at the near end
+      m.pole([0.9, p + 1.75, d - 0.8], [w - 0.3, p + 1.75, d - 0.8], 0.007, L.flat, [206, 206, 200], 3);
+      for (const [x, n, h, c] of [[1.5, 0.65, 0.9, [56, 122, 74]], [3.9, 0.7, 0.75, [238, 236, 228]], [4.7, 0.5, 0.95, [176, 44, 44]]])
         for (const s of [1, -1]) {
-          const q = [[x, p + 1.75 - h, d - 0.75 + s * 0.02], [x + n, p + 1.72 - h, d - 0.75 + s * 0.02], [x + n, p + 1.76, d - 0.75], [x, p + 1.76, d - 0.75]];
+          const q = [[x, p + 1.75 - h, d - 0.8 + s * 0.02], [x + n, p + 1.72 - h, d - 0.8 + s * 0.02], [x + n, p + 1.76, d - 0.8], [x, p + 1.76, d - 0.8]];
           s > 0 ? m.quad(...q, L.flat, c, [0.8, 0.86, 1, 1]) : m.quad(q[1], q[0], q[3], q[2], L.flat, c, [0.7, 0.75, 0.9, 0.9]);
         }
-      m.box(1.05, 1.4, p + 1.35, p + 1.85, zr, zr + 0.02, L.flat, [214, 90, 60], { skip: 'b' });
-      m.box(1.09, 1.36, p + 1.52, p + 1.81, zr + 0.02, zr + 0.025, L.flat, [246, 226, 170], { skip: 'b' });
+      // round tins hung on the wall behind the sacks
+      for (const [x, y] of [[-3.15, 0.55], [-3.1, 0.95]]) m.lathe([[0.2, p + y], [0.21, p + y + 0.02], [0.04, p + y + 0.05], [0, p + y + 0.05]], x, zr + 0.25, 12, L.flat, STEEL);
     });
+    // grain in jute sacks: a pile lying at the wall, others standing in front of it
+    const J = [[196, 154, 104], [206, 166, 116], [184, 142, 94], [212, 176, 128]];
+    for (let a = 0; a < 4; a++) for (let i = 0; i < 3 - (a > 2); i++) bori(m, -2.35 + i * 0.86 + (a % 2) * 0.2, p + a * 0.235, 0.12 + (a % 2) * 0.05, (r() - 0.5) * 0.22, 1, J[(a + i) % 4]);
+    for (const [x, z, s, i] of [[-2.7, 1.0, 1.12, 1], [-2.1, 0.92, 1.05, 3], [-1.45, 1.02, 1.1, 0]]) m.sub(0, p, 0, 0, () => sack(m, x, z, s, J[i]));
+    bori(m, -3.2, p, 1.55, 0.5, 0.95, J[2]);
+    m.fine(() => bori(m, -4.75, p, 1.5, 1.2, 0.6, [226, 120, 156]));
+    block(m, -3.6, -0.3, zr, 1.4, { thin: 1 });
     charpai(m, 3.2, 1.35, Math.PI / 2, p);
-    charpai(m, -2.9, 0.75, Math.PI / 2, p);
     sack(m, 5.1, 0.1, 1.1, [222, 206, 176]);
     floor(m, -w, w, zr, d, p, p, e + 0.4);
     floor(m, -w, w, d, d + 0.55, p, 0);
     block(m, -w, w, -d, zr);
     block(m, -w, w, zr, d, { ride: 1, foot: 0 });
-    for (let i = 0; i < 5; i++) stop(m, -w + 0.2 + (i * (2 * w - 0.4)) / 4 - 0.16, -w + 0.2 + (i * (2 * w - 0.4)) / 4 + 0.16, d - 0.36, d - 0.04, { thin: 1 });
+    for (let i = 0; i < 5; i++) stop(m, px(i) - 0.24, px(i) + 0.24, d - 0.5, d - 0.02, { thin: 1 });
   });
 
-  /* the lower verandah roof that runs on in front of it and of the two-storey part */
+  /* the porch before it and before the two-storey part: sheets on iron posts, red and grey paving, nests for the birds (Vipul's photo) */
   {
     const x0 = -13.9,
       x1 = 0.7,
       z0 = -4.6,
       z1 = -0.75,
-      p = 0.32;
-    m.box(x0, x1, 0, p, z0 + 0.45, z1, L.stone, [216, 196, 176], { ao0: 0.6, lt: L.floor, tt: [206, 190, 176] });
-    for (let i = 0; i < 7; i++) stambh(m, x0 + 0.25 + (i * (x1 - x0 - 0.5)) / 6, z1 - 0.22, p, 2.24, i % 2 ? CREAM : mix(CREAM, PINK, 0.4));
-    m.box(x0, x1, 2.24, 2.36, z1 - 0.31, z1 - 0.13, L.planks, dim(RED, 0.85));
-    sheet(m, [x0 - 0.2, 2.72, z0], [x1 + 0.2, 2.72, z0], [x1 + 0.2, 2.33, z1 + 0.35], [x0 - 0.2, 2.33, z1 + 0.35], L.tin, [214, 216, 212]);
+      zf = -4.15,
+      p = 0.04,
+      zp = z1 - 0.18,
+      IRON = [136, 70, 48],
+      RP = [255, 150, 134],
+      GP = [226, 234, 240],
+      px = i => x0 + 0.12 + (i * (x1 - x0 - 0.24)) / 6,
+      pave = (a, b, c, e, t) => m.quad([a, p, e], [b, p, e], [b, p, c], [a, p, c], L.pavers, t, 1, { u: a / 1.8, v: -e / 1.8 });
+    pave(x0, x0 + 0.65, zf, z1, RP);
+    pave(x1 - 0.65, x1, zf, z1, RP);
+    for (const [a, b, t] of [[z1 - 0.6, z1, RP], [-2.7, z1 - 0.6, GP], [-3.3, -2.7, RP], [zf, -3.3, GP]]) pave(x0 + 0.65, x1 - 0.65, a, b, t);
+    m.box(x0 - 0.08, x1, -0.1, p + 0.012, z1, z1 + 0.08, L.concrete, CEM, { skip: 'u' });
+    m.box(x0 - 0.08, x0, -0.1, p + 0.012, zf, z1, L.concrete, CEM, { skip: 'u' });
+    // step before the doors of the two-storey part
+    m.box(-9.0, -1.4, 0, 0.32, -4.3, -3.8, L.aras, KOTA.map(v => v * 1.2), { skip: 'ub', ao0: 0.7 });
+    floor(m, -9.0, -1.4, -4.3, -3.8, 0.32, 0.32, 2.3);
+    floor(m, -9.0, -1.4, -3.8, -3.4, 0.32, p);
+    for (let i = 0; i < 7; i++) {
+      m.box(px(i) - 0.042, px(i) + 0.042, 0, 2.3, zp - 0.042, zp + 0.042, L.flat, IRON, { skip: 'tu', ao0: 0.75 });
+      stop(m, px(i) - 0.1, px(i) + 0.1, zp - 0.1, zp + 0.1, { thin: 1 });
+    }
+    m.box(x0, x1, 2.28, 2.36, zp - 0.04, zp + 0.04, L.flat, IRON, { ao0: 0.8 });
+    pataro(m, [x0 - 0.2, 2.8, z0], [x1 + 0.2, 2.8, z0], [x1 + 0.2, 2.4, z1 + 0.35], [x0 - 0.2, 2.4, z1 + 0.35], CEMENT, 1);
+    for (const i of [0, 2, 4, 6]) m.pole([px(i), 2.34, zp], [px(i), 2.68, z0 + 0.1], 0.04, L.flat, [52, 42, 40], 4);
     m.fine(() => {
-      for (let i = 0; i < 9; i++) m.pole([x0 + 0.2 + i * 1.78, 2.31, z1 + 0.2], [x0 + 0.2 + i * 1.78, 2.67, z0], 0.03, L.planks, WOOD, 4);
+      for (const f of [0.35, 0.68]) m.pole([x0, 2.35 + f * 0.36, zp + f * (z0 - zp)], [x1, 2.35 + f * 0.36, zp + f * (z0 - zp)], 0.03, L.flat, IRON, 4);
     });
-    floor(m, x0, x1, z0 + 0.45, z1, p, p, 2.3);
-    floor(m, x0, x1, z1, z1 + 0.5, p, 0);
-    block(m, x0, x1, z0 + 0.45, z1, { ride: 1, foot: 0 });
-    for (let i = 0; i < 7; i++) stop(m, x0 + 0.1 + (i * (x1 - x0 - 0.5)) / 6, x0 + 0.4 + (i * (x1 - x0 - 0.5)) / 6, z1 - 0.37, z1 - 0.07, { thin: 1 });
-    charpai(m, -11.6, -2.7, Math.PI / 2 + 0.05, p);
-    // water stand with pots by the door, and a swing cot
-    m.sub(0, p, 0, 0, () => pots(m, -9.5, -3.75, 0, r));
+    // rain pipe along the edge
+    m.pole([x0 - 0.32, 2.3, z1 + 0.4], [x1 + 0.3, 2.36, z1 + 0.4], 0.07, L.flat, [214, 210, 204], 9);
     m.fine(() => {
-      for (const x of [-4.1, -2.4]) for (const s of [-0.3, 0.3]) m.pole([x, 2.45, -2.1 + s * 0.3], [x, p + 0.5, -2.1 + s], 0.012, L.flat, [168, 150, 90], 4);
+      for (let i = 0; i < 8; i++) m.pole([x0 + 0.5 + i * 1.9, 2.24, z1 + 0.42], [x0 + 0.5 + i * 1.9, 2.42, z1 + 0.2], 0.008, L.flat, DARK, 3);
+      // nests: yellow boxes and round clay pots by turns
+      for (let i = 0; i < 14; i++) {
+        const x = x0 + 0.55 + i * 1.02,
+          z = zp - 0.02;
+        if (i % 2) {
+          const c = [222, 196, 58];
+          m.box(x - 0.1, x + 0.1, 1.98, 2.18, z - 0.1, z + 0.1, L.flat, c, { ao0: 0.85 });
+          for (const s of [-1, 1]) m.quad(...(s < 0 ? [[x - 0.13, 2.17, z + 0.13], [x, 2.27, z + 0.13], [x, 2.27, z - 0.13], [x - 0.13, 2.17, z - 0.13]] : [[x, 2.27, z + 0.13], [x + 0.13, 2.17, z + 0.13], [x + 0.13, 2.17, z - 0.13], [x, 2.27, z - 0.13]]), L.flat, [126, 78, 44]);
+          for (const s of [0, Math.PI]) m.sub(x, 0, z, s, () => m.tri([-0.1, 2.18, 0.1], [0.1, 2.18, 0.1], [0, 2.26, 0.1], L.flat, c));
+          m.sub(x, 2.09, z + 0.102, 0, () => { for (let k = 0; k < 8; k++) m.tri([0, 0, 0], [Math.cos(k * 0.785) * 0.035, Math.sin(k * 0.785) * 0.035, 0], [Math.cos((k + 1) * 0.785) * 0.035, Math.sin((k + 1) * 0.785) * 0.035, 0], L.flat, [40, 28, 22]); });
+        } else {
+          m.pole([x, 2.24, z], [x, 2.32, z], 0.006, L.flat, DARK, 3);
+          m.lathe([[0, 1.95], [0.08, 1.965], [0.13, 2.05], [0.12, 2.15], [0.06, 2.23], [0, 2.24]], x, z, 11, L.flat, [186, 92, 58], { ao: y => 0.75 + (y - 1.95) * 0.8 });
+          m.sub(x, 2.09, z + 0.126, 0, () => { for (let k = 0; k < 8; k++) m.tri([0, 0, 0], [Math.cos(k * 0.785) * 0.032, Math.sin(k * 0.785) * 0.032, -0.004], [Math.cos((k + 1) * 0.785) * 0.032, Math.sin((k + 1) * 0.785) * 0.032, -0.004], L.flat, [40, 24, 20]); });
+        }
+      }
+    });
+    floor(m, x0, x1, zf, z1, p, p, 2.3);
+    block(m, x0, x1, zf, z1, { ride: 1, foot: 0 });
+    charpai(m, -11.6, -2.7, Math.PI / 2 + 0.05, p);
+    khurshi(m, -9.9, -1.9, 0.5, [226, 226, 220]);
+    // water stand with pots, and a swing cot
+    m.sub(0, p, 0, 0, () => pots(m, -9.75, -3.7, 0, r));
+    m.fine(() => {
+      for (const x of [-4.1, -2.4]) for (const s of [-0.3, 0.3]) m.pole([x, 2.5, -2.1 + s * 0.3], [x, p + 0.5, -2.1 + s], 0.012, L.flat, [168, 150, 90], 4);
       m.box(-4.25, -2.25, p + 0.44, p + 0.51, -2.48, -1.72, L.planks, [150, 92, 56]);
       m.box(-4.25, -2.25, p + 0.51, p + 0.95, -2.5, -2.45, L.planks, [150, 92, 56]);
     });
   }
+
+  /* the net to the west of the tin house: jute sacks dry on it, a sheet leans before it (net and posts: `nets` in the layout) */
+  m.fine(() => {
+    const z = -4.24,
+      jute = (x, n, y0, y1, c) => {
+        const N = 7;
+        for (let i = 0; i < N; i++) {
+          const f = k => 0.035 * Math.sin(k * 2.3 + x * 5),
+            a = x + (n * i) / N,
+            b = x + (n * (i + 1)) / N,
+            lo = k => y0 + 0.05 * Math.sin(k * 1.7 + x);
+          m.quad([a, lo(i), z + 0.05 + f(i)], [b, lo(i + 1), z + 0.05 + f(i + 1)], [b, y1, z + 0.03], [a, y1, z + 0.03], L.lipan, c, [0.78, 0.78, 1, 1]);
+          m.quad([b, lo(i + 1), z - 0.03 + f(i + 1)], [a, lo(i), z - 0.03 + f(i)], [a, y1, z + 0.02], [b, y1, z + 0.02], L.lipan, c, [0.65, 0.65, 0.85, 0.85]);
+        }
+      };
+    jute(-23.55, 0.72, 0.5, 1.5, [226, 170, 104]);
+    jute(-26.7, 0.78, 0.72, 1.5, [232, 178, 112]);
+    for (const [x, q, g] of [[-23.0, 0.0, 0.3], [-23.7, 0.02, -0.5], [-23.3, 0.16, 0.9]]) bori(m, x, q, z + 0.55, g, 0.85, [198, 160, 122]);
+    m.pole([-24.35, 0.05, z + 0.5], [-24.05, 0.75, z + 0.14], 0.075, L.flat, [70, 150, 196], 8);
+    m.sub(-26.1, 0, z + 1.1, 0.25, () => {
+      pataro(m, [-0.95, 0.78, -0.5], [0.95, 0.72, -0.5], [0.95, 0, 0.05], [-0.95, 0.03, 0.05], [186, 168, 152], 1);
+      m.pole([-0.98, 0, 0.5], [-0.9, 0.86, -0.52], 0.03, L.planks, [168, 110, 78], 5);
+    });
+  });
+  block(m, -24.0, -22.5, -4.1, -3.3, { thin: 1 });
 
   /* cream house with an upper floor: balcony with turned balusters, sheet roof that comes down over it */
   m.sub(-5.2, 0, -7.4, 0, () => {
@@ -392,115 +489,9 @@ T.home = (m, b, r, S, F, G) => {
     }
   });
 
-  /* turned with the road: the old tiled house, the corrugated house with its wall on the road, the grey wall between */
-  m.sub(-4.0, 0, 15.6, -0.183, () => {
-    // here x runs along the road and z = 0 is the wall line; a corner of the yard lies behind (z < 0)
-    const wall = (pts, z, l, t, o) => skyWall(m, pts, z, l, t, 0, o);
-    { // corrugated house: ridge towards the road, the slope to the east long and low
-      const x0 = -3.5,
-        x1 = 4.5,
-        xr = -0.9,
-        zb = -9.4,
-        yW = 2.85,
-        yR = 4.75,
-        yE = 2.15,
-        P = [[x0, yW], [xr, yR], [x1, yE]],
-        t = [252, 234, 204];
-      wall(P, 0, L.oldplaster, t);
-      for (const x of [xr - 1.0, xr + 1.15]) {
-        // two vents in the shape of a plus
-        m.box(x - 0.2, x + 0.2, 2.72, 2.88, 0.003, 0.012, L.flat, DARK, { skip: 'b' });
-        m.box(x - 0.08, x + 0.08, 2.6, 3.0, 0.003, 0.012, L.flat, DARK, { skip: 'b' });
-        m.fine(() => m.box(x - 0.26, x + 0.26, 2.54, 2.57, 0, 0.03, L.plaster, t));
-      }
-      m.box(x0, x1, 0, 0.35, 0, 0.05, L.concrete, [186, 176, 166], { skip: 'b', ao0: 0.6 });
-      m.sub(0, 0, zb, Math.PI, () => {
-        const q = [hole(-0.4, 0.1, 1.1, 2.0)];
-        skyWall(m, P.map(p => [-p[0], p[1]]).reverse(), 0, L.oldplaster, t, 0, { holes: q });
-        bar(m, -0.4, 0.1, 1.1, 2.0, 0, r, t, [96, 82, 70]);
-      });
-      for (const [x, s, h] of [[x1, 1, yE], [x0, -1, yW]])
-        m.sub(x, 0, zb / 2, (s * Math.PI) / 2, () => {
-          const q = [hole(-1.5, 0.95, 0.9, 0.95), hole(2.4, 0.1, 1.0, 1.85)];
-          m.wall(zb / 2, -zb / 2, 0, h, 0, L.oldplaster, t, q);
-          bari(m, -1.5, 0.95, 0.9, 0.95, 0, r, t);
-          bar(m, 2.4, 0.1, 1.0, 1.85, 0, r, t, [96, 82, 70]);
-        });
-      sheet(m, [xr, yR + 0.04, 0.3], [xr, yR + 0.04, zb - 0.3], [x1 + 0.45, yE - 0.12, zb - 0.3], [x1 + 0.45, yE - 0.12, 0.3], L.tin, [196, 190, 182]);
-      sheet(m, [xr, yR + 0.04, zb - 0.3], [xr, yR + 0.04, 0.3], [x0 - 0.35, yW - 0.2, 0.3], [x0 - 0.35, yW - 0.2, zb - 0.3], L.tin, [206, 202, 196]);
-      m.box(xr - 0.14, xr + 0.14, yR + 0.02, yR + 0.09, zb - 0.3, 0.3, L.tin, TIN);
-      block(m, x0, x1, zb, 0.06);
-    }
-    { // grey cement wall, higher than the others
-      const t = [206, 200, 194];
-      m.box(-8.6, -3.5, 0, 2.35, -0.2, 0, L.concrete, t, { ao0: 0.6 });
-      m.box(-8.65, -3.5, 2.35, 2.42, -0.24, 0.05, L.concrete, dim(t, 0.94));
-      block(m, -8.6, -3.5, -0.22, 0.05);
-    }
-    // the old house under red tiles, its verandah towards the road
-    m.sub(-8.0, 0, -6.6, 0, () => {
-      const w = 4.0,
-        d = 2.65,
-        p = 0.34,
-        e = 2.7,
-        k = 4.2,
-        zr = -0.05,
-        t = [252, 236, 206],
-        g = [120, 150, 140];
-      m.box(-w, w, 0, p, -d, d, L.stone, [206, 184, 164], { ao0: 0.6, lt: L.lipan, tt: [236, 214, 190] });
-      const O = [hole(-2.3, p + 0.8, 0.9, 1.0), hole(0, p, 1.1, 1.95), hole(2.3, p + 0.8, 0.9, 1.0)];
-      m.wall(-w, w, p, e + 0.75, zr, L.plaster, t, O, { band: p + 1.05, bt: g, eave: 0.5, shade: 0.84 });
-      O.forEach((o, i) => (i === 1 ? bar : bari)(m, (o.x0 + o.x1) / 2, o.y0, o.x1 - o.x0, o.y1 - o.y0, zr, r, t, i === 1 ? [84, 42, 34] : RED));
-      m.sub(0, 0, -d, Math.PI, () => {
-        const q = [hole(-1.2, 0.12, 1.0, 1.9)];
-        m.wall(-w, w, 0, e, 0, L.oldplaster, t, q);
-        bar(m, -1.2, 0.12, 1.0, 1.9, 0, r, t, [84, 42, 34]);
-      });
-      for (const s of [1, -1])
-        m.sub(s * w, 0, 0, (s * Math.PI) / 2, () => {
-          m.wall(s > 0 ? 0.05 : -d, s > 0 ? d : -0.05, 0, e, 0, L.oldplaster, t);
-          m.tri([-d, e, 0], [d, e, 0], [0, k, 0], L.oldplaster, t, 0.95);
-          m.tri([d, e, -0.12], [-d, e, -0.12], [0, k, -0.12], L.oldplaster, t, 0.6);
-          m.box(-0.17, 0.17, e + 0.42, e + 0.76, 0.004, 0.02, L.flat, DARK, { skip: 'b' }); // small square vent
-          m.fine(() => m.box(-0.23, 0.23, e + 0.36, e + 0.42, 0, 0.05, L.plaster, t));
-        });
-      gable(m, w, d, e, k, L.tile, [214, 184, 168], 0.42);
-      m.box(-w, w, e - 0.14, e + 0.02, d - 0.28, d - 0.12, L.planks, dim(RED, 0.85));
-      for (const x of [-w + 0.2, -1.25, 1.25, w - 0.2]) {
-        lakdu(m, x, d - 0.2, p, e - 0.14);
-        stop(m, x - 0.12, x + 0.12, d - 0.32, d - 0.08, { thin: 1 });
-      }
-      m.fine(() => {
-        for (let i = 0; i < 11; i++) m.pole([-w + 0.2 + i * 0.76, e - 0.02, d + 0.25], [-w + 0.2 + i * 0.76, e + 0.75, zr], 0.032, L.planks, WOOD, 4);
-      });
-      charpai(m, 2.4, 1.3, Math.PI / 2 - 0.05, p);
-      m.sub(0, p, 0, 0, () => pots(m, -3.0, 0.35, 0, r));
-      floor(m, -w, w, zr, d, p, p, e + 0.3);
-      floor(m, -w, w, d, d + 0.5, p, 0);
-      block(m, -w, w, -d, zr);
-      block(m, -w, w, zr, d, { ride: 1, foot: 0 });
-      // its front yard: a parapet of balusters with steel drums and a water tank on it
-      const zp = 4.6,
-        y = 0.1;
-      kathedo(m, -w - 0.3, 1.0, y, 1.0, zp);
-      stop(m, -w - 0.35, 1.05, zp - 0.12, zp + 0.12, { foot: 0, thin: 1 });
-      const ST = [196, 202, 208];
-      drum(m, -3.6, y + 1.0, zp, 0.2, 0.52, ST);
-      drum(m, -3.05, y + 1.0, zp, 0.17, 0.42, dim(ST, 0.94));
-      matlu(m, -2.55, y + 1.0, zp, 1.15, [204, 208, 212]);
-      matlu(m, -2.1, y + 1.0, zp, 1.0, [184, 142, 72]);
-      m.lathe([[0.36, y + 1.0], [0.38, y + 1.25], [0.36, y + 1.32], [0.38, y + 1.5], [0.36, y + 1.7], [0.2, y + 1.84], [0.14, y + 1.9], [0, y + 1.91]], -1.2, zp, 14, L.flat, [40, 42, 46]);
-      drum(m, 0.2, 0, zp - 0.75, 0.29, 0.88, [58, 106, 168]);
-      m.pole([-1.2, y + 1.2, zp + 0.36], [-1.2, 0.1, zp + 0.3], 0.018, L.flat, [226, 226, 222], 4);
-    });
-  });
-
   /* what stands about in the yard */
   charpai(m, 3.0, 0.9, 0.35); // cots in the shade of the neem
   charpai(m, 6.0, 1.0, -0.9);
-  charpai(m, -17.2, 3.7, 1.2);
-  khurshi(m, -15.2, 3.4, 2.2, [226, 226, 220]);
-  clothes(m, [-20.8, -1.2], [-15.2, -0.6], 1.95, r);
   hayStack(m, 23.6, -13.6, 1.15);
   block(m, 22.2, 25, -15, -12.2);
   chhana(m, 24.6, -3.4, 0.9, Math.PI / 2);
@@ -644,6 +635,7 @@ T.vahan = (m, b, r) => {
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) m.J.push(g(i, j), g(i + 1, j), g(i + 1, j + 1), g(i, j), g(i + 1, j + 1), g(i, j + 1));
     block(m, -0.95, 0.95, -2.15, 2.15);
   });
+  chhatri(m, -1.6, 0.2, 0.05, [44, 158, 156]); // of the tractor that stands here (life.js)
   drum(m, -w + 0.9, 0, -d + 0.8, 0.29, 0.88, [70, 120, 84]);
   sack(m, -0.2, -d + 0.75, 1.1, [222, 206, 176]);
   sack(m, 0.35, -d + 0.85, 1.0, [210, 190, 160]);
@@ -873,7 +865,7 @@ export function buildSides(scene, V, data, roads) {
     N = [],
     UV = [],
     I = [];
-  for (const p of data.mesh || [])
+  for (const [p, plain] of [...(data.mesh || []).map(v => [v, 0]), ...(data.nets || []).map(v => [v, 1])])
     for (let i = 0, u = 0; i < p.length; i++) {
       const [x, y] = p[i],
         h = H(x, y),
@@ -881,9 +873,13 @@ export function buildSides(scene, V, data, roads) {
         m = V.get(x, y),
         a = e ? Math.atan2(e[1] - y, e[0] - x) : 0;
       m.at(x, h, -y, a);
-      m.box(-0.055, 0.055, -0.1, 1.45, -0.055, 0.055, L.concrete, [236, 230, 222], { ao0: 0.7, skip: 'u' });
-      m.box(-0.06, 0.06, 1.45, 1.66, -0.06, 0.06, L.flat, [186, 62, 48]);
-      m.fine(() => m.pole([0, 1.6, 0], [0, 2.0, 0.22], 0.018, L.flat, [96, 60, 50], 4));
+      if (plain) {
+        if (e || Math.hypot(x - p[0][0], y - p[0][1]) > 0.1) m.box(-0.075, 0.075, -0.1, 1.72, -0.075, 0.075, L.concrete, [226, 222, 214], { ao0: 0.7, skip: 'u' });
+      } else {
+        m.box(-0.055, 0.055, -0.1, 1.45, -0.055, 0.055, L.concrete, [236, 230, 222], { ao0: 0.7, skip: 'u' });
+        m.box(-0.06, 0.06, 1.45, 1.66, -0.06, 0.06, L.flat, [186, 62, 48]);
+        m.fine(() => m.pole([0, 1.6, 0], [0, 2.0, 0.22], 0.018, L.flat, [96, 60, 50], 4));
+      }
       if (!e) continue;
       const l = Math.hypot(e[0] - x, e[1] - y),
         g = H(...e),
@@ -895,7 +891,7 @@ export function buildSides(scene, V, data, roads) {
         UV.push(u + l * w, t * 1.42);
       }
       I.push(k, k + 1, k + 2, k, k + 2, k + 3);
-      m.fine(() => {
+      if (!plain) m.fine(() => {
         for (const [y0, z] of [[1.72, 0.09], [1.98, 0.2]]) m.pole([0, y0, z], [l, y0 + g - h, z], 0.006, L.flat, [120, 112, 106], 3);
       });
       u += l;

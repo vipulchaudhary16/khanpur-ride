@@ -28,9 +28,14 @@ const NAMES = [
   'flat',
   'glass',
   'lamp',
+  // drawn in the shader, in metres, with the colour given: patterned wall tiles, flowered tiles, stone slabs, painted diamonds
+  'bhat',
+  'phul',
+  'aras',
+  'hira',
 ];
 export const L = Object.fromEntries(NAMES.map((n, i) => [n, i]));
-const SC = [2.8, 2.6, 2.4, 1.6, 1.9, 2.6, 2.7, 2.2, 1.8, 1.6, 1.5, 2.4, 1.8, 3, 3, 3, 3.2, 2.8, 2.2, 2.2, 1.2, 1.6, 2.4, 1.9, 1, 1, 1];
+const SC = [2.8, 2.6, 2.4, 1.6, 1.9, 2.6, 2.7, 2.2, 1.8, 1.6, 1.5, 2.4, 1.8, 3, 3, 3, 3.2, 2.8, 2.2, 2.2, 1.2, 1.6, 2.4, 1.9, 1, 1, 1, 1, 1, 1, 1];
 export const GAIN = NAMES.slice(0, 24).map(n => (['plaster', 'planks', 'shutter', 'metal'].includes(n) ? 1.98 : n === 'oldplaster' ? 1.75 : 1));
 const hex = h => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 export const rng = s => () => {
@@ -272,7 +277,13 @@ export function archMaterial() {
       bias: 1,
       vpars: 'attribute vec4 aC; attribute vec2 aL; varying vec4 vC; varying vec2 vL2; varying vec2 vU;',
       vbegin: 'vC=vec4(pow(aC.rgb,vec3(2.2)),aC.a); vL2=aL; vU=uv;',
-      fpars: `precision highp sampler2DArray; uniform sampler2DArray tSurf,tSurfN; uniform sampler2D uNoise; uniform float uGain[24]; uniform vec3 uSkyUp; varying vec4 vC; varying vec2 vL2; varying vec2 vU; vec3 nm_; float ly_;`,
+      fpars: `precision highp sampler2DArray; uniform sampler2DArray tSurf,tSurfN; uniform sampler2D uNoise; uniform float uGain[24]; uniform vec3 uSkyUp; varying vec4 vC; varying vec2 vL2; varying vec2 vU; vec3 nm_; float ly_;
+      // k = which pattern, f = how much of it one pixel covers: far away only the mean colour is left
+      vec3 bhat_(float k,vec3 c,vec2 f){
+        if(k<27.5){ vec2 p=fract(vU/.2)-.5,a=abs(p); float w=max(f.x,f.y)/.2,r=length(p),d=min(min(abs(a.x+a.y-.5)*.72,abs(r-.27)),abs(length(a-.5)-.2)); if(r<.2) d=min(d,min(a.x,a.y)); float g=1.-smoothstep(.035,.05+w,d); g=mix(g,.36,smoothstep(.2,.7,w)); vec2 q=abs(fract(vU/.4)-.5); return mix(mix(c,vec3(.50,.43,.36),g),vec3(.16,.14,.13),(1.-smoothstep(.004,.008+w,.5-max(q.x,q.y)))*.5*(1.-smoothstep(.2,.6,w))); }
+        if(k<28.5){ vec2 q=vU/vec2(.125,.13),i=floor(q),p=fract(q)-.5; float w=max(f.x,f.y)/.12,o=mod(i.x+i.y,2.),r=length(p-vec2(0.,.08)),n=1.-smoothstep(-.02-w*.5,.02+w*.5,r-(.17+.06*cos(5.*atan(p.y-.08,p.x)))),e=1.-smoothstep(.02,.04+w,abs(p.x-.13*sin(p.y*11.))+step(-.02,p.y)); vec3 m=mix(c,o>.5?vec3(.50,.10,.03):vec3(.09,.16,.07),n*.85); m=mix(m,vec3(.10,.16,.07),e*.7); m=mix(m,c*vec3(.80,.76,.70),smoothstep(.3,.9,w)); vec2 j=abs(fract(vU/vec2(.25,.39))-.5); return m*(1.-.18*(1.-smoothstep(.004,.01+w,.5-max(j.x,j.y)))*(1.-smoothstep(.3,.8,w))); }
+        if(k<29.5){ vec2 q=vU/vec2(.6,.3); float ro=floor(q.y); q.x+=.5*mod(ro,2.)+.17*sin(ro*5.1); vec2 i=floor(q),p=fract(q); float h=fract(sin(dot(mod(i,97.),vec2(12.99,78.23)))*437.58),a=h>.5?1.:-1.; vec4 v=texture2D(uNoise,vec2(vU.x*.55+vU.y*.9*a,vU.y*.5-vU.x*.25*a)*.62+h*7.); float s=smoothstep(.42,.60,v.r)*.6+smoothstep(.52,.60,v.g)*.5; vec2 e=min(p,1.-p)*vec2(.6,.3); float w=max(f.x,f.y); return c*(.84+.26*h)*(1.-.46*s*vec3(.92,1.,1.05))*(1.-.40*(1.-smoothstep(.002,.005+w,min(e.x,e.y)))*(1.-smoothstep(.03,.12,w))); }
+        float w=f.x+f.y,d=abs(vU.x)+abs(fract(vU.y)-.5)*2.,g=max(1.-smoothstep(.03,.05+w,abs(d-.86)),1.-smoothstep(.025,.05+w,abs(d-.42))); return mix(c,vec3(.52,.24,.13),mix(g,.2,smoothstep(.3,1.,w))*.75); }`,
       fmap: `ly_=floor(vL2.x+.5); float l3=min(ly_,23.); vec3 q3=vec3(vU.x,-vU.y,l3); vec4 t_=texture(tSurf,q3),q_=texture(tSurfN,q3); nm_=vec3(q_.rg*2.-1.,1.); vec3 alb=ly_>23.5?vC.rgb:t_.rgb*uGain[int(l3)]*vC.rgb; if(ly_>23.5) nm_=vec3(0.,0.,1.);
       float ns=texture2D(uNoise,vec2(vW.x+vW.y*.6,vW.z-vW.y*.4)*.085).r,n2=texture2D(uNoise,vec2(vW.x-vW.z,vW.y*.35)*.21).g; if(ly_<24.5){ alb*=.86+.26*ns; alb*=1.-.16*smoothstep(.45,.85,n2);
       float ft=smoothstep(.9,0.,vL2.y+(ns-.5)*.8); alb=mix(alb,vec3(.40,.285,.18)*(.65+.6*n2),ft*.45);
@@ -286,9 +297,9 @@ export function archMaterial() {
       if(ly_<1.5&&wa>.5&&vL2.y<8.){ float g=s3.r*.62+texture2D(uNoise,aw*.61).a*.38+.20*smoothstep(1.3,.0,vL2.y)-.05+.30*(s4.g-.5); float of=smoothstep(.785,.793,g),rm=smoothstep(.755,.785,g)*(1.-of); vec3 bu=vec3(aw/1.35,4.); vec3 br=texture(tSurf,bu).rgb*vec3(.82,.80,.80); alb=mix(alb*(1.-.32*rm),br*(.75+.4*n2),of); nm_=mix(nm_,vec3(texture(tSurfN,bu).rg*2.-1.,1.),of); }
       if(ly_>6.5&&ly_<8.5) alb=mix(alb,vec3(.23,.105,.05)*(.6+.8*n2),smoothstep(.56,.74,s1.r*.5+s3.b*.5)*.6); // rust on tin
       alb*=1.-(1.-wa)*.22*smoothstep(.45,.75,s3.b); }
-      if(ly_>24.5&&ly_<25.5) alb=vec3(.016,.020,.024); diffuseColor.rgb=alb;`,
+      if(ly_>24.5&&ly_<25.5) alb=vec3(.016,.020,.024); vec2 fu_=fwidth(vU); if(ly_>26.5) alb=bhat_(ly_,vC.rgb,fu_)*(.86+.24*ns)*(1.-.12*n2); diffuseColor.rgb=alb;`,
       fnormal: 'normal=bump(normal,-vViewPosition,vU,vec3(nm_.xy*.9,1.));',
-      femit: 'if(ly_>25.5) totalEmissiveRadiance+=vC.rgb*(.08+uDusk*5.); else if(ly_>24.5) totalEmissiveRadiance+=vec3(1.,.50,.17)*uDusk*vC.r*.55;',
+      femit: 'if(ly_>25.5&&ly_<26.5) totalEmissiveRadiance+=vC.rgb*(.08+uDusk*5.); else if(ly_>24.5&&ly_<25.5) totalEmissiveRadiance+=vec3(1.,.50,.17)*uDusk*vC.r*.55;',
       flight: 'reflectedLight.indirectDiffuse*=vC.a; reflectedLight.directDiffuse*=mix(1.,vC.a,.3);',
       fend: 'if(ly_>24.5&&ly_<25.5){ vec3 V=normalize(vW-cameraPosition),Nw=inverseTransformDirection(normal,viewMatrix),R=reflect(V,Nw); float fr=.05+.6*pow(1.-max(dot(-V,Nw),0.),3.); gl_FragColor.rgb+=mix(hazeCol(R),uSkyUp,clamp(R.y*1.6,0.,1.))*fr*.7; }',
     },
@@ -3171,7 +3182,11 @@ T.parlour = (m, b, r, S) => {
   });
   const zz = d + 0.7,
     y = 2.75;
-  for (const s of [-1, 1]) m.pole([s * (w + 0.1), 0, zz], [s * (w + 0.1), y + 1.6, zz], 0.055, L.flat, I, 6);
+  for (const s of [-1, 1]) {
+    m.pole([s * (w + 0.1), 0, zz], [s * (w + 0.1), y + 1.6, zz], 0.055, L.flat, I, 6);
+    m.box(s * (w + 0.1) - 0.09, s * (w + 0.1) + 0.09, 0, y, zz - 0.26, zz - 0.08, L.plaster, [226, 190, 178], { ao0: 0.7, skip: 'tu' });
+    stop(m, s * (w + 0.1) - 0.12, s * (w + 0.1) + 0.12, zz - 0.28, zz + 0.08, { thin: 1 });
+  }
   m.box(-w - 0.1, w + 0.1, y, y + 1.3, zz - 0.02, zz + 0.05, L.flat, [226, 236, 240]);
   S('dukan', 0, y + 0.65, zz + 0.07, b.w * 0.98, b.w * 0.98 * 0.1875 * 1.25, m);
   m.quad([-w - 0.1, y, zz], [w + 0.1, y, zz], [w + 0.1, h, z], [-w - 0.1, h, z], L.tin, [190, 200, 206], 1);
@@ -3207,8 +3222,39 @@ T.shelter = (m, b, r) => {
   m.quad([w * 0.35, h + 0.55, d - 0.18], [w * 0.6, h + 0.55, d - 0.18], [w * 0.6, h + 1.15, d - 0.18], [w * 0.35, h + 1.15, d - 0.18], L.flat, [226, 232, 238]);
   m.box(-w + 0.4, w * 0.25, 0.3, 0.75, -d + 0.25, -d + 0.75, L.concrete, [200, 184, 150]);
   // bench under the tree
-  m.box(w + 0.6, w + 2.6, 0.62, 0.68, d + 0.9, d + 1.3, L.planks, [206, 176, 132]);
-  for (const x of [w + 0.7, w + 2.5]) for (const z of [d + 0.95, d + 1.25]) m.pole([x, 0, z], [x, 0.62, z], 0.02, L.flat, [150, 74, 50], 4);
+  m.sub(1.3, 0, d + 4.3, -0.35, () => {
+    m.box(-1.0, 1.0, 0.58, 0.63, -0.2, 0.2, L.planks, [206, 176, 132]);
+    for (const x of [-0.92, 0.92]) for (const z of [-0.16, 0.16]) m.pole([x, 0, z], [x, 0.58, z], 0.02, L.flat, [150, 74, 50], 4);
+    for (const x of [-0.92, 0.92]) m.pole([x, 0.2, -0.16], [x, 0.2, 0.16], 0.016, L.flat, [150, 74, 50], 4);
+    stop(m, -1.05, 1.05, -0.25, 0.25, { thin: 1 });
+  });
+  // young tree in a fence of thorns, a table with water pots, a crate, iron rail towards the shop
+  m.sub(w + 0.05, 0, d + 1.9, 0, () => {
+    m.lathe([[0.3, 0], [0.33, 0.5], [0.3, 1.0], [0.24, 1.25]], 0, 0, 9, L.hay, [128, 104, 84], { ribs: [9, 0.12] });
+    m.fine(() => {
+      for (let i = 0; i < 26; i++) {
+        const a = r() * 6.28,
+          y = 0.1 + r() * 1.1;
+        m.pole([Math.cos(a) * 0.3, y, Math.sin(a) * 0.3], [Math.cos(a + 0.5) * 0.42, y + (r() - 0.3) * 0.5, Math.sin(a + 0.5) * 0.42], 0.008, L.flat, [128, 104, 84], 3);
+      }
+    });
+    m.pole([0, 0.6, 0], [0.05, 1.9, 0.03], 0.02, L.flat, [110, 88, 68], 4);
+    for (let i = 0; i < 14; i++) {
+      const a = r() * 6.28,
+        y = 1.45 + r() * 0.6,
+        q = 0.1 + r() * 0.2;
+      m.tri([0.04, y, 0.02], [Math.cos(a) * q, y + 0.12, Math.sin(a) * q], [Math.cos(a + 0.7) * q, y + 0.02, Math.sin(a + 0.7) * q], L.flat, [96, 128, 58]);
+      m.tri([0.04, y, 0.02], [Math.cos(a + 0.7) * q, y + 0.02, Math.sin(a + 0.7) * q], [Math.cos(a) * q, y + 0.12, Math.sin(a) * q], L.flat, [82, 112, 50]);
+    }
+  });
+  m.fine(() => {
+    m.box(w * 0.42, w * 0.62, 0.98, 1.02, d + 0.1, d + 0.5, L.planks, [128, 84, 62]);
+    for (const x of [w * 0.44, w * 0.6]) for (const z of [d + 0.14, d + 0.46]) m.pole([x, 0, z], [x, 0.98, z], 0.02, L.flat, [112, 72, 54], 4);
+    for (const x of [w * 0.47, w * 0.57]) m.lathe([[0.07, 1.02], [0.13, 1.1], [0.13, 1.2], [0.07, 1.27], [0.09, 1.3]], x, d + 0.3, 10, L.flat, [186, 96, 62]);
+    m.box(-w * 0.62, -w * 0.5, 0, 0.32, d + 0.15, d + 0.5, L.flat, [190, 44, 40]);
+    m.pole([-w - 0.75, 0.95, d - 0.1], [-w + 0.1, 0.85, d - 0.1], 0.045, L.flat, [150, 92, 70], 6);
+    m.pole([-w - 0.7, 0, d - 0.1], [-w - 0.7, 0.95, d - 0.1], 0.04, L.flat, [150, 92, 70], 6);
+  });
 };
 T.barn = (m, b, r, S, F, G) => {
   // big tin-roofed cattle shed on steel posts

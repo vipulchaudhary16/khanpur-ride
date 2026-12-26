@@ -12,7 +12,7 @@ export const SEAT = { scooter: [0, 0.4, -0.7], bullet: [0, 0.42, -0.74], tractor
 // where people wait for a lift: road, a point near it, side of the road (1 = left when going along it)
 const WAIT = [
   ['main', 318, 1130, 1],
-  ['main', 291, 352, -1],
+  ['main', 291, 358, -1],
   ['app', 118, 262, 1],
   ['bazaar', -92, 96, 1],
   ['bazaar', -78, 4, -1],

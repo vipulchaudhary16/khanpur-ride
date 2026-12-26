@@ -103,6 +103,6 @@ Copy everything inside `site/` to the web folder. Turn on HTTPS, and gzip for `.
 - **Full screen on a phone:** open the site, then choose "Add to Home Screen" in the browser menu.
 - **The game is kept on the phone only.** Safari on iPhone deletes it when the site is not opened for 7 days (not from the Home Screen), so use "Send my game to myself" in the account book as a backup.
 - **What is real:** the highway, the village road, the Tharad–Nagla road, both canals, the expressway and the talav's shape. Lanes, landmarks and the main street are placed by eye from photos and street views. So are the sandy road, its farms, "My house" and the yards of the Shiv and Naklang temples. Most other houses, the fields and trees, the insides of the temples and the tank's stair are guesses. "Your home" in the game is made up. The page says so under settings.
-- **"My house":** the map shows a house marked મારું ઘર at its real place, drawn by eye from street views. To take it out, or to rename it, see `CLAUDE.md`.
+- **"My house":** the map shows a house marked મારું ઘર at its real place, drawn by eye from the owner's photos and street views. To take it out, or to rename it, see `CLAUDE.md`.
 - **Picture label:** most pictures (not the WhatsApp picture, ground, map or signboards) carry Content Credentials, a hidden label (about 6 KB each) saying Claude provided the file. Visitors don't see it, but some apps can read it.
 - **Credits:** keep the credits text in the settings screen. The licences of the road data and of OpenStreetMap ask for it.

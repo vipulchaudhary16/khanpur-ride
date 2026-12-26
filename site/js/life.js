@@ -292,7 +292,7 @@ const tint = (k, i) => {
 };
 
 // half the width and half the length that a parked vehicle, a person and an animal take
-const ROOM = { bike: [0.36, 1.02], scooter: [0.34, 0.92], car: [0.86, 2.05], jeep: [0.92, 2.05], tractor: [1.0, 1.75] },
+const ROOM = { bike: [0.36, 1.02], scooter: [0.34, 0.92], car: [0.86, 2.05], jeep: [0.92, 2.05], tractor: [1.0, 1.75], trolley: [1.0, 1.9] },
   SIZE = { man: [0.27, 0.24], dada: [0.27, 0.24], woman: [0.27, 0.26], kid: [0.2, 0.2], dog: [0.16, 0.42], goat: [0.18, 0.44], cow: [0.36, 1.08], buffalo: [0.42, 1.2], mor: [0.2, 0.45] },
   d0_ = (a, e) => Math.abs(a.x - e.x) + Math.abs(a.y - e.y);
 export class Life {
@@ -338,7 +338,7 @@ export class Life {
       this.put(i % 3 ? 'dada' : 'man', bx + Math.sin(a) * 2.95, by - Math.cos(a) * 2.95, a, 'sit', { up: 0 });
     }
     for (const [i, s] of bl('parlour').entries()) {
-      const [x, y] = loc(s, rnd(-1.6, 1.6), s.d / 2 + 1.1);
+      const [x, y] = loc(s, rnd(-1.2, 1.2), s.d / 2 - 0.5);
       this.put(pick(['man', 'man', 'dada', 'woman']), x, y, s.r + Math.PI + rnd(-0.5, 0.5), 'stand');
       if (i % 2) {
         const [X, Y] = loc(s, rnd(-1.8, 1.8), s.d / 2 + 2.1);
@@ -405,11 +405,12 @@ export class Life {
     const bs = bl('shelter')[0];
     if (bs) {
       for (let i = 0; i < 3; i++) {
-        const [x, y] = loc(bs, -3.2 + i * 1.3, -bs.d / 2 + 0.75);
+        const [x, y] = loc(bs, -2.9 + i * 1.2, -bs.d / 2 + 0.75);
         this.put(i === 1 ? 'dada' : 'man', x, y, bs.r, 'sit', { up: 0.32 });
       }
-      const [x, y] = loc(bs, 2, bs.d / 2 + 1.4);
+      const [x, y] = loc(bs, -0.6, bs.d / 2 + 1.6);
       this.put('woman', x, y, bs.r, 'stand');
+      this.put('dada', ...loc(bs, 0.95, bs.d / 2 + 4.2), bs.r - 0.35, 'sit', { up: 0.2 }); // on the bench under the tree
     }
     data.b
       .filter(b => (b.t === 'pucca' || b.t === 'tiled') && b.s % 6 === 0)
@@ -550,15 +551,23 @@ export class Life {
     if (hs) {
       // at the house, x to the east and z towards the road
       const at = (k, x, z, a, clip, up = 0) => this.put(k, ...loc(hs, x, z), hs.r + a, clip, { up });
-      park('scooter', ...loc(hs, -19.6, 0.4), hs.r + 1.9, 0);
-      park('bike', ...loc(hs, -13.4, 12.4), hs.r + 1.2, 2);
       at('dada', -13.5, -5.55, 0.1, 'sit', 0.34); // on the cot in the verandah
-      at('woman', -9.4, -3.0, Math.PI, 'stand', 0.32); // by the pots
+      at('woman', -9.6, -2.9, Math.PI, 'stand', 0.05); // by the pots
       at('woman', 3.15, 1.2, 0.5, 'sit', -0.04);
       at('man', 6.7, 9.6, -2.3, 'stand'); // gives fodder at the round trough
       at('kid', -5.4, 3.0, 1.1, 'stand');
-      this.runner('kid', ...loc(hs, -20, 5), 2.6, 0);
-      at('dog', -23.5, 9.5, 0.6, 'stand');
+      const yd = bl('vado')[0]; // the yard by the road, in the axes of vado.js
+      if (yd) {
+        const y = (x, z) => loc(yd, x, z);
+        park('scooter', ...y(-14.3, -9.3), yd.r + 3.25, 0);
+        park('bike', ...y(-13.0, -9.1), yd.r + 3.3, 2);
+        park('tractor', ...y(-17.9, -5.4), yd.r + 0.06, 0); // under the neems, its cloth roof is in vado.js
+        park('jeep', ...y(-43.4, -9.6), yd.r + 1.9, 0);
+        park('trolley', ...y(-44.0, -13.6), yd.r + 1.75, 0);
+        this.runner('kid', ...y(-19.4, -13.4), 1.7, 0);
+        this.put('dog', ...y(-19.4, -2.7), yd.r + 0.6, 'stand');
+        this.put('dada', ...y(-6.2, -8.15), yd.r, 'sit', { up: 0.3 }); // on the cot in the verandah of the tiled house
+      }
       const vn = bl('vahan')[0],
         pd = bl('padoshi')[0];
       if (vn) park('tractor', ...loc(vn, -1.6, 0.2), vn.r + 0.05, 0);

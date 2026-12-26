@@ -295,7 +295,9 @@ M *= (1 - 0.5 * cv2.GaussianBlur(sh, (0, 0), 1.0).astype(np.float32) / 255)[...,
 M8 = (np.clip(M, 0, 1) * 255).astype(np.uint8)
 B2 = []
 # roofs of the house: middle, size and colour, as in T.home
-HOME = [(-16.8, -7.2, 11.6, 6.6, (164, 158, 146)), (-6.6, -2.6, 14.6, 4.4, (176, 172, 160)), (-5.2, -7.4, 7.6, 7.0, (206, 204, 196)), (5.8, -7.4, 12.4, 6.4, (224, 196, 104)), (16.8, -5.4, 10, 12.6, (188, 192, 192)), (15, 6.2, 12.6, 5.6, (150, 140, 128)), (-10.7, 7.6, 8.0, 5.4, (170, 86, 64), -0.183), (-2.7, 11.0, 8.0, 9.6, (160, 158, 152), -0.183)]
+HOME = [(-16.8, -7.2, 11.6, 6.6, (164, 158, 146)), (-6.6, -2.6, 14.6, 4.4, (176, 172, 160)), (-5.2, -7.4, 7.6, 7.0, (206, 204, 196)), (5.8, -7.4, 12.4, 6.4, (224, 196, 104)), (16.8, -5.4, 10, 12.6, (188, 192, 192)), (15, 6.2, 12.6, 5.6, (150, 140, 128))]
+# and round the old house by the road, as in vado.js: striped paving, marble court, red tiles, grey sheets
+VADO = [(-14.3, -5.7, 4.6, 11.2, (206, 176, 170)), (-8.0, -3.5, 7.8, 6.8, (214, 212, 206)), (-8.05, -9.1, 8.4, 5.2, (170, 86, 64)), (0.4, -3.8, 8.6, 7.8, (168, 164, 156))]
 GHAR = [(-3.9, -4.8, 9.6, 7.0, (164, 96, 66)), (6.0, -3.4, 5.4, 9.8, (150, 148, 142))]  # and of the house of the game
 for b in L['B']:
     if b['t'] == 'school':
@@ -305,9 +307,9 @@ for b in L['B']:
         for lx, lz, w_, d_ in ((-8, 1.5, 18, 9), (-6, -b['d'] / 2 + 5.2, 18, 8)):  # its two blocks
             B2.append({**b, 'x': b['x'] + c_ * lx + s_ * lz, 'y': b['y'] + s_ * lx - c_ * lz, 'w': w_, 'd': d_})
         continue
-    if b['t'] in ('home', 'khetar', 'ghar'):  # the roofs one by one; the banks of the pond are painted below
+    if b['t'] in ('home', 'vado', 'khetar', 'ghar'):  # the roofs one by one; the banks of the pond are painted below
         c_, s_ = math.cos(b['r']), math.sin(b['r'])
-        for lx, lz, w_, d_, q, *a_ in dict(home=HOME, ghar=GHAR).get(b['t'], []):
+        for lx, lz, w_, d_, q, *a_ in dict(home=HOME, vado=VADO, ghar=GHAR).get(b['t'], []):
             B2.append({**b, 'x': b['x'] + c_ * lx + s_ * lz, 'y': b['y'] + s_ * lx - c_ * lz, 'w': w_, 'd': d_, 'rc': q, 'r': b['r'] + sum(a_)})
         continue
     B2.append(b)
