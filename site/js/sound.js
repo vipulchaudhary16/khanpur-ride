@@ -4,6 +4,7 @@ export class Sound {
   constructor() {
     this.on = true;
     this.vol = 1;
+    this.low = 1; // everything else goes quieter while somebody talks
     this.t = 0;
   }
   start() {
@@ -23,6 +24,9 @@ export class Sound {
     k.threshold.value = -16;
     this.out.connect(k);
     k.connect(c.destination);
+    this.mouth = c.createGain();
+    this.mouth.gain.value = this.on ? 1.5 * this.vol : 0;
+    this.mouth.connect(k);
     const S = c.sampleRate,
       nb = c.createBuffer(1, S * 3, S),
       d = nb.getChannelData(0);
@@ -508,15 +512,23 @@ export class Sound {
     g.gain.setValueAtTime(1, t + 0.32);
     g.gain.linearRampToValueAtTime(0, t + 0.4);
   }
+  duck(v) {
+    this.low = v;
+    if (this.c && this.on) this.set(this.out.gain, 0.9 * this.vol * v, 0.12);
+  }
   mute(on) {
     // off: fades out, then stops the sound engine completely
     this.on = on;
     clearTimeout(this.off);
     if (on) {
       if (this.want) this.start();
-      if (this.c) this.set(this.out.gain, 0.9 * this.vol, 0.05);
+      if (this.c) {
+        this.set(this.out.gain, 0.9 * this.vol * this.low, 0.05);
+        this.set(this.mouth.gain, 1.5 * this.vol, 0.05);
+      }
     } else if (this.c) {
       this.set(this.out.gain, 0, 0.03);
+      this.set(this.mouth.gain, 0, 0.03);
       this.off = setTimeout(() => this.c.suspend(), 250);
     }
   }

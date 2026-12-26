@@ -4,6 +4,7 @@ import { buildVillage, archMaterial, Mesher, L } from './build.js';
 import { HG, Roads, buildLand, buildRoads, buildWater, buildCrops, buildPlants, buildPoles, buildGlow } from './world.js';
 import { Life } from './life.js';
 import { Rider, Solids, SPEC } from './ride.js';
+import { Talk } from './talk.js';
 import { Foot } from './foot.js';
 import { Sound } from './sound.js';
 import { ORDER, LEVELS, probe, choose, Wide, Mirror, Post, room, stones } from './look.js';
@@ -201,7 +202,8 @@ async function boot() {
     scale: 1,
     LV,
   };
-  W.foot = new Foot(scene, { homes: village.b, ride, life, roads, solids, sound, places: W.places, feet: V.feet, crowd: models.crowd, stopFor, say });
+  W.talk = new Talk(sound, ride, say);
+  W.foot = new Foot(scene, { talk: W.talk, homes: village.b, ride, life, roads, solids, sound, places: W.places, feet: V.feet, crowd: models.crowd, stopFor, say });
   W.foot.changed = shown;
   ride.tread = (w, v) => (W.play || W.still) && sound.tread(w, v);
   // the bell that rings by itself at Goga Maharaj's temple swings too
@@ -594,6 +596,7 @@ function loop(t) {
   draw();
   hud(dt);
   W.sound.update(W.ride, W.life, U.uDusk.value, W.places, W.play);
+  W.talk.update();
   ft += (raw * 1000 - ft) * 0.06;
   if (++fc % 50 === 0 && fc > 140) tune();
   if (!LV.seen) {
@@ -774,6 +777,7 @@ function autoTo(ids, text) {
   const A = ids.filter(i => W.places[i]).map(i => ({ ...stopFor(W.places[i]), wait: 5.5, look: lookAt(i) }));
   W.ride.goTo(A, () => {
     setAuto(false);
+    if (ids === TOUR) W.talk.tell(['end']);
     if (ids === TOUR || performance.now() - (W.foot.dropped || -1e9) > 9000) say(ids === TOUR ? 'Tour finished' : 'We are here', 'Take over, or pick a place on the map');
   });
   W.ride.auto.at = t => {
@@ -878,9 +882,13 @@ function start(auto) {
   W.ride.camInit = false;
   document.body.classList.add('play');
   $('intro').classList.add('gone');
+  const guided = W.talk.start(auto, touch, !store.get('told', false));
+  if (guided && !auto) store.set('told', true);
   auto
     ? autoTo(TOUR, ['ખાનપુર તરફ', 'Riding towards Khanpur'])
-    : say('ખાનપુર તરફ', touch ? 'Slide the handlebar to steer, press the tall pedal to go. Drag the picture to look around' : 'Arrow keys to ride. Swipe on the touchpad, or drag, to look around', 6);
+    : guided
+    ? 0
+    : say('ખાનપુર તરફ', touch ? 'Right pedal to go, left pedal to brake. Slide the handlebar between them to steer' : 'Arrow keys to ride. Swipe on the touchpad, or drag, to look around', 6);
 }
 let hudT = 0,
   seen = '';
@@ -909,6 +917,7 @@ function hud(dt) {
   const name = p ? [p.gu, p.en] : r.road && r.road.gu ? [r.road.gu, r.road.en] : r.road ? ['ખાનપુર ગામ', 'Village lane'] : ['ખેતર', 'In the fields'];
   if (name[0] !== seen) {
     seen = name[0];
+    if (p || r.road) W.talk.near(p ? p.id : 'r_' + r.road.id);
     $('gu').textContent = name[0];
     $('en').textContent = name[1];
   }
@@ -1329,6 +1338,21 @@ function ui() {
     W.clock = e.target.checked;
     if (W.clock) now(false);
   };
+  // the guide: on or off, and once more from the start. Hidden until there are recordings
+  W.talk.on = $('guide').checked = store.get('guide', true);
+  $('guide').onchange = e => {
+    W.talk.on = e.target.checked;
+    store.set('guide', W.talk.on);
+    if (!W.talk.on) W.talk.stop();
+  };
+  $('tell').onclick = () => {
+    sheet(null);
+    if (!W.talk.on) $('guide').click();
+    if (!W.sound.on) $('mute').click();
+    if (W.play) W.talk.start(false, touch, 1);
+    else store.set('told', false);
+  };
+  W.talk.ready.then(() => ($('talkS').hidden = !W.talk.list.guide));
   $('vol').value = W.sound.vol = store.get('vol', 1);
   $('vol').oninput = e => {
     W.sound.vol = +e.target.value;
@@ -1402,6 +1426,8 @@ function ui() {
     pad.setPointerCapture(id);
     const b = pad.getBoundingClientRect();
     ox = b.left + b.width / 2;
+    // steering starts mostly from where the thumb lands, so it need not hit the middle
+    if (W.ride.mode !== 'walk') ox += (e.clientX - ox) * 0.6;
     oy = b.top + b.height / 2;
     mv(e);
   };

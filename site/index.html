@@ -515,6 +515,15 @@
           opacity: 1;
         }
       }
+      /* the guide points at a button */
+      .hint {
+        animation: hint 0.9s ease-in-out infinite alternate;
+      }
+      @keyframes hint {
+        to {
+          filter: drop-shadow(0 0 10px #ffb31a) brightness(1.35);
+        }
+      }
       #where {
         top: 13px;
         left: 14px;
@@ -599,11 +608,13 @@
       }
 
       /* the handlebar, or the tractor's steering wheel, turns with your thumb */
+      /* brake under the left thumb, go under the right one, steering between them */
       #pad {
-        left: 12px;
-        bottom: 20px;
-        width: min(188px, 47vw);
+        left: calc(50% + 3px);
+        bottom: 18px;
+        width: min(188px, 100vw - 190px);
         height: 112px;
+        transform: translateX(-50%);
         touch-action: none;
         cursor: ew-resize;
       }
@@ -627,7 +638,7 @@
       [data-mode="tractor"] #pad {
         width: 138px;
         height: 138px;
-        left: 20px;
+        bottom: 14px;
       }
       [data-mode="tractor"] #pad .wheel {
         display: block;
@@ -635,6 +646,7 @@
       }
       [data-mode="walk"] #pad {
         left: 18px;
+        transform: none;
         width: 128px;
         height: 128px;
         border-radius: 50%;
@@ -665,19 +677,24 @@
       }
       #horn {
         left: 116px;
-        bottom: 150px;
+        bottom: 162px;
         color: #fff;
         background: radial-gradient(circle at 38% 28%, #ff7a5c, #b8301a 60%, #7d1c0d);
       }
 
       /* rubber pedals in a metal frame */
       #ped {
-        right: 14px;
-        bottom: 20px;
+        left: 12px;
+        right: 12px;
+        bottom: 18px;
         display: flex;
         align-items: flex-end;
-        gap: 10px;
+        justify-content: space-between;
         perspective: 340px;
+        pointer-events: none !important;
+      }
+      .play #ped button {
+        pointer-events: auto;
       }
       [data-mode="walk"] #ped,
       [data-mode="walk"] #speed,
@@ -701,7 +718,7 @@
         height: 118px;
       }
       #brk {
-        width: 84px;
+        width: 80px;
         height: 80px;
       }
       #ped .dn {
@@ -715,8 +732,8 @@
 
       /* the speedometer of the Bullet */
       #speed {
-        left: 12px;
-        bottom: 134px;
+        left: 10px;
+        bottom: 112px;
         width: 98px;
         height: 98px;
         pointer-events: none !important;
@@ -726,12 +743,6 @@
         width: 100%;
         height: 100%;
         display: block;
-      }
-      [data-mode="tractor"] #speed {
-        bottom: 164px;
-      }
-      [data-mode="tractor"] #horn {
-        bottom: 182px;
       }
       #needle {
         transform: rotate(-130deg);
@@ -854,36 +865,56 @@
         }
       }
       @media (min-width: 700px) and (min-height: 561px) {
-        #speed,
-        [data-mode="tractor"] #speed {
-          left: 214px;
+        #pad,
+        [data-mode="tractor"] #pad {
+          left: 112px;
+          transform: none;
+        }
+        [data-mode="walk"] #pad {
+          left: 18px;
+        }
+        #speed {
+          left: 314px;
           bottom: 16px;
           width: 132px;
           height: 132px;
         }
-        #horn,
-        [data-mode="tractor"] #horn {
-          left: 20px;
-          bottom: 146px;
+        [data-mode="tractor"] #speed {
+          left: 264px;
         }
-        [data-mode="tractor"] #horn {
-          bottom: 172px;
+        #horn {
+          left: 29px;
+          bottom: 112px;
         }
       }
       @media (max-width: 379px) {
         #gas {
-          width: 62px;
+          width: 64px;
         }
         #brk {
-          width: 72px;
-          height: 72px;
+          width: 70px;
+          height: 74px;
         }
         #ped {
-          right: 10px;
-          gap: 8px;
+          left: 8px;
+          right: 8px;
         }
         #pad {
+          width: min(188px, 100vw - 162px);
+        }
+        [data-mode="tractor"] #pad {
+          width: 124px;
+          height: 124px;
+        }
+        #speed {
           left: 8px;
+          bottom: 102px;
+          width: 90px;
+          height: 90px;
+        }
+        #horn {
+          left: 104px;
+          bottom: 154px;
         }
       }
       @media (max-height: 560px) and (max-aspect-ratio: 1/1) {
@@ -925,15 +956,20 @@
           top: 74px;
           right: 76px;
         }
-        #pad {
+        #pad,
+        [data-mode="tractor"] #pad {
+          left: 100px;
           bottom: 10px;
           height: 100px;
+          width: 180px;
+          transform: none;
         }
         [data-mode="tractor"] #pad {
           width: 118px;
           height: 118px;
         }
         [data-mode="walk"] #pad {
+          left: 18px;
           width: 112px;
           height: 112px;
         }
@@ -944,25 +980,23 @@
           height: 100px;
         }
         #brk {
-          height: 70px;
+          height: 74px;
         }
         #msg {
           top: 74px;
         }
-        #speed,
-        [data-mode="tractor"] #speed {
-          left: 208px;
+        #speed {
+          left: 290px;
           bottom: 8px;
           width: 100px;
           height: 100px;
         }
-        #horn,
-        [data-mode="tractor"] #horn {
-          left: 18px;
-          bottom: 122px;
+        [data-mode="tractor"] #speed {
+          left: 230px;
         }
-        [data-mode="tractor"] #horn {
-          bottom: 138px;
+        #horn {
+          left: 29px;
+          bottom: 94px;
         }
         #acts {
           bottom: 122px;
@@ -1459,7 +1493,12 @@
         user-select: text;
         -webkit-user-select: text;
       }
-      #full {
+      #talkS:not([hidden]) {
+        display: grid;
+        gap: 14px;
+      }
+      #full,
+      .wide {
         display: flex;
         align-items: center;
         justify-content: center;
@@ -1554,6 +1593,10 @@
             <input type="range" id="vol" min="0.05" max="1" step="0.05" value="1" aria-label="Volume" />
           </div>
           <label><span>Mute all sound</span><input type="checkbox" id="snd" /></label>
+          <div id="talkS" hidden>
+            <label><span>Guide tells you about the village</span><input type="checkbox" id="guide" checked /></label>
+            <button id="tell" class="wide"><svg viewBox="0 0 24 24" data-i="sound"></svg>What can I do here?</button>
+          </div>
         </div>
         <div class="c last">
           <details>

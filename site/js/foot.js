@@ -21,12 +21,13 @@ const WAIT = [
   ['west', -420, -128, 1],
   ['main', 330, -160, 1],
 ];
-const GOALS = ['shenal', 'parlour', 'goga', 'shiv', 'school', 'dairy', 'vijay', 'bapu', 'naklang', 'panch'];
+// where they want to go: each has a recording "to_..." in site/voice
+const GOALS = ['canal', 'shenal', 'parlour', 'goga', 'sikotar', 'chowk', 'hanuman', 'shiv', 'tank', 'dairy', 'school', 'panch', 'anganwadi', 'vijay', 'sachiyar', 'naklang', 'bapu', 'pond'];
 const CYCLE = { man: 1.42, dada: 1.12, woman: 0.98 };
 
 export class Foot {
-  constructor(scene, { ride, life, roads, solids, sound, places, feet, crowd, stopFor, say, homes }) {
-    Object.assign(this, { scene, ride, life, roads, solids, sound, places, stopFor, say });
+  constructor(scene, { ride, life, roads, solids, sound, talk, places, feet, crowd, stopFor, say, homes }) {
+    Object.assign(this, { scene, ride, life, roads, solids, sound, talk, places, stopFor, say });
     ride.foot = this;
     this.crowd = Object.fromEntries(crowd.map(m => [m.name, m]));
     this.tank = feet.tank;
@@ -240,6 +241,7 @@ export class Foot {
         const a = Math.atan2(T.x - T.X, T.z - T.Z);
         r.up = { on: 'walk', to: { x: T.X + Math.sin(a) * 3.2, y: -(T.Z + Math.cos(a) * 3.2), h: T.y + T.top }, then: { on: 'roof', face: 1 } };
         this.say('ટાંકી ઉપરથી આખું ગામ', 'The whole village from the top. Drag to look around', 5);
+        this.talk.tell(['roof']);
       } else if (U.dir < 0 && U.i <= 0) {
         const a = Math.atan2(T.x - T.X, T.z - T.Z);
         r.up = { on: 'walk', to: { x: T.x + Math.sin(a) * 1.9, y: -(T.z + Math.cos(a) * 1.9), h: r.land(T.x + Math.sin(a) * 1.9, -(T.z + Math.cos(a) * 1.9)).y }, then: null };
@@ -392,6 +394,7 @@ export class Foot {
     a.rate = 1.5 / CYCLE[a.k];
     r.v = 0;
     this.say(this.board.to.gu + ' જવું છે', 'They want to go to: ' + this.board.to.en, 4);
+    this.talk.person(a, 'to_' + this.board.to.id);
   }
   boarding(dt) {
     const B = this.board,
@@ -479,6 +482,7 @@ export class Foot {
     this.gone.push(a);
     this.dropped = performance.now();
     this.changed();
+    this.talk.person(a, there ? 'thanks_' + r.who : 'walk');
     there ? this.say('આભાર! રામ રામ', 'Dropped at ' + L.to.en + '. They say thank you', 4) : this.say('ભલે, અહીંથી ચાલી જઈશ', 'They will walk from here', 3);
   }
   left() {
@@ -517,6 +521,7 @@ export class Foot {
       a.clip = call ? 'hail' : 'stand';
       a.rate = call ? 0.8 : 0.16;
       a.ry += wrap((call ? Math.atan2(r.x - a.x, a.y - r.y) : s.ry) - a.ry) * Math.min(1, dt * 4);
+      if (call && d < 24 && !r.auto && performance.now() - (a.asked || -1e9) > 25000 && this.talk.person(a, 'ask_' + r.who, 1)) a.asked = performance.now();
       if (call && d < 26 && !this.told && !r.auto) {
         this.told = 1;
         this.say('લિફ્ટ જોઈએ છે', 'Stop beside the person with a raised hand to give a lift', 4.5);
@@ -527,6 +532,7 @@ export class Foot {
       if (d < 30 && !this.lift.near) {
         this.lift.near = 1;
         this.say('અહીં ઉતારજો', 'Stop here', 3);
+        this.talk.person(this.lift.a, 'stop');
       }
       if (d < 16 && Math.abs(r.v) < 0.8) this.drop(1);
     }

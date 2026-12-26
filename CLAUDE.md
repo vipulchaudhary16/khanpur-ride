@@ -50,7 +50,8 @@ Keep the wording under settings, "What is real here, and credits", true when som
 | `site/js/foot.js` | getting down and on (`getDown`, `getOn`), bells, the tank climb (`toStair` walks there by itself, then `climb`, `aloft`, `descend`), the view from above (`topView`, `zoomTop`), lifts: where people wait (`WAIT`), where they go (`GOALS`), how they sit (`SEAT`). `acts()` lists the buttons that fit right now |
 | `site/js/pose.js` | extra poses for people: raised hand, ringing, sitting behind |
 | `site/js/ride.js` | speeds and handling of each vehicle (`SPEC`), riding, walking, collisions (`Solids`), finding the way out of a yard on foot (`toWay`), self-riding, the three cameras, looking around (`look`; the drag and touchpad input is `peek` in `main.js`) |
-| `site/js/sound.js` | every sound, made in the browser (the Bullet's beat is `thumper` and `bullet`). `mute(false)` stops the audio engine |
+| `site/js/talk.js` | who talks and when: the guide (`TELL`, `start`, `near`) and people who want a lift (`person`). The voices are recordings, `site/voice/<man, dada, woman or guide>/<line>.m4a`; `list.json` says which exist. A missing one stays silent. The rest of the sound goes quieter meanwhile (`duck`) |
+| `site/js/sound.js` | every other sound, made in the browser (the Bullet's beat is `thumper` and `bullet`). `mute(false)` stops the audio engine |
 | `site/data/village.json` | the layout: roads `roads` (`med` = stretches with a middle strip, `sand` = metres after which tar turns to sand), buildings `b`, named places `places`, fields, trees, ponds `waters`, `canals` (`hw` = half width), bridges (`br` on a road, metres along it), `walls` (`k` = `posts`, `block`, `old`, `brick` or `gate`, `sg` = painted board), `herd` |
 
 ## Directions
@@ -64,6 +65,7 @@ Keep the wording under settings, "What is real here, and credits", true when som
 - **Move one building:** edit its `x`, `y` (and `r`) in `b`, and the matching entry in `places`. Then run `python3 map/ground.py` to repaint the ground, map and relief. If the tour stops there, check its entry in `STOP`.
 - **Move lanes, or redo the whole layout:** edit `map/layout.py`, run it, then run `ground.py`. This reshuffles the guessed houses and fields.
 - **Signboards:** edit the text in `map/signs.py` and run it. Keep the board ids.
+- **Voices:** the lines and the tools are in `~/Personal/khanpur-voice`, outside this project (5 GB). Change `lines.json`, delete the old file in `out/`, run `make.py`, then `pack.py out` with the path of `site`. A person's own recording works too: save it as `<who>/<line>.wav` and run `pack.py`. Ask people before using their voice.
 - **Remove "My house":** delete the `home` entries from `b` and `places` in `village.json`, then run `ground.py`. The tour skips missing places by itself.
 
 The scripts need `pip install numpy shapely opencv-python-headless pillow`, and `playwright` with Google Chrome for the signboards.
@@ -78,6 +80,7 @@ The scripts need `pip install numpy shapely opencv-python-headless pillow`, and 
 - After moving roads or buildings, let the full tour run once by scooter, Bullet, tractor and on foot, and check nobody gets stuck.
 - After changing a temple or the tank, walk in and out, ring the bell, climb up and down once, and open "Top view".
 - After changing the ride controls, check that nothing overlaps from 320 x 454 up to 1440 x 900, sideways phones too, on every vehicle and on foot.
+- After changing voices or lines, ride once from the start on a fresh browser profile (the long welcome comes only on the first ride), give one lift, and try mute.
 - After changing the boy or the girl, look at both on every vehicle, from behind and in "Rider's eyes".
 
 ## Small pictures for weak phones
