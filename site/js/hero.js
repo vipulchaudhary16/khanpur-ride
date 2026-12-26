@@ -403,6 +403,38 @@ function rise(still, shoes, kneel) {
   });
 }
 
+// squats and milks: one hand pulls down while the other goes up. In frame 0 the left hand is down, half way through the right one
+function milking(still, shoes, kneel) {
+  const N = 12;
+  return Array.from({ length: N }, (_, i) => {
+    const P = still().solve(),
+      w = Math.cos((i / N) * TAU),
+      foot = [10, 13].map(h => [...P.at[h + 2]]);
+    P.root = [P.root[0], 0.3, P.root[2] - 0.12];
+    P.turn([0, 1, ...TORSO], X(0.3));
+    P.turn(TORSO, Z(-0.02 * w));
+    P.turn([3], X(-0.12));
+    P.solve();
+    for (const [n, h, S] of [
+      [0, 10, 1],
+      [1, 13, -1],
+    ]) {
+      const f = foot[n];
+      P.stand(h, [f[0] + 0.07 * S, f[1], f[2] + (kneel ? 0 : 0.1)], [(kneel ? 1.3 : 0.6) * S, 1.1, kneel ? 0.7 : 1], shoes[n]); // her knees go more to the sides
+    }
+    for (const [a, S] of [
+      [4, 1],
+      [7, -1],
+    ]) {
+      P.reach(a, [0.055 * S, 0.585 - 0.05 * w * S, P.root[2] + 0.6], [0.7 * S, -0.5, -0.6]);
+      P.R[a + 2] = mul(X(0.75), P.R[a + 1]);
+    }
+    if (P.R[16]) for (const b of [16, 17, 18]) P.R[b] = [...P.R[2]];
+    P.tuck = kneel;
+    return P;
+  });
+}
+
 // fingers fold towards the palm and close up, so the hands do not look like rakes
 function curl(M, J, a, by) {
   const L = M.v.filter(v => top(v) === a),
@@ -839,6 +871,7 @@ function boy(cr) {
     clip('bell', [P.frame()]);
   }
   clip('up', rise(() => still(0, 16), kicks).map(P => P.frame()));
+  clip('doh', milking(() => still(0, 16), kicks).map(P => P.frame()));
   clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: -0.03, elbow: 0.12, back: -0.01 })]);
   clip('bullet', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.07, elbow: 0.12, back: -0.045 })]);
   clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: 0.03, elbow: 0.1, back: -0.02 })]);
@@ -1381,6 +1414,7 @@ function drape(P, { skirt, WAIST, HEM }, swish = () => [0, 0]) {
           u = app(Y(yaw), [Math.cos(a), 0, Math.sin(a)]);
         // low over the ground the cloth spreads out flat
         let D = q[1] - 0.03 < (WAIST - HEM) * 0.98 ? Math.acos(clamp((q[1] - 0.03) / (WAIST - HEM), 0, 1)) : -0.05;
+        if (p.tuck) D *= 1 - ease(0, 0.6, u[2]); // gathered between the knees, out of the way of the pail
         for (const [l, r] of L) {
           const d = q[1] - l[1];
           if (d < 0.2) continue;
@@ -1492,6 +1526,7 @@ function girl(cr) {
     clip('bell', drape([P], dress));
   }
   clip('up', rise(() => still(0), mojari, 1).flatMap(P => drape([P], dress)));
+  clip('doh', milking(() => still(0), mojari, 1).flatMap(P => drape([P], dress)));
   clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.1, down: 0.02, back: -0.075, elbow: 0.14 })]);
   clip('bullet', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.17, down: 0.02, back: -0.12, elbow: 0.14 })]);
   clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: 0.12, down: 0.02, back: -0.06 })]);
@@ -1510,4 +1545,4 @@ function girl(cr) {
 const made = {};
 export const hero = (who, crowd) => (made[who] = made[who] || ({ girl, uncle }[who] || boy)(Object.fromEntries(crowd.map(m => [m.name, m]))));
 // for uncle.js
-export { mul, app, add, sub, dot, cross, len, unit, mix, clamp, ease, about, X, Y, Z, open, top, share, dye, only, join, cut, finer, smooth, pack, seated, frameOf, jointsOf, Pose, seat, rise, curl, fist, shoe, along, TORSO, LA, RA, TAU };
+export { mul, app, add, sub, dot, cross, len, unit, mix, clamp, ease, about, X, Y, Z, open, top, share, dye, only, join, cut, finer, smooth, pack, seated, frameOf, jointsOf, Pose, seat, rise, milking, curl, fist, shoe, along, TORSO, LA, RA, TAU };

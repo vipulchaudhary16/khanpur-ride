@@ -1,5 +1,5 @@
 // The account book (ચોપડો): every page of the village game that is not the village itself.
-import { JOBS, BUY, GOODS, WHO, FOOD, month, rs, pack } from './game.js';
+import { JOBS, BUY, GOODS, WHO, BHENS, NAMES, month, rs, pack, inMilk, dryFor, litres, calfPrice } from './game.js';
 
 const $ = i => document.getElementById(i);
 // el('b.big', 'text', child, ...) — text only ever goes in as text
@@ -63,19 +63,32 @@ export class Book {
     const g = this.game;
     if (s.job) return this.now(s);
     const all = s.made.length === Object.keys(JOBS).length,
-      out = [el('h3', 'આજનું કામ', el('span', 'Work this month'))];
+      out = [...this.news(), el('h3', 'આજનું કામ', el('span', 'Work this month'))];
     for (const k in JOBS) {
       const J = JOBS[k],
         m = s.made.find(m => m[0] === k),
-        b = btn(m ? 'job.ok' : 'job', () => (this.sheet(null), g.start(k)), this.pic(m ? 'tick' : { milk: 'milk', shop: 'bag', taxi: 'lift' }[k]), el('div', ...two(J.gu, m ? J.en + ': done' : J.what)), el('em', m ? '+' + rs(m[1]) : rs(g.pay(k))));
+        pay = k === 'bhens' ? Math.round(g.worth() / 50) * 50 : g.pay(k),
+        what = k === 'bhens' && !pay ? 'No milk now. Feed them well, then the calf and the milk come' : J.what,
+        b = btn(m ? 'job.ok' : 'job', () => (this.sheet(null), g.start(k)), this.pic(m ? 'tick' : { bhens: 'cow', milk: 'milk', shop: 'bag', taxi: 'lift' }[k]), el('div', ...two(J.gu, m ? J.en + ': done' : what)), el('em', m ? '+' + rs(m[1]) : pay ? rs(pay) : '–'));
       b.disabled = !!m;
       b.dataset.k = k;
-      b.setAttribute('aria-label', `${J.en}, ${m ? 'done' : 'pay ' + rs(g.pay(k))}`);
+      b.setAttribute('aria-label', `${J.en}, ${m ? 'done' : 'pay ' + rs(pay)}`);
       out.push(b);
     }
     out.push(btn(all ? 'big.eve' : 'big.eve.alt', () => g.evening(), this.pic('moon'), el('span', 'End the day')));
-    out.push(...this.goal(s), this.foot());
+    out.push(...this.goal(s));
+    out.push(el('div.duo', btn('small', () => this.show('herd'), this.pic('cow'), el('span', 'Your buffaloes')), btn('small', () => this.show('buy'), this.pic('bag'), el('span', 'What you can buy'))));
+    out.push(this.foot());
     return out;
+  }
+  // what happened in the night, told once
+  news() {
+    const N = this.game.news || [];
+    this.game.news = null;
+    return N.map(({ q, calf, sold, dry }) => {
+      const [gu, en] = NAMES[q.n];
+      return el('div.news', this.pic('cow'), el('div', ...two(calf ? 'ખુશખબર!' : gu, calf ? `${en} has a calf, and gives milk again` : sold ? `${en}’s calf from last year was sold for ${rs(sold)}` : `${en} gives no milk now. Her calf comes in ${dryFor(q)} months`)));
+    });
   }
   // in the middle of a job
   now(s) {
@@ -83,7 +96,15 @@ export class Book {
       J = JOBS[j.k],
       out = [el('h3', J.gu, el('span', J.en))];
     if (j.k === 'shop') out.push(...this.list(j));
-    else if (j.k === 'milk') out.push(this.row('દૂધ', `${j.i} of ${j.L.length} houses done`, `${j.milk.toFixed(1)} L`));
+    else if (j.k === 'bhens') {
+      const S = this.game.step,
+        n = ['hay', 'feed', 'fill', 'water'].indexOf(S),
+        i = n < 0 ? (S === 'go' ? 4 : 3) : n >> 1;
+      for (const [k, [gu, en]] of [['ઘાસ', 'Fodder in the trough'], ['પાણી', 'Water'], ...(this.game.worth() ? [['દૂધ દોહો', 'Milk them'], ['ડેરી', 'Take the milk to the dairy']] : [])].entries()) {
+        const ok = k < (n < 0 ? (S === 'go' ? 3 : 2) : i);
+        out.push(el('div.row.order' + (ok ? '.ok' : ''), this.pic(ok ? 'tick' : ['hay', 'pani', 'doh', 'milk'][k]), el('div', ...two(gu, en))));
+      }
+    } else if (j.k === 'milk') out.push(this.row('દૂધ', `${j.i} of ${j.L.length} houses done`, `${j.milk.toFixed(1)} L`));
     else out.push(this.row('સવારી', 'Passengers taken', `${j.i} of ${this.game.stops}`));
     out.push(btn('big.on', () => this.sheet(null), el('span', 'Keep going')));
     out.push(this.sure('small', 'Give up this job', 'Tap again: no money for it', () => (this.game.drop(), this.show('work'))), this.foot());
@@ -101,10 +122,10 @@ export class Book {
   done({ k, rows, sum }, s) {
     const J = JOBS[k];
     return [
-      el('h3', J.done, el('span', J.en + ' done')),
+      el('h3', k === 'bhens' && !sum ? 'ભેંસ ખુશ છે' : J.done, el('span', J.en + ' done')),
       ...rows.map(([gu, en, n, ok]) => this.row(gu, en, ok ? n : '–', ok ? '' : '.no')),
       el('div.row.sum', el('div', ...two('મળ્યા', 'You got')), el('em', rs(sum))),
-      btn('big.on', () => this.show('work'), el('span', s.made.length < 3 ? 'Next work' : 'Go on')),
+      btn('big.on', () => this.show('work'), el('span', s.made.length < Object.keys(JOBS).length ? 'Next work' : 'Go on')),
     ];
   }
   eve(_, s) {
@@ -112,7 +133,10 @@ export class Book {
       out = [el('h3', 'મહિનાનો હિસાબ', el('span', 'The month in the book'))];
     for (const [k, n] of s.made) out.push(this.row(JOBS[k].gu, JOBS[k].en, n));
     if (!s.made.length) out.push(this.row('કામ', 'No work done', '–', '.no'));
-    out.push(this.row('ઘરખર્ચ', 'Food and home', -FOOD), this.row('પેટ્રોલ', `Petrol, ${a.petrol.l.toFixed(1)} litres`, -a.petrol.p));
+    if (a.kin) out.push(this.row('ઘરનાએ દોહ્યું', 'Your family milked, and kept some for the house', a.kin));
+    out.push(this.row('ઘરખર્ચ', 'Food and home', -a.food), this.row('ઘાસચારો', s.herd.length > 1 ? `Fodder for ${s.herd.length} buffaloes` : 'Fodder for the buffalo', -a.eat));
+    if (a.khol) out.push(this.row('ખોળ', 'Cotton-seed cake', -a.khol));
+    out.push(this.row('પેટ્રોલ', `Petrol, ${a.petrol.l.toFixed(1)} litres`, -a.petrol.p));
     if (a.help) out.push(this.row('ઘરની મદદ', 'Your family helps out', a.help));
     out.push(el('div.row.sum' + (a.saved < 0 ? '.no' : ''), el('div', ...two(a.saved < 0 ? 'ઘટ' : 'બચત', a.saved < 0 ? 'Short this month' : 'Saved this month')), el('em', rs(a.saved))));
     out.push(...this.goal({ ...s, cash: a.cash }, 1));
@@ -122,7 +146,7 @@ export class Book {
   }
   // what to save for next
   goal(s, look) {
-    const k = Object.keys(BUY).find(k => !s.own[k]);
+    const k = this.game.goal;
     if (!k) return [];
     const B = BUY[k],
       ok = s.cash >= B.p,
@@ -133,8 +157,60 @@ export class Book {
     return [box];
   }
   new(k) {
-    const B = BUY[k];
-    return [el('div.new', this.photo(k), el('b', 'અભિનંદન!'), el('span', B.en)), btn('big.on', () => this.show('work'), el('span', 'Good'))];
+    const B = BUY[k],
+      see = ['bhens', 'shed', 'ghar', 'mal'].includes(k);
+    return [
+      el('div.new', this.photo(k), el('b', 'અભિનંદન!'), el('span', B.en)),
+      see && btn('big.on', () => (this.sheet(null), this.game.visit()), el('span', 'Go and see it')),
+      btn(see ? 'small' : 'big.on', () => this.show('work'), el('span', see ? 'Later' : 'Good')),
+    ];
+  }
+  back() {
+    return btn('small', () => this.show('work'), 'Back');
+  }
+  // everything there is to buy; touch one to save for it
+  buy(_, s) {
+    const g = this.game,
+      now = g.goal,
+      out = [el('h3', 'ખરીદી', el('span', 'What you can buy'))];
+    for (const k in BUY) {
+      const B = BUY[k],
+        no = g.bar(k),
+        ok = !no && s.cash >= B.p,
+        r = el('div.goal' + (no ? '.off' : k === now ? '.now' : ''), this.photo(k), el('div', ...two(B.gu, `${B.en}, ${rs(B.p)}`), el('span', no || B.note)));
+      if (ok && !s.job) r.append(btn('buy', () => g.buy(k), 'Buy'));
+      else if (!no && k !== now) r.append(btn('buy.want', () => ((s.goal = k), g.save(), this.show('buy')), 'Save for it'));
+      else if (!no) r.append(el('em', `${Math.floor((s.cash / B.p) * 100)}%`));
+      out.push(r);
+    }
+    return [...out, this.back()];
+  }
+  // your animals
+  herd(_, s) {
+    const g = this.game,
+      out = [el('h3', 'તમારી ભેંસો', el('span', `Your buffaloes: ${s.herd.length} of ${g.stalls} places`))];
+    s.herd.forEach((q, i) => {
+      const [gu, en] = NAMES[q.n],
+        B = BHENS[q.k],
+        bar = el('u'),
+        n = 10 - q.m,
+        d = dryFor(q);
+      bar.style.width = Math.max(4, q.c * 100) + '%';
+      out.push(
+        el(
+          'div.goal',
+          this.photo('bhens'),
+          el('div', ...two(gu, `${en}, ${B.en.toLowerCase()}`), el('i.bar', bar), el('span', inMilk(q) ? `${litres(q).toFixed(1)} litres a day, milk for ${n} more month${n > 1 ? 's' : ''}` : `No milk now. Calf in ${d} month${d > 1 ? 's' : ''}`), q.b >= 0 && el('span', q.b ? `Her calf is ${q.b} month${q.b > 1 ? 's' : ''} old` : 'Her calf was just born')),
+        ),
+      );
+      if (s.job) return;
+      const L = [];
+      if (q.b > 0) L.push(this.sure('small', `Sell the calf, ${rs(calfPrice(q.b))}`, 'Tap again to sell the calf', () => (g.sell(i, 1), this.show('herd'))));
+      if (s.herd.length > 1) L.push(this.sure('small', `Sell ${en}, ${rs(B.sell)}`, `Tap again to sell ${en}`, () => (g.sell(i), this.show('herd'))));
+      if (L.length) out.push(el('div.duo', ...L));
+    });
+    out.push(el('p', 'The bar shows how well they are looked after. Feed and milk them yourself each month, and they give more.'), this.back());
+    return out;
   }
   // a game came with the link, and there is one on this phone too
   sent({ a, b, done }) {

@@ -1697,9 +1697,26 @@ HERD = [h for h in HERD if not (h[0] in ('cow', 'buffalo') and hall5.contains(Po
 TROD += [NYARD.buffer(-0.6), YARD5.buffer(-0.4), Polygon([(-84.5, -31.6), (-84.5, -41.4), (-100.8, -41.6), (-100.8, -30.8)]), BORE, Polygon([(6, 170), (20, 170), (17, 188), (4, 186)]), Polygon([(8, -210), (27, -211), (28, -230), (9, -230)])]
 LEVEL += [NYARD.buffer(2), SYARD.buffer(4), BORE]
 
+# ---- the house of whoever plays "Live here" --------------------------------------------------
+# Made up, on 26 December 2026: a yard on the north lane, near the dairy, in place of three guessed houses.
+# It is nobody's real house. What stands in it changes with the game (site/js/ghar.js). Last block again.
+GHX, GHY, GHR = -11.1, 131.0, -1.654  # its front looks at the lane
+GHAR = foot(GHX, GHY, 18.0, 17.0, GHR, 0)
+gone6 = GHAR.buffer(1.2)
+B = [b for b in B if not (b['t'] in GUESSED and feet_(b).intersects(gone6))]
+HERD = [h for h in HERD if not gone6.contains(Point(h[1], h[2]))]
+TR = [t for t in TR if not gone6.contains(Point(t[1], t[2]))]
+BU = [t for t in BU if not gone6.contains(Point(t[1], t[2]))]
+HG = [h for h in HG if not LineString(h).intersects(gone6)]
+B.append(dict(t='ghar', x=GHX, y=GHY, r=GHR, w=18.0, d=17.0, s=77))
+gl = lambda x, z: (GHX + math.cos(GHR) * x + math.sin(GHR) * z, GHY + math.sin(GHR) * x - math.cos(GHR) * z)
+TR.append((1, *gl(-6.7, 5.9), 0.8, 0.4))  # the neem in the yard
+TROD.append(GHAR.buffer(1.6))
+LEVEL.append(GHAR.buffer(5))
+
 # ---- walls, gates and houses that nearly touch are joined, but never across a lane ----
 LANES = unary_union([RL[r['id']].buffer(r['w'] / 2 + 0.25) for r in R])
-SOFT = {'thambh', 'kanta', 'kothar', 'dhag', 'huti', 'bench', 'thor', 'aakdo', 'thunth', 'falka', 'khetar', 'home', 'jhampo', 'tank', 'chowk', 'angan', 'kuvo', 'kundi', 'deri', 'bor', 'athkon', 'varando'}
+SOFT = {'thambh', 'kanta', 'kothar', 'dhag', 'huti', 'bench', 'thor', 'aakdo', 'thunth', 'falka', 'khetar', 'home', 'jhampo', 'tank', 'chowk', 'angan', 'kuvo', 'kundi', 'deri', 'bor', 'athkon', 'varando', 'ghar'}
 HOUSE = [(b['t'], foot(b['x'], b['y'], b['w'], b['d'], b['r'], 0)) for b in B if b['t'] not in SOFT]
 free = lambda a, b: not LineString([a, b]).intersects(LANES)
 

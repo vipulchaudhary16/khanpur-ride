@@ -1,6 +1,6 @@
 // The uncle: white full-sleeve shirt worn loose over dark trousers, brown leather shoes, short hair combed back, a thick moustache.
 import {
-  mul, app, add, sub, dot, cross, len, unit, mix, clamp, ease, X, Y, Z, open, top, share, dye, only, join, cut, smooth, pack, seated, frameOf, jointsOf, Pose, seat, rise, curl, fist, shoe, along, TORSO, LA, RA, TAU,
+  mul, app, add, sub, dot, cross, len, unit, mix, clamp, ease, X, Y, Z, open, top, share, dye, only, join, cut, smooth, pack, seated, frameOf, jointsOf, Pose, seat, rise, milking, curl, fist, shoe, along, TORSO, LA, RA, TAU,
 } from './hero.js';
 
 const SHIRT = [238, 235, 231],
@@ -616,6 +616,7 @@ export function uncle(cr) {
     clip('bell', [P.frame()]);
   }
   clip('up', rise(() => still(0, 16, false), shoes).map(P => P.frame()));
+  clip('doh', milking(() => still(0, 16, false), shoes).map(P => P.frame()));
   clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.0, elbow: 0.08, back: -0.03 })]);
   clip('bullet', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.1, elbow: 0.08, back: -0.07 })]);
   clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: 0.05, elbow: 0.08, back: -0.03 })]);

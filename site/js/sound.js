@@ -457,6 +457,38 @@ export class Sound {
     const t = this.c.currentTime;
     [1318, 1976, 2637].forEach((f, i) => this.tone(t + i * 0.075, i === 2 ? 0.34 : 0.12, [[0, f], [1, f * 0.995]], 0.06, 0.1, 'triangle', 1));
   }
+  // short noise through a band: milk into the pail, water, dry straw
+  splash(t, dur, f0, f1, vol, q = 1.2) {
+    const c = this.c,
+      s = c.createBufferSource(),
+      f = c.createBiquadFilter(),
+      g = this.voice(0, vol, 0.1);
+    s.buffer = this.noise;
+    f.type = 'bandpass';
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    s.connect(f);
+    f.connect(g);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(1, t + dur * 0.18);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.start(t, rnd(0, 1.2), dur + 0.05);
+  }
+  // one pull: the stream rings on the bare pail and sounds deeper and softer as it fills
+  squirt(full, k) {
+    if (!this.c || !this.on || this.c.state !== 'running') return;
+    const t = this.c.currentTime;
+    this.splash(t, 0.2, 3800 - 2300 * full, 2300 - 1500 * full, 0.3 * (0.35 + 0.65 * k), 1.6);
+    if (full < 0.3) this.tone(t, 0.16, [[0, 1150 - 900 * full], [1, 1080 - 900 * full]], 0.035 * (1 - full * 3), 0, 'triangle', 0.3);
+  }
+  // fodder is lifted and laid down, or water runs into the bucket
+  rustle(water) {
+    if (!this.c || !this.on || this.c.state !== 'running') return;
+    const t = this.c.currentTime;
+    if (water) for (let i = 0; i < 4; i++) this.splash(t + i * 0.13, 0.3, 900 + 200 * i, 1500 + 260 * i, 0.16, 1.4);
+    else for (const d of [0, 0.09, 0.21]) this.splash(t + d, 0.16, 5200, 3200, 0.14, 0.7);
+  }
   // a foot comes down: anklets for the girl, a heavy shoe for the boy, a softer leather one for the uncle
   tread(who, v) {
     if (!this.c || !this.on || this.c.state !== 'running') return;

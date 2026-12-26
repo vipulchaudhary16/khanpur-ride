@@ -540,7 +540,7 @@ export class Rider {
     this.h = this.roads.ground(x, y).y;
     this.look.x = this.look.y = 0;
     this.camInit = false;
-    this.up = null;
+    this.up = this.sit = null;
     this.halt = 0;
   }
   toRoad(id, s, dir = 1, lane = 1) {
@@ -553,7 +553,7 @@ export class Rider {
     this.mode = m;
     this.v = 0;
     this.camInit = false;
-    this.park = null;
+    this.park = this.sit = null;
     this.halt = 0;
   }
   canalAt(x, y) {
@@ -893,6 +893,11 @@ export class Rider {
   }
   update(dt) {
     if (this.up) return this.foot.aloft(dt);
+    if (this.sit) {
+      // milking: nothing moves but the hands
+      this.v = this.st = 0;
+      return this.pose(dt);
+    }
     if (this.sand.fall) this.sand.step(dt);
     if (this.sand.fall) return;
     const S = SPEC[this.mode],
@@ -1077,11 +1082,11 @@ export class Rider {
       tr.man.visible = !eye;
       tr.arms.visible = eye;
     }
-    if (m === 'walk' && (!eye || (this.up && this.up.on !== 'roof'))) {
+    if (m === 'walk' && (!eye || this.sit || (this.up && this.up.on !== 'roof'))) {
       const w = Math.abs(this.v) > 0.12;
       Object.assign(this.me, { x: this.x, y: this.y, h: this.h, ry: this.ry, clip: this.arm > 0 && !w ? 'bell' : w ? 'walk' : 'stand', rate: 0 });
       this.me.ph = w ? ((this.step % 1) + 1) % 1 : (U.uTime.value * 0.2) % 1;
-      Object.assign(this.me, this.sand.clip);
+      Object.assign(this.me, this.sand.clip, this.sit && { clip: 'doh', ph: this.sit.ph });
       this.avatar = this.me;
     } else this.avatar = null;
     if (this.lampA) {
@@ -1137,6 +1142,27 @@ export class Rider {
       this.camL.lerp(new V3(mx, h0, -my), this.camInit ? e : 1);
       this.camInit = true;
       cam.fov += ((portrait ? 66 : 54) - cam.fov) * e;
+      cam.position.copy(this.camP);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(this.camL);
+      cam.updateProjectionMatrix();
+      return;
+    }
+    if (this.sit) {
+      // low beside the buffalo, looking at the hands and the pail
+      const { from: f, look: q, h, up = 1.25, to = 0.62 } = this.sit,
+        dx = f.x - q.x,
+        dy = f.y - q.y,
+        cs = Math.cos(L.x),
+        sn = Math.sin(L.x),
+        k = portrait ? 1.25 : 1,
+        P = new V3(q.x + (dx * cs - dy * sn) * k, h + up + L.y * 1.5, -(q.y + (dx * sn + dy * cs) * k)),
+        e = this.camInit ? Math.min(1, dt * 5) : 1;
+      P.y = Math.max(P.y, h + 0.4);
+      this.camP.lerp(P, e);
+      this.camL.lerp(new V3(q.x, h + to, -q.y), e);
+      this.camInit = true;
+      cam.fov += ((portrait ? 62 : 48) - cam.fov) * e;
       cam.position.copy(this.camP);
       cam.up.set(0, 1, 0);
       cam.lookAt(this.camL);

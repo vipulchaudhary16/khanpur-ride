@@ -43,8 +43,9 @@ export const DO = [
     'Live here',
     [
       ['book', 'book', 'Account book: work, money, list of goods', 'Touch the purse at the top', 'B', ['KeyB']],
-      ['yes', 'tick', 'The yellow button, whatever it is', 'Take milk, take goods, give a lift, ring the bell', 'E', ['KeyE']],
-      ['pick', 'bag', 'Choose which goods to give', 'Touch the right one', '1 to 4'],
+      ['yes', 'tick', 'The yellow button, whatever it is', 'Take milk, take goods, feed the buffalo, give a lift, ring the bell', 'E', ['KeyE']],
+      ['pick', 'bag', 'Choose which goods to give, or which fodder', 'Touch the right one', '1 to 4'],
+      ['doh', 'doh', 'Milk your buffalo', 'Left hand, right hand, left hand, in an even beat. The two big buttons', 'A D or ← →'],
     ],
   ],
   [

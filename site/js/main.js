@@ -3,6 +3,7 @@ import { THREE, U, EXT, H, img, json, layers, withAlpha, picture, noiseTexture, 
 import { buildVillage, archMaterial, Mesher, L } from './build.js';
 import { buildSides } from './farm.js';
 import { Khet, buildDrains } from './khet.js';
+import { Ghar } from './ghar.js';
 import { Sand } from './sand.js';
 import { HG, Roads, buildLand, buildRoads, buildWater, buildCrops, buildPlants, buildPoles, buildGlow } from './world.js';
 import { Life } from './life.js';
@@ -184,10 +185,12 @@ async function boot() {
   const env = environment(R, S),
     life = new Life(scene, village, models, roads, V, env.texture, q),
     khet = new Khet(scene, village, life, arch, q),
+    ghar = new Ghar(scene, village, life, arch), // the home of the game
     solids = new Solids(V.solids, pl.trunks),
     ride = new Rider(scene, models, roads, solids, life, life.vmat, village.canals, V.feet.floors),
     sound = new Sound();
   life.settle(solids);
+  fineParts.push(ghar.small);
   W = {
     R,
     scene,
@@ -201,6 +204,7 @@ async function boot() {
     ride,
     solids,
     khet,
+    ghar,
     sound,
     village,
     lamps,
@@ -232,6 +236,7 @@ async function boot() {
     setHour,
     mode,
     foot: W.foot,
+    home: ghar,
     talk: W.talk,
     places: W.places,
     changed: shown,
@@ -258,6 +263,11 @@ async function boot() {
       if (['arch', 'land', 'far', 'leaf', 'trunk'].includes(o.name) || o === S.dome || o.isLight) o.layers.enable(1); // seen in the water
     });
     W.wide = new Wide(R, walls, q.far, q.top);
+    // the house was rebuilt: its shade too
+    ghar.swapped = (a, b) => {
+      for (const m of W.wide.scene.children) if (m.geometry === a) m.geometry = b;
+      W.wide.x = 1e9;
+    };
     if (q.post) W.post = new Post(R, q);
     if (q.mirror) W.mirror = new Mirror(R, scene, ponds, q.mirror);
   }
@@ -835,8 +845,12 @@ function autoTo(ids, text) {
   if (!L && W.game.on && ids === TOUR) {
     // living here: to the next stop of the job
     const t = W.game.target();
+    if (W.game.doh) return say('વારાફરતી', 'Milk her yourself: left hand, right hand, left hand');
     if (!t) return W.book.show('work');
-    W.ride.goTo([{ x: t.x, y: t.y }], () => setAuto(false));
+    if (t.foot) {
+      // in the yard, round the walls and posts
+      if (!W.ride.goBy(t, () => setAuto(false))) return say(t.gu, t.en);
+    } else W.ride.goTo([{ x: t.x, y: t.y }], () => setAuto(false));
     setAuto(true);
     return say(t.gu, t.en);
   }
@@ -907,7 +921,7 @@ function shown() {
 let actK = '';
 // which key in keys.js belongs to a button; all others are the yellow button
 const KEYED = { lift: 'lift', drop: 'drop', off: 'off', on: 'off', raise: 'raise', bell: 'bell', climb: 'tank', down: 'tank', top: 'top' };
-const goods = L => !W.ride.up && L.filter(a => !a.alt).length > 1 && L; // several to choose from
+const goods = L => !W.ride.up && L.filter(a => !a.alt).length > 1 && L; // several to choose from: goods, or the fodder
 function acts() {
   const L = W.game.acts(W.foot.acts()),
     k = L.map(a => a.id + a.t).join();
@@ -917,6 +931,7 @@ function acts() {
   box.innerHTML = '';
   const pick = goods(L);
   document.body.classList.toggle('pick', !!pick);
+  document.body.classList.toggle('two', !!pick && L.length === 2);
   L.forEach((a, i) => {
     const b = document.createElement('button'),
       key = pick ? L.length - i : (ROW[KEYED[a.id] || 'yes'].key || '')[0]; // the first of the goods is on the right
@@ -949,7 +964,7 @@ function trip() {
   document.body.classList.toggle('lift', !!(L || g));
   if (!L && !g) return;
   const o = L ? { ...L.stop, gu: L.to.gu } : g,
-    d = Math.max(0, Math.round((way && !L ? way.left : L ? W.foot.left() : 0) / 10) * 10),
+    d = o.foot ? Math.round(Math.hypot(o.x - r.x, o.y - r.y)) : Math.max(0, Math.round((way && !L ? way.left : L ? W.foot.left() : 0) / 10) * 10),
     t = `${d} m · ${o.gu}`;
   if ($('tripT').textContent !== t) $('tripT').textContent = t;
   $('tripA').style.transform = `rotate(${(r.ry - Math.atan2(o.x - r.x, r.y - o.y)).toFixed(2)}rad)`;
@@ -960,19 +975,38 @@ function purse() {
   const G = W.game;
   if (!G.on) return;
   const s = G.s,
-    j = s.job,
-    milk = j && j.k === 'milk' && j.i > 0,
-    all = milk ? Math.min(j.i, j.L.length) * 10 : 0,
-    k = milk ? `${j.milk.toFixed(1)} L` : rs(s.cash);
+    milk = W.ride.mode !== 'walk' && G.milk,
+    k = milk ? `${milk.now.toFixed(1)} L` : rs(s.cash);
   if (pursed !== k) $('cash').textContent = pursed = k;
   document.body.classList.toggle('milk', !!milk);
   $('purse').classList.toggle('low', G.sp > 0.3);
   if (!milk) return;
-  $('pail').style.setProperty('--f', (j.milk / all).toFixed(3));
+  $('pail').style.setProperty('--f', (milk.now / milk.all).toFixed(3));
   const a = Math.min((G.calm() * 3.6) / dialMax, 1) * 260,
     p = d => `${(60 + Math.sin((d * Math.PI) / 180) * 46).toFixed(1)} ${(60 - Math.cos((d * Math.PI) / 180) * 46).toFixed(1)}`,
     arc = `M${p(-130)}A46 46 0 ${a > 180 ? 1 : 0} 1 ${p(a - 130)}`;
   if ($('safe').getAttribute('d') !== arc) $('safe').setAttribute('d', arc);
+}
+// milking: two hands, the pail between them, and how long she will still stand quiet
+function hands() {
+  const d = W.game.doh,
+    e = $('doh');
+  document.body.classList.toggle('doh', !!d);
+  if (!d) return;
+  e.dataset.n = d.over ? '' : d.side === null ? 0 : 1 - d.side;
+  e.style.setProperty('--f', d.fill.toFixed(3));
+  e.style.setProperty('--t', Math.max(0, d.left / d.time).toFixed(3));
+}
+function pull(s) {
+  const d = W.game.doh,
+    k = d && d.press(s);
+  if (k === undefined || k === null) return;
+  const b = $(s ? 'dohR' : 'dohL');
+  $('doh').style.setProperty('--b', d.beat.toFixed(2) + 's');
+  b.classList.remove('good', 'bad');
+  void b.offsetWidth; // so that the flash begins again
+  b.classList.add(k < 0.5 ? 'bad' : 'good');
+  hands();
 }
 function view(v) {
   W.ride.view = v;
@@ -988,6 +1022,12 @@ function live(s) {
   document.body.classList.add('play', 'game');
   $('intro').classList.add('gone');
   setAuto(false);
+  if (!W.places.ghar) {
+    // your home in the game is on the map only while you live here
+    const { x, y } = W.game.home.b;
+    W.village.places.push((W.places.ghar = { id: 'ghar', gu: 'તમારું ઘર', en: 'Your home', x, y }));
+    placeList();
+  }
   s ? W.game.enter(s) : W.game.begin();
   W.ride.camInit = false;
 }
@@ -1071,6 +1111,7 @@ function hud(dt) {
   acts();
   trip();
   purse();
+  hands();
 }
 const mapI = new Image();
 mapI.src = './tex/map.webp';
@@ -1128,6 +1169,12 @@ const ART = {
     flour: 'M7 4c1.500 1.500 8.500 1.500 10 0l-1.500 3.500C19 11 20 15 19 19c-.3 1.500-1.500 2-3 2H8c-1.500 0-2.700-.5-3-2-1-4 0-8 3.500-11.500zM8.500 7.500h7M9.500 15c2-2 3-2 5 0',
     soap: 'M4 12h16v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8 16h8M10 7.500a1.700 1.700 0 1 1-3.400 0a1.700 1.700 0 0 1 3.400 0M16.500 5.500a2.300 2.300 0 1 1-4.600 0a2.300 2.300 0 0 1 4.600 0',
     note: 'M6 3h12v18H6zM9 3v18M12 8h3.500M12 11.500h3.500',
+    // your buffaloes
+    cow: 'M4 4c-1.500 3 0 5.500 3.500 6M20 4c1.500 3 0 5.500-3.500 6M7.500 10c0-2 2-3 4.500-3s4.500 1 4.500 3l-1 6.500c-.3 2-1.600 3.500-3.500 3.500s-3.200-1.500-3.500-3.500zM7.500 10.500l-3 1.500M16.500 10.500l3 1.500M10.500 17v.1M13.500 17v.1M10 11.500v.1M14 11.500v.1',
+    hay: 'M12 3v18M7 3.500c1 4 2.500 6.500 5 8 2.500-1.500 4-4 5-8M4.500 6c1.500 3.500 4 5.500 7.500 6.500 3.500-1 6-3 7.500-6.500M8.500 14.500h7M9 14.500 6 21h12l-3-6.500',
+    khol: 'M8 3.500h8L14.500 7c3 2.500 4.500 6.500 4 11-.2 1.700-1 2.500-2.500 2.500H8c-1.500 0-2.300-.8-2.500-2.500-.5-4.500 1-8.500 4-11zM9.500 7h5M12 11v5.500M9.200 13.700h5.600',
+    pani: 'M5 9h14l-1.800 12H6.800zM5 9a7 5.500 0 0 1 14 0M6 14.500c2-1.300 4-1.300 6 0s4 1.300 6 0',
+    doh: 'M5.500 13V6.500A2 2 0 0 1 7.500 4.500h8a3 3 0 0 1 3 3V11a4.500 4.500 0 0 1-4.500 4.500H9A3.500 3.500 0 0 1 5.500 12M9 4.500v5.500M12.200 4.500v5.500M15.400 4.500v5.500M12 18c-1 1.300-1.300 1.800-1.300 2.500a1.300 1.300 0 0 0 2.600 0c0-.7-.3-1.200-1.300-2.500z',
     bulb: 'M9 17.500c0-2.500-3-3.500-3-7.500a6 6 0 0 1 12 0c0 4-3 5-3 7.500zM9.500 20.500h5M12 17v-5M10 10l2 2 2-2',
     book: 'M5 3.500h13a1 1 0 0 1 1 1v16H6.500A1.500 1.500 0 0 1 5 19zM5 19a1.500 1.500 0 0 1 1.500-1.500H19M9 8h6M9 11.500h6',
     send: 'M21 3 10.500 13.500M21 3l-6.500 18-4-7.500L3 9.500z',
@@ -1145,7 +1192,7 @@ const ART = {
     water: 'M2 8c2.500-2 4.500-2 6.700 0s4.400 2 6.600 0 4.400-2 6.700 0M2 13c2.500-2 4.500-2 6.700 0s4.400 2 6.600 0 4.400-2 6.700 0M2 18c2.500-2 4.500-2 6.700 0s4.400 2 6.600 0 4.400-2 6.700 0',
     home: 'M3 11l9-7 9 7M5.500 9.500V20h13V9.500M10 20v-6h4v6',
   },
-  KIND = { parlour: 'shop', vijay: 'shop', chowk: 'tree', tank: 'tank', dairy: 'milk', school: 'school', panch: 'office', anganwadi: 'child', canal: 'water', pond: 'water', home: 'home' };
+  KIND = { parlour: 'shop', vijay: 'shop', chowk: 'tree', tank: 'tank', dairy: 'milk', school: 'school', panch: 'office', anganwadi: 'child', canal: 'water', pond: 'water', home: 'home', ghar: 'home' };
 const art = k => `<svg viewBox="0 0 24 24" data-i="${k}"><path d="${ART[k] || ICON[k] || ''}"/></svg>`,
   photo = k => `<img src="./ui/${k}.webp" alt="" draggable="false">`,
   tip = t => `<span class="tip">${t}</span>`;
@@ -1377,7 +1424,7 @@ function map() {
     hits = r => used.some(u => r[0] < u[2] && r[2] > u[0] && r[1] < u[3] && r[3] > u[1]),
     rank = o => (o.p === W.pick ? -1 : RANK.indexOf(o.p.id));
   const L = W.village.places
-    .filter(p => !wide || ['chowk', 'shenal', 'naklang', 'canal', 'home'].includes(p.id) || p === W.pick)
+    .filter(p => !wide || ['chowk', 'shenal', 'naklang', 'canal', 'home', 'ghar'].includes(p.id) || p === W.pick)
     .map(p => ({ p, x: px(p.x), y: py(p.y) }))
     .filter(o => o.x > 6 && o.y > 6 && o.x < w - 6 && o.y < h - 6)
     .sort((a, b) => rank(a) - rank(b));
@@ -1428,9 +1475,10 @@ function zoom(z) {
   $('zoom').setAttribute('aria-label', z ? 'Show the village' : 'Show the roads around');
   return map();
 }
-const RANK = ['home', 'hanuman', 'naklang', 'shiv', 'goga', 'shenal', 'chamunda', 'bapu', 'parlour', 'vijay', 'school', 'chowk', 'dairy', 'sikotar', 'sachiyar', 'panch', 'tank', 'pond', 'anganwadi', 'canal'];
+const RANK = ['ghar', 'home', 'hanuman', 'naklang', 'shiv', 'goga', 'shenal', 'chamunda', 'bapu', 'parlour', 'vijay', 'school', 'chowk', 'dairy', 'sikotar', 'sachiyar', 'panch', 'tank', 'pond', 'anganwadi', 'canal'];
 function placeList() {
   const box = $('list');
+  box.innerHTML = '';
   for (const p of [...W.village.places].sort((a, b) => RANK.indexOf(a.id) - RANK.indexOf(b.id))) {
     const e = document.createElement('button'),
       g = document.createElement('b'),
@@ -1661,6 +1709,13 @@ function ui() {
       e.classList.remove('dn');
     };
   }
+  for (const [s, b] of [$('dohL'), $('dohR')].entries()) {
+    b.onpointerdown = e => {
+      e.preventDefault();
+      pull(s);
+    };
+    b.onclick = e => e.detail === 0 && pull(s); // from a keyboard or a screen reader
+  }
   // look around at any time: drag anywhere on the picture, or swipe with two fingers on a touchpad
   const vw = $('view'),
     Lk = W.ride.look,
@@ -1760,7 +1815,7 @@ function ui() {
     top: () => does('top'),
     book: () => W.game.on && flip('bookS', () => W.book.show('work'))(),
     yes: () => {
-      if (document.body.classList.contains('pick')) say('કયો સામાન?', 'Press the number on the right one');
+      if (document.body.classList.contains('pick')) say('કયું?', 'Press the number on the right one');
       else if (act(a => !a.alt) === false) say('અહીં કંઈ નથી', 'Nothing to do right here. Press K to see all you can do');
     },
     map: flip('mapS'),
@@ -1837,6 +1892,8 @@ function ui() {
       way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code];
     if (!s && W.play) {
       if (way || e.code === 'Space') e.preventDefault();
+      const hand = { ArrowLeft: 0, KeyA: 0, ArrowRight: 1, KeyD: 1 }[e.code];
+      if (W.game.doh && hand !== undefined) return e.repeat || pull(hand);
       if (way && up) return up.top && way[1] ? W.foot.zoomTop(1 + way[1] * 0.07) : peek(way[0] * 22, way[1] * 22);
       if (!e.repeat) {
         K[e.code] = 1;
