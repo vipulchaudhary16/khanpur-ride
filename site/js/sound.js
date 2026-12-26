@@ -1,4 +1,4 @@
-// All sounds are made in the browser: engines, wind, birds, peacock, cattle, temple bell, water, horn.
+// All sounds are made in the browser: engines, a light wind on foot, birds, peacock, cattle, temple bell, water, horn.
 const rnd = (a, b) => a + Math.random() * (b - a);
 export class Sound {
   constructor() {
@@ -48,14 +48,12 @@ export class Sound {
     rg.gain.value = 0.35;
     this.rev.connect(rg);
     rg.connect(this.out);
-    this.scooter = this.loop(this.engine(25, [96, 210, 415, 800], [0.9, 0.7, 0.45, 0.25], 0.03, 0.5));
-    this.tractor = this.loop(this.engine(11, [52, 104, 190, 420], [1.0, 0.8, 0.5, 0.28], 0.05, 0.7));
-    this.truck = this.loop(this.engine(24, [60, 120, 240, 520], [0.8, 0.8, 0.5, 0.3], 0.034, 0.7));
+    this.scooter = this.loop(this.engine(25, [96, 210, 415, 800], [0.9, 0.7, 0.45, 0.25], 0.03, 0.12));
+    this.tractor = this.loop(this.engine(11, [52, 104, 190, 420], [1.0, 0.8, 0.5, 0.28], 0.05, 0.25));
+    this.truck = this.loop(this.engine(24, [60, 120, 240, 520], [0.8, 0.8, 0.5, 0.3], 0.034, 0.2));
     this.thumper();
     this.wind = this.hiss('lowpass', 420, 0.4);
-    this.rush = this.hiss('bandpass', 900, 0.5);
     this.water = this.hiss('bandpass', 700, 0.6);
-    this.tyre = this.hiss('lowpass', 260, 0.7);
     this.cricket();
     this.nb = c.currentTime + 1.5;
     this.np = c.currentTime + rnd(6, 14);
@@ -552,10 +550,8 @@ export class Sound {
     this.set(this.tractor.g.gain, m === 'tractor' ? 0.26 + 0.16 * go : 0);
     this.tractor.s.playbackRate.setTargetAtTime(0.85 + v * 0.1 + go * 0.3, t, 0.16);
     this.set(this.tractor.f.frequency, 620 + go * 900);
-    this.set(this.wind.g.gain, 0.05 + 0.02 * Math.sin(t * 0.31));
-    this.set(this.rush.g.gain, playing ? Math.min(0.16, v * v * 0.00075) : 0);
-    this.set(this.rush.f.frequency, 500 + v * 55);
-    this.set(this.tyre.g.gain, playing && m !== 'walk' ? Math.min(0.2, v * 0.012 * (R.rough || 0.3)) : 0);
+    // a light wind on foot only: on a vehicle any steady hiss (wind, tyres, air) sounds like a radio between two stations
+    this.set(this.wind.g.gain, m === 'walk' ? 0.022 + 0.01 * Math.sin(t * 0.31) : 0, 0.4);
     const d = Math.max(0, R.canalAt(R.x, R.y));
     this.set(this.water.g.gain, d < 60 ? 0.07 * Math.pow(1 - d / 60, 2) : 0);
     this.set(this.cr.gain, dusk * 0.01, 0.5);
