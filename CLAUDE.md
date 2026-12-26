@@ -10,7 +10,6 @@ Plain ES modules and three.js r170 (`site/lib`). No packages, no build step.
 
 Ask Vipul for these. Never make them up.
 
-- The domain, and where its DNS is managed. Then fill in `YOUR-DOMAIN` in `site/index.html` and deploy.
 - Where his house really stands ("My house" is at a made-up spot on the farm track), and whether the Goga Maharaj temple on the village road is the one he means (its wall carries the name; Google also marks a "Goga Temple" further east).
 - Photos of the Shiv temple itself (only its pink gate is known), the Shenal Mataji and Naklang temples, the samadhi and the anganwadi. Their looks are guesses. So is the inside of every temple, and the water tank's stair.
 - How it runs on a real phone. It has only been tested at phone size in a computer browser.

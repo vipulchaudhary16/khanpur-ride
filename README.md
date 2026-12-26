@@ -27,11 +27,22 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000. Opening `index.html` directly will not work, because browsers block 3D files that way.
 
-## Put it on your domain
+## The live site
 
-If your main domain already shows another site, use a subdomain such as `khanpur.example.com`.
+It is a Vercel project called `khanpur-ride`, in the personal account `vipulchaudhary16`. To put a change live:
 
-1. In `site/index.html`, replace `YOUR-DOMAIN` with the address you chose. It appears once. WhatsApp needs it to show the picture with your link.
+```
+cd site
+npx vercel deploy --prod
+```
+
+- Address: https://khanpur.vipulchaudhary.in (also https://khanpur-ride.vercel.app).
+- The DNS of `vipulchaudhary.in` is at GoDaddy. The subdomain needs one record there: type `CNAME`, name `khanpur`, value `5ce989c853b36f71.vercel-dns-017.com`.
+- On a new computer, run `npx vercel link --project khanpur-ride` in `site/` first. It also writes `.env.local` with a login token there: delete that file, nothing here needs it.
+
+## Put it somewhere else
+
+1. In `site/index.html`, replace `khanpur.vipulchaudhary.in` with the new address. It appears twice. WhatsApp needs it to show the picture with your link.
 2. Upload `site/` in one of these ways.
 
 **Cloudflare** (best if your domain's DNS is already there, because visits are free and unlimited)
