@@ -986,15 +986,18 @@ TR = [t for t in TR if not gone(t[1], t[2])]
 BU = [t for t in BU if not gone(t[1], t[2])]
 dots = lambda q: [[round(float(a), 1), round(float(b), 1)] for a, b in q]
 line_ = lambda a, b, d: dots(shifted(ln_, on_(a), on_(b), d).simplify(0.12).coords)
+up_ = lambda a, b: line_(a, b, 3.5)  # the north side of the lane; its pieces share their ends, so that no gap is left
+POST, GATE = up_(-59.2, -45.2)[0], [up_(-39.6, -35.4)[i] for i in (0, -1)]
+END_ = up_(-23.6, -12.6)
 WALLS += [
     dict(p=dots(LineString(north_).simplify(0.12).coords), h=1.5, c=IRON_, k='iron'),
     dict(p=dots([GB, (-43.4, -20), (-46, -32), (-46.5, -43.5)]), h=1.5, c=IRON_, k='iron'),
     dict(p=dots([(-46.5, -43.5), (-26, -43.8), (-3.5, -43.5)]), h=1.9, c=GREY, k='old'),
-    dict(p=line_(-56.8, -45.2, 3.5), h=1.15, c=MUD_, k='mud'),
-    dict(p=[line_(-39.6, -35.4, 3.5)[i] for i in (0, -1)], h=1.7, c=[150, 78, 50], k='bars'),
-    dict(p=line_(-34.8, -24, 3.5), h=1.3, c=MUD_, k='mud'),
-    dict(p=line_(-23.6, -12.6, 3.5), h=1.35, c=IRON_, k='rough'),
-    dict(p=dots([(-12.2, -9.4), (-10.6, -4), (-10.4, 6)]), h=1.35, c=IRON_, k='rough'),
+    dict(p=up_(-59.2, -40.2)[:-1] + [GATE[0]], h=1.15, c=MUD_, k='mud'),
+    dict(p=GATE, h=1.7, c=[150, 78, 50], k='bars'),
+    dict(p=[GATE[1]] + up_(-34.8, -24)[1:-1] + [END_[0]], h=1.3, c=MUD_, k='mud'),
+    dict(p=END_, h=1.35, c=IRON_, k='rough'),
+    dict(p=[END_[-1]] + dots([(-10.6, -4), (-10.4, 6)]), h=1.35, c=IRON_, k='rough'),
 ]
 
 
@@ -1008,7 +1011,8 @@ thing('dwar', round((GA[0] + GB[0]) / 2, 2), round((GA[1] + GB[1]) / 2, 2), face
 for x, y, fx, fy in ((-34.4, -25.4, 0.1, 1), (-31.4, -22.4, -1, 0.15), (-37.0, -24.2, 0.8, 0.6)):  # benches under the tree
     thing('bench', x, y, face(fx, fy), 1.7, 0.6)
 thing('kothar', -50, -16.4, face(0.22, 1), 4.8, 3.4)  # shed with a tin roof beside the gate
-thing('thambh', -57.6, 8.1, face(-0.6, -0.8), 0.66, 0.66)  # the old tiled post where the lane begins
+q_ = up_(-59.2, -45.2)[1]
+thing('thambh', *POST, face(POST[0] - q_[0], POST[1] - q_[1]), 0.66, 0.66)  # the old tiled post where the lane begins
 thing('kanta', -68.6, 23.6, 0.5, 6.4, 3.2)  # heap of cut thorn branches at the end of the wall
 for x, y, r, w, d, c in (
     (-55.2, -6.0, -0.5, 9.0, 4.4, 0), (-60.6, -3.4, 0.3, 2.8, 2.4, 1), (-50.2, -8.8, -0.5, 5.6, 3.4, 2), (-64.0, -8.8, 0.1, 6.4, 3.6, 0),

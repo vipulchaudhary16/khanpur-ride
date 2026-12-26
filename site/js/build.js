@@ -3526,9 +3526,9 @@ T.kothar = (m, b, r) => {
 };
 T.thambh = m => {
   // old tiled post with a stepped top and a lotus on its side
-  const C = [206, 188, 166],
-    D = [160, 140, 120];
-  m.box(-0.3, 0.3, 0, 1.5, -0.3, 0.3, L.plaster, C, { ao0: 0.55 });
+  const C = [246, 224, 200], // cement, not plaster: no bricks may show through the tiles
+    D = [176, 156, 136];
+  m.box(-0.3, 0.3, 0, 1.5, -0.3, 0.3, L.concrete, C, { ao0: 0.55 });
   m.fine(() => {
     for (const a of [0, 1, 2, 3])
       m.sub(0, 0, 0, (a * Math.PI) / 2, () => {
@@ -3539,8 +3539,8 @@ T.thambh = m => {
       for (let i = -2; i < 3; i++) m.quad([-0.02 + i * 0.02, 0, 0.004], [0.02 + i * 0.02, 0, 0.004], [i * 0.075 + 0.02, 0.2 - Math.abs(i) * 0.035, 0.004], [i * 0.075 - 0.02, 0.2 - Math.abs(i) * 0.035, 0.004], L.flat, [196, 160, 96]);
     });
   });
-  for (const [a, y0, y1] of [[0.37, 1.5, 1.6], [0.3, 1.6, 1.69], [0.23, 1.69, 1.77]]) m.box(-a, a, y0, y1, -a, a, L.plaster, C);
-  m.lathe([[0.2, 1.77], [0.19, 1.83], [0.12, 1.88], [0, 1.9]], 0, 0, 8, L.plaster, C);
+  for (const [a, y0, y1] of [[0.37, 1.5, 1.6], [0.3, 1.6, 1.69], [0.23, 1.69, 1.77]]) m.box(-a, a, y0, y1, -a, a, L.concrete, C);
+  m.lathe([[0.2, 1.77], [0.19, 1.83], [0.12, 1.88], [0, 1.9]], 0, 0, 8, L.concrete, C);
 };
 T.dhag = (m, b, r) => {
   // a low heap: 0 = earth and stones with dry grass, 1 = dung and ash, 2 = broken blocks and bricks
@@ -3774,7 +3774,7 @@ export function buildVillage(data, signRects) {
           if (kind === 'mud')
             m.fine(() => {
               // the top has crumbled
-              for (let i = 0, g = rng(x * 31 + y); i < q / 0.24; i++) m.box(i * 0.24, i * 0.24 + 0.16 + g() * 0.08, h, h + 0.05 + g() * 0.09, -0.12, 0.12, L.mud, dim(c, 0.95 + g() * 0.2), { skip: 'u', u: g() });
+              for (let i = 0, g = rng(x * 31 + y); i < q / 0.24; i++) m.box(i * 0.24, i * 0.24 + 0.16 + g() * 0.08, h, h + 0.05 + g() * 0.09, -0.12, 0.12, L.concrete, dim(c, 0.82 + g() * 0.22), { skip: 'u', u: g() });
             });
           if (bare)
             m.fine(() => {
