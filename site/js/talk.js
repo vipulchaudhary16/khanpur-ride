@@ -4,9 +4,9 @@ const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 const TELL = {
   hello: ['', 'રામ રામ!', 'Welcome to Khanpur. Come, I will show you the village'],
   go_touch: ['gas', 'પેડલ દબાવો', 'Right pedal to go, left pedal to brake. Slide the handlebar between them to turn'],
-  go_keys: ['gas', 'ચાલો જઈએ', 'Arrow keys to ride. Drag, or swipe on the touchpad, to look around'],
+  go_keys: ['gas', 'ચાલો જઈએ', 'Arrow keys to ride. Drag, or swipe on the touchpad, to look around. K shows all keys'],
   walk_touch: ['pad', 'ચાલતા ફરો', 'Push the round knob up to walk'],
-  walk_keys: ['pad', 'ચાલતા ફરો', 'Arrow keys to walk. Drag, or swipe on the touchpad, to look around'],
+  walk_keys: ['pad', 'ચાલતા ફરો', 'Arrow keys to walk. Drag, or swipe on the touchpad, to look around. K shows all keys'],
   can_lift: ['', 'લિફ્ટ આપો', 'If someone raises a hand, stop and give them a lift'],
   can_temple: ['', 'દર્શન કરો', 'At a temple, get down, go in and ring the bell'],
   can_tank: ['', 'ટાંકી ઉપર ચડો', 'Climb the water tank to see the whole village'],

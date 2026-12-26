@@ -5,6 +5,7 @@ import { HG, Roads, buildLand, buildRoads, buildWater, buildCrops, buildPlants, 
 import { Life } from './life.js';
 import { Rider, Solids, SPEC } from './ride.js';
 import { Talk } from './talk.js';
+import { BY, DO, ROW } from './keys.js';
 import { Foot } from './foot.js';
 import { Sound } from './sound.js';
 import { Game, month, rs, unpack } from './game.js';
@@ -876,6 +877,9 @@ function shown() {
 }
 // what can be done right here: up to two buttons above the pedals
 let actK = '';
+// which key in keys.js belongs to a button; all others are the yellow button
+const KEYED = { lift: 'lift', drop: 'drop', off: 'off', on: 'off', bell: 'bell', climb: 'tank', down: 'tank', top: 'top' };
+const goods = L => !W.ride.up && L.filter(a => !a.alt).length > 1 && L; // several to choose from
 function acts() {
   const L = W.game.acts(W.foot.acts()),
     k = L.map(a => a.id + a.t).join();
@@ -883,10 +887,12 @@ function acts() {
   actK = k;
   const box = $('acts');
   box.innerHTML = '';
-  document.body.classList.toggle('pick', L.filter(a => !a.alt).length > 1 && !W.ride.up); // which of the goods?
+  const pick = goods(L);
+  document.body.classList.toggle('pick', !!pick);
   L.forEach((a, i) => {
-    const b = document.createElement('button');
-    b.innerHTML = (a.id === 'on' ? art(W.ride.park.m) : art(a.id)) + tip(a.t);
+    const b = document.createElement('button'),
+      key = pick ? L.length - i : (ROW[KEYED[a.id] || 'yes'].key || '')[0]; // the first of the goods is on the right
+    b.innerHTML = (a.id === 'on' ? art(W.ride.park.m) : art(a.id)) + tip(a.t) + `<kbd aria-hidden="true">${key}</kbd>`;
     b.setAttribute('aria-label', a.t);
     b.dataset.a = a.id;
     b.className = a.alt ? 'ic alt' : 'ic';
@@ -898,9 +904,10 @@ function acts() {
     box.append(b);
   });
 }
-const act = alt => {
-  const a = W.game.acts(W.foot.acts()).find(a => !!a.alt === alt);
-  if (!a) return;
+// does the first of these things that is possible right now; false when none is
+const act = ok => {
+  const a = W.game.acts(W.foot.acts()).find(ok);
+  if (!a) return false;
   if (W.ride.auto) setAuto(false);
   a.run();
   acts();
@@ -994,7 +1001,7 @@ function start(auto) {
     ? autoTo(TOUR, ['ખાનપુર તરફ', 'Riding towards Khanpur'])
     : guided
     ? 0
-    : say('ખાનપુર તરફ', touch ? 'Right pedal to go, left pedal to brake. Slide the handlebar between them to steer' : 'Arrow keys to ride. Swipe on the touchpad, or drag, to look around', 6);
+    : say('ખાનપુર તરફ', touch ? 'Right pedal to go, left pedal to brake. Slide the handlebar between them to steer' : 'Arrow keys to ride. Drag, or swipe on the touchpad, to look around. K shows all keys', 6);
 }
 let hudT = 0,
   seen = '';
@@ -1072,6 +1079,11 @@ const ART = {
     behind: 'M15 6a3 3 0 1 1-6 0a3 3 0 0 1 6 0M5.500 20c0-5 2.500-8 6.500-8s6.500 3 6.500 8',
     out: 'M16.500 10.500a6 6 0 1 1-12 0a6 6 0 0 1 12 0M15 15l5.500 5.500M8 10.500h5',
     in: 'M16.500 10.500a6 6 0 1 1-12 0a6 6 0 0 1 12 0M15 15l5.500 5.500M8 10.500h5M10.500 8v5',
+    gas: 'M6 12.500 12 6.500l6 6M6 18.500l6-6 6 6',
+    brake: 'M18 12a6 6 0 1 1-12 0a6 6 0 0 1 12 0M12 9v3.300M12 14.800v.1M4.500 6a9.500 9.500 0 0 0 0 12M19.500 6a9.500 9.500 0 0 1 0 12',
+    turn: 'M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18',
+    talk: 'M4 5h16v11h-8.500L7 20v-4H4zM8 9h8M8 12h5',
+    help: 'M8.600 9a3.400 3.400 0 1 1 5.200 2.900c-1.200.8-1.800 1.500-1.800 2.900M12 18.800v.1',
     jump: 'M13 2 5 13.500h6L10 22l9-12h-6.500z',
     route: 'M7.500 18a2.500 2.500 0 1 1-5 0a2.500 2.500 0 0 1 5 0M7.500 18H16a3.500 3.500 0 0 0 0-7H9a3.500 3.500 0 0 1 0-7h9M15.500 1.500 18 4l-2.500 2.500',
     // what you can do here
@@ -1439,7 +1451,7 @@ function pickPlace(p) {
   map();
 }
 function sheet(id) {
-  for (const s of ['mapS', 'setS', 'bookS']) $(s).classList.toggle('on', s === id);
+  for (const s of ['mapS', 'setS', 'bookS', 'keysS']) $(s).classList.toggle('on', s === id);
   W.ride.in.go = W.ride.in.stop = W.ride.in.turn = 0;
   if (id === 'mapS') {
     W.pick = null;
@@ -1456,6 +1468,7 @@ function ui() {
   for (const b of document.querySelectorAll('[data-m]')) if (b.dataset.m !== 'walk') b.innerHTML = photo(b.dataset.m);
   for (const b of document.querySelectorAll('[data-w]')) b.innerHTML = photo(b.dataset.w);
   for (const b of document.querySelectorAll('button[aria-label]')) b.title = b.getAttribute('aria-label');
+  for (const [b, k] of Object.entries({ horn: 'horn', cam: 'cam', mute: 'mute', set: 'set', help: 'keys', mini: 'map', goRide: 'there', goJump: 'jump', purse: 'book' })) $(b).title = `${$(b).getAttribute('aria-label') || ''} (${ROW[k].key})`;
   const tab = t => {
     for (const e of document.querySelectorAll('.tabs [data-t]')) e.setAttribute('aria-selected', e.dataset.t === t);
     for (const e of document.querySelectorAll('.c[data-t]')) e.classList.toggle('on', e.dataset.t === t);
@@ -1687,6 +1700,92 @@ function ui() {
     },
     { passive: false },
   );
+  /* ---------- the keyboard, and the page with all actions ---------- */
+  const open = () => document.querySelector('.sheet.on'),
+    flip = (s, f) => () => (open() === $(s) ? sheet(null) : f ? f() : sheet(s)),
+    does = (...ids) => act(a => ids.includes(a.id)),
+    rides = m => () => {
+      if (W.ride.up) return say('પહેલા નીચે ઊતરો', 'Climb down from the tank first');
+      if (!W.game.can(m)) return say('હજી તમારું નથી', 'You do not have this one yet. Work and save for it');
+      if (W.ride.mode === m) return;
+      mode(m);
+      say(ROW[{ scooter: 'v1', bullet: 'v2', tractor: 'v3', walk: 'v4' }[m]].name, '', 1.6);
+    },
+    tick = (id, a, b) => () => {
+      $(id).click();
+      say($(id).checked ? a : b, '', 1.8);
+    },
+    lights = [...document.querySelectorAll('[data-h]'), $('now')];
+  let light = -1;
+  // what the keys in keys.js do; false = not possible here, then it tells how
+  const RUN = {
+    horn,
+    auto: () => $('auto').click(),
+    v1: rides('scooter'),
+    v2: rides('bullet'),
+    v3: rides('tractor'),
+    v4: rides('walk'),
+    lift: () => does('lift'),
+    drop: () => does('drop'),
+    off: () => does('off', 'on'),
+    bell: () => does('bell'),
+    tank: () => does('climb', 'down'),
+    top: () => does('top'),
+    book: () => W.game.on && flip('bookS', () => W.book.show('work'))(),
+    yes: () => {
+      if (document.body.classList.contains('pick')) say('કયો સામાન?', 'Press the number on the right one');
+      else if (act(a => !a.alt) === false) say('અહીં કંઈ નથી', 'Nothing to do right here. Press K to see all you can do');
+    },
+    map: flip('mapS'),
+    jump: () => open() === $('mapS') && !$('goJump').disabled && $('goJump').click(),
+    cam: () => $('cam').click(),
+    mute: () => $('mute').click(),
+    folk: tick('folk', 'People talk', 'People are silent'),
+    guide: tick('guide', 'The guide talks', 'The guide is silent'),
+    loud: e => {
+      const v = $('vol');
+      v.value = +v.value + (/Minus|Subtract/.test(e.code) ? -0.1 : 0.1);
+      v.dispatchEvent(new Event('input'));
+      say('Volume ' + Math.round(v.value * 100) + '%', '', 1.4);
+    },
+    light: () => {
+      const b = lights[(light = (light + 1) % lights.length)];
+      b.click();
+      say(b.textContent.trim(), '', 1.6);
+    },
+    who: () => {
+      who(W.ride.who === 'girl' ? 'boy' : 'girl');
+      say(W.ride.who === 'girl' ? 'Girl' : 'Boy', '', 1.6);
+    },
+    full: () => $('full') && $('full').click(),
+    set: flip('setS'),
+    keys: flip('keysS'),
+    shut: () => (open() === $('bookS') ? W.book.shut() : sheet(null)),
+  };
+  const ANY = ['mute', 'folk', 'guide', 'loud', 'light', 'who', 'full', 'set', 'keys', 'shut'], // also before the ride
+    OVER = [...ANY, 'map', 'book', 'jump']; // also while a page is open
+  // the page: touch a line, and it shows you the button
+  const AT = { go: 'gas', stop: 'brk', turn: 'pad', run: 'pad', horn: 'horn', auto: 'auto', map: 'mini', cam: 'cam', mute: 'mute', set: 'set', book: 'purse' };
+  let glow;
+  for (const [title, L] of DO) {
+    const s = document.createElement('section');
+    s.innerHTML = `<h3>${title}</h3>`;
+    for (const [id, icon, name, how, key] of L) {
+      const b = document.createElement('button');
+      b.innerHTML = `${art(icon)}<div><b>${name}</b><span>${how}</span></div><span class="k">${key.replace(/[^\s,]+/g, w => (/^(or|to|then|Drag|two|fingers|on|the|touchpad|arrows|\+)$/.test(w) && key !== '− +' ? w : `<kbd>${w}</kbd>`))}</span>`;
+      b.onclick = () => {
+        if (!W.play) return;
+        sheet(null);
+        say(name, how, 6);
+        clearTimeout(glow);
+        W.talk.point(AT[id]);
+        glow = setTimeout(() => W.talk.point(), 4500);
+      };
+      s.append(b);
+    }
+    $('keysL').append(s);
+  }
+  $('help').onclick = $('allK').onclick = () => sheet('keysS');
   const K = {};
   const keys = () => {
     const l = K.ArrowLeft || K.KeyA,
@@ -1703,18 +1802,29 @@ function ui() {
   };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && W.play) e.preventDefault();
-    if (e.code === 'KeyN' && !e.repeat) $('mute').click();
-    if (e.repeat || !W.play) return;
-    K[e.code] = 1;
-    keys();
-    if (e.code === 'KeyC') $('cam').click();
-    if (e.code === 'KeyH') horn();
-    if (e.code === 'KeyE') act(false);
-    if (e.code === 'KeyF') act(true);
-    if (e.code === 'KeyB' && W.game.on) $('bookS').classList.contains('on') ? sheet(null) : W.book.show('work');
-    if (e.code === 'KeyM') sheet($('mapS').classList.contains('on') ? null : 'mapS');
-    if (e.code === 'Escape') sheet(null);
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // these belong to the browser
+    document.body.classList.add('keyed');
+    const s = open(),
+      up = W.ride.up,
+      way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code];
+    if (!s && W.play) {
+      if (way || e.code === 'Space') e.preventDefault();
+      if (way && up) return up.top && way[1] ? W.foot.zoomTop(1 + way[1] * 0.07) : peek(way[0] * 22, way[1] * 22);
+      if (!e.repeat) {
+        K[e.code] = 1;
+        keys();
+      }
+      const n = +e.code.replace(/^(Digit|Numpad)/, ''),
+        G = document.body.classList.contains('pick') && goods(W.game.acts(W.foot.acts()));
+      if (G && n > 0) return !e.repeat && G[G.length - n] && act(a => a.id === G[G.length - n].id);
+    }
+    if (s === $('mapS') && /Enter$/.test(e.code) && !$('goRide').disabled) {
+      e.preventDefault();
+      return $('goRide').click();
+    }
+    const id = BY[e.code];
+    if (!id || (e.repeat && id !== 'loud') || !(W.play ? !s || OVER.includes(id) : ANY.includes(id))) return;
+    if (RUN[id](e) === false) say(ROW[id].name, ROW[id].how, 6);
   });
   addEventListener('keyup', e => {
     K[e.code] = 0;

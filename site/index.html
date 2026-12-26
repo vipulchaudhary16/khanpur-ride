@@ -406,6 +406,7 @@
       }
       #intro .top {
         position: absolute;
+        z-index: 1; /* above the name on a very small phone */
         top: 68px;
         right: 14px;
         display: flex;
@@ -1199,6 +1200,7 @@
         </svg>
       </button>
       <button id="set" class="ic" aria-label="Settings"><svg viewBox="0 0 24 24" data-i="gear"></svg></button>
+      <button id="help" class="ic" aria-label="All you can do"><svg viewBox="0 0 24 24" data-i="help"></svg></button>
     </div>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <defs>
@@ -1773,10 +1775,11 @@
           <div id="talkS" hidden>
             <label><span>Guide tells you about the village</span><input type="checkbox" id="guide" checked /></label>
             <label><span>People talk and ask for a lift</span><input type="checkbox" id="folk" checked /></label>
-            <button id="tell" class="wide"><svg viewBox="0 0 24 24" data-i="sound"></svg>What can I do here?</button>
+            <button id="tell" class="wide"><svg viewBox="0 0 24 24" data-i="sound"></svg>Tell me again what I can do</button>
           </div>
         </div>
         <div class="c last">
+          <button id="allK" class="wide"><svg viewBox="0 0 24 24" data-i="help"></svg><span>See all you can do</span></button>
           <details>
             <summary>What is real here, and credits</summary>
             <p>
@@ -1808,6 +1811,139 @@
             </p>
           </details>
         </div>
+      </div>
+    </section>
+    <style>
+      /* everything you can do, how, and its key */
+      #keysS {
+        place-items: end center;
+        background: rgba(20, 8, 2, 0.45);
+      }
+      #keysS > div {
+        width: 100%;
+        max-width: 1080px;
+        max-height: 94vh;
+        overflow: auto;
+        overscroll-behavior: contain;
+        border-radius: 22px 22px 0 0;
+        background: var(--soil);
+        touch-action: pan-y;
+      }
+      #keysS header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 12px 10px 18px;
+        background: var(--soil);
+      }
+      #keysL {
+        columns: 330px;
+        column-gap: 34px;
+        padding: 0 18px calc(18px + env(safe-area-inset-bottom));
+      }
+      #keysL section {
+        break-inside: avoid;
+        padding-bottom: 16px;
+      }
+      #keysL h3 {
+        margin: 6px 0 2px;
+        font-size: 17px;
+        color: var(--sun);
+      }
+      #keysL button {
+        display: grid;
+        grid-template-columns: 26px 1fr auto;
+        gap: 2px 12px;
+        align-items: center;
+        width: 100%;
+        min-height: 48px;
+        padding: 7px 0;
+        text-align: left;
+        font-weight: 400;
+        border-top: 1px solid rgba(255, 243, 220, 0.13);
+      }
+      #keysL h3 + button {
+        border-top: 0;
+      }
+      #keysL b {
+        display: block;
+        font-size: 16px;
+        line-height: 1.25;
+        font-weight: 700;
+      }
+      #keysL span {
+        display: block;
+        font-size: 14px;
+        line-height: 1.35;
+        opacity: 0.8;
+      }
+      #keysL .k {
+        display: none;
+        opacity: 1;
+        max-width: 170px;
+        line-height: 1.75;
+        text-align: right;
+        font-weight: 700;
+      }
+      kbd {
+        display: inline-block;
+        min-width: 27px;
+        padding: 2px 7px 3px;
+        border-radius: 7px;
+        background: var(--cream);
+        color: #2b1503;
+        box-shadow: 0 2px 0 #b89a63;
+        font: inherit;
+        font-size: 15px;
+        line-height: 1.3;
+        font-weight: 800;
+        text-align: center;
+      }
+      #acts kbd {
+        display: none;
+        position: absolute;
+        right: -7px;
+        bottom: -5px;
+        min-width: 24px;
+        padding: 1px 6px 2px;
+        font-size: 14px;
+        pointer-events: none;
+      }
+      #keysL .k kbd {
+        margin-left: 4px;
+      }
+      /* a small phone has no room for one more button: there it is in settings */
+      @media (max-height: 639px) {
+        #help {
+          display: none;
+        }
+      }
+      .keyed #keysL .k,
+      .keyed #acts kbd {
+        display: block;
+      }
+      @media (hover: hover) and (pointer: fine) {
+        #keysL .k,
+        #acts kbd {
+          display: block;
+        }
+        #help {
+          display: grid;
+        }
+      }
+    </style>
+    <section class="sheet" id="keysS" aria-label="All you can do">
+      <div>
+        <header>
+          <h2>What you can do</h2>
+          <button class="x" aria-label="Close this page">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </header>
+        <div id="keysL"></div>
       </div>
     </section>
     <style>

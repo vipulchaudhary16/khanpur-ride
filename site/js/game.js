@@ -322,7 +322,7 @@ export class Game {
     if (s.day === 1 && !s.made.length && !this.store.get('told', false)) {
       this.store.set('told', true);
       if (!this.tell(this.touch ? 'go_touch' : 'go_keys', JOBS[k].voice))
-        setTimeout(() => this.say('ચાલો જઈએ', this.touch ? 'Right pedal to go, left pedal to brake. Slide the handlebar between them to turn' : 'Arrow keys to ride. Drag to look around', 6), 4700);
+        setTimeout(() => this.say('ચાલો જઈએ', this.touch ? 'Right pedal to go, left pedal to brake. Slide the handlebar between them to turn' : 'Arrow keys to ride. Drag to look around. K shows all keys', 6), 4700);
     } else this.tell(JOBS[k].voice);
   }
   // back on the vehicle, wherever it stands

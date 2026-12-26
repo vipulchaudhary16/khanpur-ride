@@ -19,7 +19,9 @@ It is plain HTML and JavaScript, so there is nothing to install or build.
 - **Time of day:** in settings, under Picture, press "Now" to ride at the time it is in Khanpur this minute, or choose morning, noon, evening or night. At night there are stars, a moon, street lamps and your headlight.
 - **Give a lift:** stop beside a person with a raised hand (white dots on the small map), then take them where they ask. "Ride for me" goes there by itself.
 
-On a computer, E does the yellow button and F gets down or on.
+- **All actions and keys:** the question mark on the right (on a small phone: settings, "See all you can do") opens a page that lists every action, how to do it by touch, and its key. Touch a line to see the button.
+
+On a computer every action has a key, and K shows them all. The ones used most: G takes someone along, X lets them get off, F gets down or on, E does the yellow button, M opens the map, P rides for you.
 
 ## See it on your computer
 
