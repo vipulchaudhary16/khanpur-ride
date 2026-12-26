@@ -137,7 +137,57 @@ export function morePoses(crowd) {
     }
     const Q = new Int16Array(q.length + add.length * 192);
     Q.set(q);
-    add.forEach((f, i) => Q.set(f.map(v => Math.max(-32767, Math.min(32767, Math.round(v * S)))), q.length + i * 192));
+    add.forEach((f, i) =>
+      Q.set(
+        f.map(v => Math.max(-32767, Math.min(32767, Math.round(v * S)))),
+        q.length + i * 192,
+      ),
+    );
     m.q = Q;
   }
+}
+
+// a woman who sits, as a shape of its own: bones cannot fold a long skirt, so the seated pose is worked out once, corner by corner
+export function sitting(m) {
+  let f = 0;
+  for (const [c, l] of Object.entries(m.clips)) {
+    if (c === 'pillion') break;
+    f += l;
+  }
+  const T = m.q.subarray(f * 192, (f + 1) * 192),
+    one = new Int16Array(192),
+    shape = g => {
+      const p = b64(g.p, Int16Array),
+        n = b64(g.n, Int8Array),
+        k = b64(g.k, Uint8Array),
+        w = b64(g.w, Uint8Array),
+        P = new Int16Array(p.length),
+        N = new Int8Array(n.length),
+        W = new Uint8Array(w.length);
+      for (let i = 0; i < p.length; i += 3) {
+        const a = [0, 0, 0],
+          b = [0, 0, 0];
+        for (let j = 0; j < 3; j++) {
+          const v = w[i + j] / 255 / S,
+            o = k[i + j] * 12;
+          for (let r = 0; r < 3; r++) {
+            const e = o + r * 4;
+            a[r] += v * ((T[e] * p[i] + T[e + 1] * p[i + 1] + T[e + 2] * p[i + 2]) * g.s + T[e + 3]);
+            b[r] += v * (T[e] * n[i] + T[e + 1] * n[i + 1] + T[e + 2] * n[i + 2]);
+          }
+        }
+        // the arms stay as they are, the rest folds at the hips
+        if (![0, 1, 2].some(j => k[i + j] > 3 && k[i + j] < 10 && w[i + j] > 90)) seatSkirt(a, b);
+        else a[1] -= 0.25;
+        const l = Math.hypot(...b) || 1;
+        for (let r = 0; r < 3; r++) {
+          P[i + r] = Math.round(a[r] / g.s);
+          N[i + r] = Math.round((b[r] / l) * 127);
+        }
+        W[i] = 255;
+      }
+      return { ...g, p: P, n: N, k: new Uint8Array(k.length), w: W };
+    };
+  for (let b = 0; b < 16; b++) one[b * 12] = one[b * 12 + 5] = one[b * 12 + 10] = S;
+  return { ...shape(m), name: 'sitter', lo: shape(m.lo), m: one, q: null, clips: { sit: 1 } };
 }

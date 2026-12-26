@@ -1,47 +1,49 @@
 // On foot and with company: getting down and back on, temple bells, the stair of the water tank, giving people a lift.
-import { THREE, depth } from './core.js';
+import { THREE, depth, pick } from './core.js';
 import { bakePose, SPEC } from './ride.js';
 import { onBridge } from './world.js';
 const { Vector3: V3 } = THREE;
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)),
-  clamp = (v, a, b) => Math.min(Math.max(v, a), b),
-  pick = a => a[(Math.random() * a.length) | 0];
+  clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 
 // where a passenger sits: [left, up, forward], turned by; women sit sideways on two wheels
 export const SEAT = { scooter: [0, 0.4, -0.7], bullet: [0, 0.42, -0.74], tractor: [0.74, 0.86, -0.66] };
-// where people wait for a lift: road, a point near it, side of the road (1 = left when going along it)
-const WAIT = [
-  ['main', 318, 1130, 1],
-  ['main', 291, 352, -1],
-  ['app', 118, 262, 1],
-  ['bazaar', -92, 96, 1],
-  ['bazaar', -78, 4, -1],
-  ['gali', -176, 72, 1],
-  ['naklang', -192, 150, 1],
-  ['west', -420, -128, 1],
-  ['main', 330, -160, 1],
-];
-const GOALS = ['shenal', 'parlour', 'goga', 'shiv', 'school', 'dairy', 'vijay', 'bapu', 'naklang', 'panch'];
 const CYCLE = { man: 1.42, dada: 1.12, woman: 0.98 };
 
+// the middle of the houses within a kilometre of a point: [x, y]
+function middle(homes, x, y) {
+  const near = [];
+  for (let i = 0; i < homes.n; i++) {
+    const p = [homes.P[i * 2] / 100, homes.P[i * 2 + 1] / 100];
+    if (Math.hypot(p[0] - x, p[1] - y) < 1000) near.push(p);
+  }
+  return [0, 1].map(k => {
+    const v = near.map(p => p[k]).sort((a, b) => a - b),
+      at = f => v[Math.floor(f * (v.length - 1))];
+    return (at(0.05) + at(0.95)) / 2;
+  });
+}
+
 export class Foot {
-  constructor(scene, { ride, life, roads, solids, sound, places, feet, crowd, stopFor, say, homes }) {
-    Object.assign(this, { scene, ride, life, roads, solids, sound, places, stopFor, say });
+  // place = the files of the village, places = the named spots on its map, homes = its houses
+  constructor(scene, { ride, life, roads, solids, sound, place, places, feet, crowd, stopFor, say, homes }) {
+    Object.assign(this, { scene, ride, life, roads, solids, sound, place, places, stopFor, say });
     ride.foot = this;
     this.crowd = Object.fromEntries(crowd.map(m => [m.name, m]));
     this.tank = feet.tank;
-    // the middle of the village, for the view from above
-    this.mid = ['x', 'y'].map(k => {
-      const v = homes.map(b => b[k]).sort((a, b) => a - b),
-        at = f => v[Math.floor(f * (v.length - 1))];
-      return (at(0.05) + at(0.95)) / 2;
-    });
+    if (this.tank) this.mid = middle(homes, this.tank.X, -this.tank.Z); // for the view from above
     this.lift = null; // the passenger: { a, to, mesh }
     this.board = null; // someone walking up to the seat
     this.gone = [];
     this.bells = feet.bells.map(b => this.hang(b));
-    this.spots = WAIT.filter(w => roads.by[w[0]]).map(([r, x, y, side]) => {
-      const h = roads.near(roads.by[r], x, y),
+    this.spots = place.WAIT.map(([x, y, side]) => {
+      const h =
+          roads.at(x, y) ||
+          roads.near(
+            roads.list.reduce((a, r) => (roads.near(r, x, y).d < roads.near(a, x, y).d ? r : a)),
+            x,
+            y,
+          ),
         q = roads.pos(h.r, h.s),
         l = side * (h.r.w / 2 + 0.8),
         p = { x: q.x - q.dy * l, y: q.y + q.dx * l };
@@ -200,7 +202,7 @@ export class Foot {
       a = Math.atan2(T.x - T.X, T.z - T.Z);
     this.ride.up = {
       on: 'walk',
-      to: { x: T.X + Math.sin(a) * 3.4, y: -(T.Z + Math.cos(a) * 3.4), h: T.y + T.top },
+      to: { x: T.X + Math.sin(a) * (T.R - 0.55), y: -(T.Z + Math.cos(a) * (T.R - 0.55)), h: T.y + T.top },
       then: { on: 'walk', to: this.step(T.N), then: { on: 'stair', i: T.N, dir: -1 } },
     };
   }
@@ -231,18 +233,27 @@ export class Foot {
       if (I.stop > 0.2) U.dir = -1;
       else if (I.go > 0.2) U.dir = 1;
       const push = I.stop > 0.2 || I.go > 0.2 || I.run;
-      U.i = clamp(U.i + U.dir * dt * (push ? 5.6 : 3.4), 0, T.N);
-      const p = this.step(U.i);
+      const i = clamp(U.i + U.dir * dt * (push ? 5.6 : 3.4), 0, T.N),
+        p = this.step(i);
+      r.odo += Math.abs(i - U.i) * 0.71; // two steps to a full stride
+      U.i = i;
       Object.assign(r, { x: p.x, y: p.y, h: p.h, v: 1 });
       r.ry += wrap(p.ry + (U.dir < 0 ? Math.PI : 0) - r.ry) * Math.min(1, dt * 9);
-      r.odo = U.i * 0.71; // two steps to a full stride
       if (U.dir > 0 && U.i >= T.N) {
         const a = Math.atan2(T.x - T.X, T.z - T.Z);
-        r.up = { on: 'walk', to: { x: T.X + Math.sin(a) * 3.2, y: -(T.Z + Math.cos(a) * 3.2), h: T.y + T.top }, then: { on: 'roof', face: 1 } };
-        this.say('ટાંકી ઉપરથી આખું ગામ', 'The whole village from the top. Drag to look around', 5);
+        r.up = {
+          on: 'walk',
+          to: { x: T.X + Math.sin(a) * (T.R - 0.75), y: -(T.Z + Math.cos(a) * (T.R - 0.75)), h: T.y + T.top },
+          then: { on: 'roof', face: 1 },
+        };
+        this.say(this.place.TANK.gu, this.place.TANK.en, 5);
       } else if (U.dir < 0 && U.i <= 0) {
         const a = Math.atan2(T.x - T.X, T.z - T.Z);
-        r.up = { on: 'walk', to: { x: T.x + Math.sin(a) * 1.9, y: -(T.z + Math.cos(a) * 1.9), h: r.land(T.x + Math.sin(a) * 1.9, -(T.z + Math.cos(a) * 1.9)).y }, then: null };
+        r.up = {
+          on: 'walk',
+          to: { x: T.x + Math.sin(a) * 1.9, y: -(T.z + Math.cos(a) * 1.9), h: r.land(T.x + Math.sin(a) * 1.9, -(T.z + Math.cos(a) * 1.9)).y },
+          then: null,
+        };
       }
     } else if (U.top) {
       // stands still while you look from above
@@ -251,16 +262,14 @@ export class Foot {
       r.look.x -= I.turn * dt * 1.2;
     } else {
       // free to walk on the roof, inside the railing
-      const S = SPEC.walk,
-        top = I.run ? 2.6 : r.hero.pace;
+      const top = I.run ? 2.6 : r.hero.pace;
       r.v += clamp((I.go > 0 ? I.go * top : I.stop > 0 ? -0.9 : 0) - r.v, -8 * dt, 5 * dt);
       r.st += (I.turn - r.st) * Math.min(1, dt * 12);
       r.ry -= r.st * 2.4 * dt;
       if (U.face) {
         // turns to the village first
-        const c = this.places.chowk,
-          v = this.places.vijay || c,
-          e = wrap(Math.atan2((c.x + v.x) / 2 - r.x, r.y - (c.y + v.y) / 2) - r.ry);
+        const [x, y] = this.place.TANK.look,
+          e = wrap(Math.atan2(x - r.x, r.y - y) - r.ry);
         r.ry += e * Math.min(1, dt * 2.2);
         if (Math.abs(e) < 0.03 || I.turn || I.go) U.face = 0;
       }
@@ -276,6 +285,7 @@ export class Foot {
       }
       r.h = T.y + T.top + 0.35 * (1 - Math.min(d, T.R) / 4.3);
     }
+    r.stride();
     r.pose(dt);
   }
 
@@ -340,7 +350,7 @@ export class Foot {
     b.w += 2.5;
     b.hits = 2;
     b.d = d;
-    this.sound.bell(d, 660 / b.s, clamp(0, -1, 1));
+    this.sound.bell(d, 660 / b.s, { x: b.x, y: -b.z });
     if (from === this.ride) this.ride.arm = 0.6;
   }
   swing(b, dt) {
@@ -352,7 +362,7 @@ export class Foot {
     // the clapper strikes again as the bell comes back
     if (b.hits && a * b.a < 0 && Math.abs(b.w) > 0.7) {
       b.hits--;
-      this.sound.bell(b.d * (0.3 + 0.22 * b.hits), 660 / b.s);
+      this.sound.bell(b.d * (0.3 + 0.22 * b.hits), 660 / b.s, { x: b.x, y: -b.z });
     }
     if (Math.abs(b.a) < 0.002 && Math.abs(b.w) < 0.004) b.a = b.w = 0;
     b.g.quaternion.setFromAxisAngle(new V3(-b.dir.z, 0, b.dir.x), b.a);
@@ -384,7 +394,7 @@ export class Foot {
   }
   take(a) {
     const r = this.ride,
-      far = GOALS.filter(i => this.places[i] && Math.hypot(this.places[i].x - r.x, this.places[i].y - r.y) > 170);
+      far = this.place.goals(r.x).filter(i => this.places[i] && Math.hypot(this.places[i].x - r.x, this.places[i].y - r.y) > 170);
     this.board = { a, t: 0, to: this.places[pick(far)], back: { road: a.road, clip: a.clip, rate: a.rate } };
     a.board = 1;
     a.road = null;
@@ -451,12 +461,13 @@ export class Foot {
   }
   onRoad(a) {
     // walks on along the nearest road from where they stand
-    let h = null;
-    for (const q of this.roads.list) {
-      if (q.id === 'nh' || q.id === 'exp') continue;
-      const e = this.roads.near(q, a.x, a.y);
-      if (!h || e.d < h.d) h = e;
-    }
+    let h = this.roads.at(a.x, a.y);
+    if (!h || h.r.k === 'hwy')
+      for (const q of this.roads.list) {
+        if (q.k === 'hwy') continue;
+        const e = this.roads.near(q, a.x, a.y);
+        if (!h || h.r.k === 'hwy' || e.d < h.d) h = e;
+      }
     const q = this.roads.pos(h.r, h.s);
     a.dir = a.dir || (Math.random() < 0.5 ? 1 : -1);
     a.lat = clamp((-(a.x - q.x) * q.dy + (a.y - q.y) * q.dx) * a.dir, -h.r.w / 2 - 0.8, h.r.w / 2 + 0.8);
@@ -536,7 +547,7 @@ export class Foot {
       if (Math.hypot(a.x - r.x, a.y - r.y) > 200) {
         this.gone.shift();
         const i = this.life.A.indexOf(a);
-        if (i >= 0) this.life.A.splice(i, 1);
+        if (i >= 0 && !a.wk) this.life.A.splice(i, 1); // the others belong to the crowd, which finds them a new place
       }
     }
   }

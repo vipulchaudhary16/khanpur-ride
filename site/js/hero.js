@@ -24,7 +24,17 @@ const mul = (A, B) => {
     const c = Math.cos(a),
       s = Math.sin(a),
       k = 1 - c;
-    return [x * x * k + c, x * y * k - z * s, x * z * k + y * s, x * y * k + z * s, y * y * k + c, y * z * k - x * s, x * z * k - y * s, y * z * k + x * s, z * z * k + c];
+    return [
+      x * x * k + c,
+      x * y * k - z * s,
+      x * z * k + y * s,
+      x * y * k + z * s,
+      y * y * k + c,
+      y * z * k - x * s,
+      x * z * k - y * s,
+      y * z * k + x * s,
+      z * z * k + c,
+    ];
   },
   X = a => about([1, 0, 0], a),
   Y = a => about([0, 1, 0], a),
@@ -212,7 +222,12 @@ function pack(name, M, frames, clips, bones, more) {
     o.w[i * 3] += 255 - o.w[i * 3] - o.w[i * 3 + 1] - o.w[i * 3 + 2];
     o.c.set([...v.c, 0], i * 4);
   });
-  frames.forEach((f, i) => o.q.set(f.map(v => clamp(Math.round(v * 8192), -32767, 32767)), i * bones * 12));
+  frames.forEach((f, i) =>
+    o.q.set(
+      f.map(v => clamp(Math.round(v * 8192), -32767, 32767)),
+      i * bones * 12,
+    ),
+  );
   return o;
 }
 
@@ -335,8 +350,7 @@ class Pose {
     return this.R.flatMap((r, b) => [r[0], r[1], r[2], this.t[b][0], r[3], r[4], r[5], this.t[b][1], r[6], r[7], r[8], this.t[b][2]]);
   }
 }
-const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 19],
-  TORSO = [2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18],
+const TORSO = [2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18],
   LA = [4, 5, 6],
   RA = [7, 8, 9],
   TAU = Math.PI * 2,
@@ -355,7 +369,12 @@ const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 19],
 function curl(M, J, a, by) {
   const L = M.v.filter(v => top(v) === a),
     far = L.reduce((b, v) => (len(sub(v.p, J[a])) > len(sub(b.p, J[a])) ? v : b), L[0]),
-    d = unit(sub(L.reduce((s, v) => add(s, v.p, 1 / L.length), [0, 0, 0]), J[a])),
+    d = unit(
+      sub(
+        L.reduce((s, v) => add(s, v.p, 1 / L.length), [0, 0, 0]),
+        J[a],
+      ),
+    ),
     R = dot(sub(far.p, J[a]), d);
   // the flat way of the hand: the direction across it in which it is widest
   let n = null,
@@ -364,7 +383,11 @@ function curl(M, J, a, by) {
     v0 = cross(d, u0);
   for (let i = 0; i < 24; i++) {
     const g = (i / 24) * Math.PI,
-      e = add(u0.map(v => v * Math.cos(g)), v0, Math.sin(g)),
+      e = add(
+        u0.map(v => v * Math.cos(g)),
+        v0,
+        Math.sin(g),
+      ),
       q = L.map(v => dot(sub(v.p, J[a]), e)),
       w = Math.max(...q) - Math.min(...q);
     if (w > wide) [wide, n] = [w, e];
@@ -478,7 +501,10 @@ function boyBody(man) {
           d = sub(B, A),
           t = clamp(dot(sub(q, A), d) / dot(d, d), -0.3, 1.1),
           c = add(A, d, t),
-          k = i % 3 === 1 ? 1 + 0.42 * Math.exp(-(((t - 0.12) / 0.26) ** 2)) + 0.46 * Math.exp(-(((t - 0.58) / 0.24) ** 2)) : 1 + 0.34 * Math.exp(-(((t - 0.24) / 0.26) ** 2)) - 0.16 * ease(0.75, 1, t);
+          k =
+            i % 3 === 1
+              ? 1 + 0.42 * Math.exp(-(((t - 0.12) / 0.26) ** 2)) + 0.46 * Math.exp(-(((t - 0.58) / 0.24) ** 2))
+              : 1 + 0.34 * Math.exp(-(((t - 0.24) / 0.26) ** 2)) - 0.16 * ease(0.75, 1, t);
         q = add(c, sub(q, c), 1 + (k - 1) * ease(0.35, 0.8, a));
       }
     }
@@ -552,7 +578,13 @@ function boyBody(man) {
     shirt = v => v.g === 1,
     // a gym vest: bare arms, deep neck
     S = only(M, (a, b, c) => [a, b, c].every(shirt) && Math.max(a.p[1], b.p[1], c.p[1]) > 0.965),
-    O = only(M, (a, b, c) => !([a, b, c].every(v => v.g !== 0) && Math.max(a.p[1], b.p[1], c.p[1]) > 1.01 && ![a, b, c].every(shirt)) && ![a, b, c].every(shirt) && ![a, b, c].every(v => v.g === 0 && [12, 15].includes(top(v))));
+    O = only(
+      M,
+      (a, b, c) =>
+        !([a, b, c].every(v => v.g !== 0) && Math.max(a.p[1], b.p[1], c.p[1]) > 1.01 && ![a, b, c].every(shirt)) &&
+        ![a, b, c].every(shirt) &&
+        ![a, b, c].every(v => v.g === 0 && [12, 15].includes(top(v))),
+    );
   for (const v of S.v) v.c = dye(v, vest);
   for (let i = 0; i < 2; i++) finer(S, 0.034, p => p[1] > 1.12 && Math.abs(p[0]) < 0.25 && Math.abs(p[0]) > 0.02);
   cut(
@@ -612,11 +644,28 @@ function boyBody(man) {
     for (let i = 0; i < 28; i++) {
       const g = (i / 28) * TAU,
         e = (a, q) => Math.sign(a) * Math.abs(a) ** q;
-      band.v.push({ p: [e(Math.cos(g), 0.85) * bx * k, y, (bf + bb) / 2 + (e(Math.sin(g), 0.85) * (bf - bb) * k) / 2], c: [26, 27, 32], g: 0, w: { 0: 0.8, 1: 0.2 } });
+      band.v.push({
+        p: [e(Math.cos(g), 0.85) * bx * k, y, (bf + bb) / 2 + (e(Math.sin(g), 0.85) * (bf - bb) * k) / 2],
+        c: [26, 27, 32],
+        g: 0,
+        w: { 0: 0.8, 1: 0.2 },
+      });
       if (r) band.t.push([(r - 1) * 28 + i, r * 28 + i, (r - 1) * 28 + ((i + 1) % 28)], [(r - 1) * 28 + ((i + 1) % 28), r * 28 + i, r * 28 + ((i + 1) % 28)]);
     }
   });
-  const kicks = [12, 15].map(b => shoe(J[b], b, { z0: -0.075, z1: 0.205, wide: 0.05, high: 0.088, sole: 0.026, col: [232, 232, 230], base: [206, 58, 42], sock: [40, 41, 46], up: [0.047, 0.056, 0.125] }));
+  const kicks = [12, 15].map(b =>
+    shoe(J[b], b, {
+      z0: -0.075,
+      z1: 0.205,
+      wide: 0.05,
+      high: 0.088,
+      sole: 0.026,
+      col: [232, 232, 230],
+      base: [206, 58, 42],
+      sock: [40, 41, 46],
+      up: [0.047, 0.056, 0.125],
+    }),
+  );
   return { M: join(smooth(join(S, O)), smooth(band), ...kicks), J, kicks };
 }
 function boy(cr) {
@@ -687,7 +736,10 @@ function boy(cr) {
     }
     return P;
   };
-  clip('stand', Array.from({ length: 16 }, (_, i) => still(i, 16).frame()));
+  clip(
+    'stand',
+    Array.from({ length: 16 }, (_, i) => still(i, 16).frame()),
+  );
   {
     const P = still(0, 16);
     P.R[7] = mul(mul(Z(0.12), X(-2.5)), new Pose(J, frameOf(man, 'stand', 0), Jm).R[7]);
@@ -704,7 +756,9 @@ function seat(J, f, Jf, { lean = 0, elbow = 0, down = 0, back = 0, grip = [0, 0,
   const from = new Pose(Jf, f).solve(),
     P = new Pose(J, f, Jf);
   P.root = add(P.root, [0, -down, -back]);
-  P.turn([1], X(lean * 0.5)).turn(TORSO, X(lean)).turn([3], X(-lean));
+  P.turn([1], X(lean * 0.5))
+    .turn(TORSO, X(lean))
+    .turn([3], X(-lean));
   for (const [a, S] of [
     [4, 1],
     [7, -1],
@@ -747,7 +801,12 @@ function girlBody(woman, man) {
         kx = i < 10 ? 0.7 : i === 11 || i === 14 ? 0.72 : 0.72,
         kz = kx,
         d = sub(v.p, om),
-        sh = e ? [(J[i + 1][0] - J[i][0] - (Jm[i + 1][0] - Jm[i][0]) * kx) / (Jm[i + 1][1] - Jm[i][1]), (J[i + 1][2] - J[i][2] - (Jm[i + 1][2] - Jm[i][2]) * kz) / (Jm[i + 1][1] - Jm[i][1])] : [0, 0];
+        sh = e
+          ? [
+              (J[i + 1][0] - J[i][0] - (Jm[i + 1][0] - Jm[i][0]) * kx) / (Jm[i + 1][1] - Jm[i][1]),
+              (J[i + 1][2] - J[i][2] - (Jm[i + 1][2] - Jm[i][2]) * kz) / (Jm[i + 1][1] - Jm[i][1]),
+            ]
+          : [0, 0];
       p = add(p, [o[0] + d[0] * kx + d[1] * sh[0], o[1] + d[1] * ky, o[2] + d[2] * kz + d[1] * sh[1]], v.w[b]);
     }
     v.p = p;
@@ -762,7 +821,20 @@ function girlBody(woman, man) {
     v.p[0] = c[0] + (v.p[0] - c[0]) * k;
     v.p[2] = c[2] + (v.p[2] - c[2]) * k;
   }
-  const mojari = [12, 15].map(b => shoe(J[b], b, { z0: -0.06, z1: 0.178, wide: 0.039, high: 0.05, sole: 0.012, col: [150, 32, 50], base: [92, 56, 34], sock: SKIN, up: [0.031, 0.034, 0.12], tip: 0.014 }));
+  const mojari = [12, 15].map(b =>
+    shoe(J[b], b, {
+      z0: -0.06,
+      z1: 0.178,
+      wide: 0.039,
+      high: 0.05,
+      sole: 0.012,
+      col: [150, 32, 50],
+      base: [92, 56, 34],
+      sock: SKIN,
+      up: [0.031, 0.034, 0.12],
+      tip: 0.014,
+    }),
+  );
   const face = new Set(top_.v.filter(v => Math.max(...v.c) >= 40).map(spot));
   for (const v of top_.v) {
     const skin = v.g === 0,
@@ -791,9 +863,17 @@ function girlBody(woman, man) {
     const d = sub(J[a + 1], J[a]),
       f = v => (share(v, [a, a + 1]) > 0.5 && v.c === BLOUSE ? dot(sub(v.p, J[a]), d) / dot(d, d) : -1),
       end = Math.max(...top_.v.map(f));
-    cut(top_, v => (f(v) < 0 ? -1 : f(v) - (end - 0.13)), () => GOLD);
+    cut(
+      top_,
+      v => (f(v) < 0 ? -1 : f(v) - (end - 0.13)),
+      () => GOLD,
+    );
   }
-  cut(top_, v => (share(v, [0, 1, 2]) > 0.5 ? 0.992 - v.p[1] : -1), () => GHAGHRO);
+  cut(
+    top_,
+    v => (share(v, [0, 1, 2]) > 0.5 ? 0.992 - v.p[1] : -1),
+    () => GHAGHRO,
+  );
   for (const v of top_.v) if (v.c === BLOUSE || v.c === GOLD) v.sleeve = 1; // not drawn when you look through her eyes
   // how far the body reaches at a height, to lay cloth on it
   const T = top_.t.map(q => q.map(i => top_.v[i])).filter(q => q.every(v => [0, 1, 2].includes(top(v)))),
@@ -912,9 +992,21 @@ function girlBody(woman, man) {
         [0.094, GOLD],
         [HEM],
       ];
-    sheet(skirt, us, B.map(b => b[0]), (i, j) => B[j][1], { round: 1 });
+    sheet(
+      skirt,
+      us,
+      B.map(b => b[0]),
+      (i, j) => B[j][1],
+      { round: 1 },
+    );
     // the inside
-    sheet(skirt, Array.from({ length: 36 }, (_, i) => ((i + 0.25) / 36) * TAU), [0.95, 0.8, 0.62, 0.45, 0.28, HEM], () => GHAGHRO.map(q => q >> 1), { round: 1, back: 1, lift: -0.012 });
+    sheet(
+      skirt,
+      Array.from({ length: 36 }, (_, i) => ((i + 0.25) / 36) * TAU),
+      [0.95, 0.8, 0.62, 0.45, 0.28, HEM],
+      () => GHAGHRO.map(q => q >> 1),
+      { round: 1, back: 1, lift: -0.012 },
+    );
     const L = [],
       st = TAU / N,
       ring_ = (n, y, f, o = 0) => {
@@ -930,7 +1022,9 @@ function girlBody(woman, man) {
       [0.46, 18, 0.05, 0.02],
       [0.57, 14, 0.055, 0.019],
       [0.68, 14, 0.055, 0.017],
-    ].forEach(([y, n, du, dv], j) => ring_(n, y, (a, y) => L.push(gem(a, y, du, dv, j % 2 ? [240, 150, 40] : GOLD), gem(a, y, du * 0.42, dv * 0.42, j % 2 ? CREAM : GLASS)), (j % 2) / 2));
+    ].forEach(([y, n, du, dv], j) =>
+      ring_(n, y, (a, y) => L.push(gem(a, y, du, dv, j % 2 ? [240, 150, 40] : GOLD), gem(a, y, du * 0.42, dv * 0.42, j % 2 ? CREAM : GLASS)), (j % 2) / 2),
+    );
     sewn(skirt, L);
   }
   // the odhni: over the crown, behind the ears, off the shoulders and down the back; u goes across, v from the crown to the end
@@ -949,10 +1043,41 @@ function girlBody(woman, man) {
         th = (v / 0.26) * (Math.PI / 2),
         y = dome ? EAR + (headTop + 0.011 - EAR) * Math.cos(th) : EAR - ((v - 0.26) / 0.74) * (EAR - END),
         s = dome ? Math.sin(th) : 1,
-        zc = line(y, [[1.6, 0.045], [1.5, 0.036], [1.4, 0.012], [1.33, -0.012], [1.2, -0.03], [0.7, -0.03]]),
-        hx = line(y, [[1.6, wide], [1.485, wide + 0.002], [1.42, wide + 0.012], [1.35, 0.155], [1.28, 0.178], [1.05, 0.168], [0.7, 0.2]]),
-        hz = line(y, [[1.6, hind], [1.485, hind], [1.4, hind + 0.012], [1.3, 0.135], [1.0, 0.13], [0.7, 0.13]]) + zc,
-        far = line(y, [[1.6, 1.7], [1.5, 1.62], [1.42, 1.3], [1.35, 1.5], [1.28, 1.15], [1.05, 1.05], [0.7, 1.05]]),
+        zc = line(y, [
+          [1.6, 0.045],
+          [1.5, 0.036],
+          [1.4, 0.012],
+          [1.33, -0.012],
+          [1.2, -0.03],
+          [0.7, -0.03],
+        ]),
+        hx = line(y, [
+          [1.6, wide],
+          [1.485, wide + 0.002],
+          [1.42, wide + 0.012],
+          [1.35, 0.155],
+          [1.28, 0.178],
+          [1.05, 0.168],
+          [0.7, 0.2],
+        ]),
+        hz =
+          line(y, [
+            [1.6, hind],
+            [1.485, hind],
+            [1.4, hind + 0.012],
+            [1.3, 0.135],
+            [1.0, 0.13],
+            [0.7, 0.13],
+          ]) + zc,
+        far = line(y, [
+          [1.6, 1.7],
+          [1.5, 1.62],
+          [1.42, 1.3],
+          [1.35, 1.5],
+          [1.28, 1.15],
+          [1.05, 1.05],
+          [0.7, 1.05],
+        ]),
         a = u * far,
         fold = 0.006 * ease(1.3, 0.9, y) * Math.cos(u * 15),
         x = Math.sin(a) * hx * s;
@@ -982,9 +1107,16 @@ function girlBody(woman, man) {
       vs = [0.012, 0.05, 0.09, 0.13, 0.17, 0.21, 0.26, 0.3, 0.34, 0.38, 0.42, 0.46, 0.5, 0.56, 0.62, 0.68, 0.74, 0.8, 0.86, 0.9, 0.935, 0.95, 0.985, 1],
       n = us.length - 1,
       m = vs.length - 1,
-      hue = (i, j) => (i === 0 || i === n - 1 || j === m - 1 ? GOLD : i === 1 || i === n - 2 || j === m - 2 ? GREEN : i === 2 || i === n - 3 || j === m - 3 ? GOLD : ODHNI);
+      hue = (i, j) =>
+        i === 0 || i === n - 1 || j === m - 1 ? GOLD : i === 1 || i === n - 2 || j === m - 2 ? GREEN : i === 2 || i === n - 3 || j === m - 3 ? GOLD : ODHNI;
     sheet(odhni, us, vs, hue);
-    sheet(odhni, us, vs.filter((_, j) => !(j % 2) || j === m), () => ODHNI.map(q => Math.round(q * 0.6)), { back: 1, lift: -0.004 });
+    sheet(
+      odhni,
+      us,
+      vs.filter((_, j) => !(j % 2) || j === m),
+      () => ODHNI.map(q => Math.round(q * 0.6)),
+      { back: 1, lift: -0.004 },
+    );
     // bandhani dots, in rings of four with one in the middle
     const L = [];
     for (let j = 0; j < 12; j++) {
@@ -993,7 +1125,14 @@ function girlBody(woman, man) {
       for (let i = 0; i < k; i++) {
         const u = ((i + 0.5 + (j % 2 ? 0.25 : -0.25)) / k) * 1.6 - 0.8,
           d = v < 0.24 ? 1.5 : 1;
-        for (const [a, b, c, r] of [[0, 0, [255, 206, 70], 1.25], [0.07, 0, CREAM, 0.8], [-0.07, 0, CREAM, 0.8], [0, 0.02, CREAM, 0.8], [0, -0.02, CREAM, 0.8]]) if (Math.abs(u + a * d) < 0.84) L.push(gem(u + a * d, v + b, 0.026 * r * d, 0.0075 * r, c, 1));
+        for (const [a, b, c, r] of [
+          [0, 0, [255, 206, 70], 1.25],
+          [0.07, 0, CREAM, 0.8],
+          [-0.07, 0, CREAM, 0.8],
+          [0, 0.02, CREAM, 0.8],
+          [0, -0.02, CREAM, 0.8],
+        ])
+          if (Math.abs(u + a * d) < 0.84) L.push(gem(u + a * d, v + b, 0.026 * r * d, 0.0075 * r, c, 1));
       }
     }
     sewn(odhni, L);
@@ -1054,12 +1193,37 @@ function girlBody(woman, man) {
       v.push({ p: [s * 0.0285 + Math.cos(a) * 0.0058, 1.4672 + Math.sin(a) * 0.0052, 0.1299 - Math.abs(Math.cos(a)) * 0.0006], c: [52, 28, 18], g: 0, w: H3 });
       t.push([0, 1 + i, 1 + ((i + 1) % 12)]);
     }
-    v.push(...[[-0.0019, 0.0014], [0.0002, 0.0014], [-0.0008, 0.0032]].map(([x, y]) => ({ p: [s * 0.0285 + x, 1.4676 + y, 0.1311], c: [240, 240, 236], g: 0, w: H3 })));
+    v.push(
+      ...[
+        [-0.0019, 0.0014],
+        [0.0002, 0.0014],
+        [-0.0008, 0.0032],
+      ].map(([x, y]) => ({ p: [s * 0.0285 + x, 1.4676 + y, 0.1311], c: [240, 240, 236], g: 0, w: H3 })),
+    );
     t.push([13, 14, 15]);
     parts.push({ v, t });
-    const lid = L => cord(L.map(([x, y, z]) => [s * x, y, z]), k => 0.0008 + 0.0009 * Math.sin(k * Math.PI), [14, 9, 9], H3);
-    lid([[0.0125, 1.4662, 0.1262], [0.017, 1.4712, 0.1283], [0.024, 1.474, 0.1302], [0.033, 1.474, 0.1288], [0.041, 1.4718, 0.1235], [0.049, 1.4705, 0.1155]]);
-    lid([[0.0125, 1.4662, 0.1262], [0.018, 1.4632, 0.1252], [0.026, 1.4612, 0.1266], [0.034, 1.4614, 0.1254], [0.043, 1.467, 0.1195]]);
+    const lid = L =>
+      cord(
+        L.map(([x, y, z]) => [s * x, y, z]),
+        k => 0.0008 + 0.0009 * Math.sin(k * Math.PI),
+        [14, 9, 9],
+        H3,
+      );
+    lid([
+      [0.0125, 1.4662, 0.1262],
+      [0.017, 1.4712, 0.1283],
+      [0.024, 1.474, 0.1302],
+      [0.033, 1.474, 0.1288],
+      [0.041, 1.4718, 0.1235],
+      [0.049, 1.4705, 0.1155],
+    ]);
+    lid([
+      [0.0125, 1.4662, 0.1262],
+      [0.018, 1.4632, 0.1252],
+      [0.026, 1.4612, 0.1266],
+      [0.034, 1.4614, 0.1254],
+      [0.043, 1.467, 0.1195],
+    ]);
   }
   // jhumka in both ears
   for (const s of [1, -1]) {
@@ -1082,7 +1246,12 @@ function girlBody(woman, man) {
   {
     const tip = head.filter(v => Math.abs(v.p[0]) < 0.02 && v.p[1] > 1.43 && v.p[1] < 1.49).reduce((a, b) => (a.p[2] > b.p[2] ? a : b)).p,
       c = [0.0138, tip[1] - 0.0085, tip[2] - 0.0095];
-    cord(Array.from({ length: 13 }, (_, i) => add(c, [Math.cos((i / 12) * TAU) * 0.0064, Math.sin((i / 12) * TAU) * 0.008, -Math.cos((i / 12) * TAU) * 0.0048])), 0.0014, GOLD, H3);
+    cord(
+      Array.from({ length: 13 }, (_, i) => add(c, [Math.cos((i / 12) * TAU) * 0.0064, Math.sin((i / 12) * TAU) * 0.008, -Math.cos((i / 12) * TAU) * 0.0048])),
+      0.0014,
+      GOLD,
+      H3,
+    );
     ball(add(c, [0.003, -0.0085, 0]), 0.0026, [214, 36, 92], H3, 1, 5);
   }
   // round the neck: a silver hansdi, and a long gold haar with a pendant
@@ -1092,10 +1261,11 @@ function girlBody(woman, man) {
       return [x, y, (skinAt(x, y, 1) ?? skinAt(x * 0.9, y - 0.01, 1) ?? 0.03) + up + 0.014 * ease(e + 0.022, e - 0.004, x) * ease(1.325, 1.3, y)];
     },
     W2 = { 2: 1 },
-    bow = (n, w, y0, y1, up) => Array.from({ length: n }, (_, i) => {
-      const a = (i / (n - 1)) * Math.PI;
-      return lie(Math.cos(a) * w, y0 - (y0 - y1) * Math.sin(a) ** 0.8, up);
-    });
+    bow = (n, w, y0, y1, up) =>
+      Array.from({ length: n }, (_, i) => {
+        const a = (i / (n - 1)) * Math.PI;
+        return lie(Math.cos(a) * w, y0 - (y0 - y1) * Math.sin(a) ** 0.8, up);
+      });
   cord(bow(17, 0.088, 1.335, 1.285, 0.006), k => 0.0045 + 0.0055 * Math.sin(k * Math.PI), SILVER, W2);
   cord(bow(19, 0.08, 1.33, 1.2, 0.004), 0.0032, GOLD, W2);
   bow(13, 0.08, 1.33, 1.2, 0.007).forEach((q, i) => i > 1 && i < 11 && ball(add(q, [0, -0.008, 0]), 0.0058, i % 2 ? [214, 36, 92] : GOLD, W2, 1.2, 5));
@@ -1105,7 +1275,13 @@ function girlBody(woman, man) {
   {
     const N = 48,
       L = [];
-    sheet((a, y, l) => skirt(a, y, l), Array.from({ length: N }, (_, i) => (i / N) * TAU), [0.982, 0.962], () => SILVER, { round: 1, lift: 0.007 });
+    sheet(
+      (a, y, l) => skirt(a, y, l),
+      Array.from({ length: N }, (_, i) => (i / N) * TAU),
+      [0.982, 0.962],
+      () => SILVER,
+      { round: 1, lift: 0.007 },
+    );
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * TAU;
       L.push(gem(a, 0.972, 0.05, 0.007, i % 2 ? GOLD : [214, 36, 92]), [SILVER, 0, [a - 0.09, 0.962], [a, 0.94], [a + 0.09, 0.962]]);
@@ -1198,7 +1374,12 @@ function girlBody(woman, man) {
       if (v < 0.22) {
         const A = skinAt(x, 1.32, 1) ?? 0.04,
           B = skinAt(x, 1.32, -1) ?? -0.04,
-          H = Math.max(...T.flat().filter(o => Math.abs(o.p[0] - x) < 0.03).map(o => o.p[1]), 1.34),
+          H = Math.max(
+            ...T.flat()
+              .filter(o => Math.abs(o.p[0] - x) < 0.03)
+              .map(o => o.p[1]),
+            1.34,
+          ),
           g = Math.PI * (1 - v / 0.22);
         z = (A + B) / 2 + ((A - B) / 2 + 0.013) * Math.cos(g);
         Y_ = 1.32 + (H + 0.009 - 1.32) * Math.sin(g);
@@ -1210,7 +1391,16 @@ function girlBody(woman, man) {
       vs = [0, 0.055, 0.11, 0.165, 0.22, 0.29, 0.36, 0.43, 0.5, 0.57, 0.64, 0.71, 0.78, 0.85, 0.92, 1];
     sheet(over, us, vs, i => (i === 0 || i === 9 ? GOLD : i === 1 || i === 8 ? GREEN : ODHNI), { back: 1 });
     const L = [];
-    for (let j = 0; j < 7; j++) for (const u of j % 2 ? [-0.45, 0.45] : [0]) for (const [a, b, c] of [[0, 0, [255, 206, 70]], [0.17, 0, CREAM], [-0.17, 0, CREAM], [0, 0.028, CREAM], [0, -0.028, CREAM]]) L.push(gem(u + a, 0.32 + j * 0.095 + b, 0.07, 0.013, c));
+    for (let j = 0; j < 7; j++)
+      for (const u of j % 2 ? [-0.45, 0.45] : [0])
+        for (const [a, b, c] of [
+          [0, 0, [255, 206, 70]],
+          [0.17, 0, CREAM],
+          [-0.17, 0, CREAM],
+          [0, 0.028, CREAM],
+          [0, -0.028, CREAM],
+        ])
+          L.push(gem(u + a, 0.32 + j * 0.095 + b, 0.07, 0.013, c));
     sewn(over, L);
   }
   J[16] = [0, 1.24, -0.1];
@@ -1328,8 +1518,15 @@ function girl(cr) {
       P.turn([0], Z(0.13 * s));
       P.turn(TORSO, Z(-0.07 * s - 0.01 * Math.sin(a)));
       P.turn([3], mul(Y(0.16 * Math.sin(a)), Z(0.1 * s)));
-      P.turn(LA, Z(0.1)).turn([5, 6], mul(Z(0.06), X(-0.2))).turn([6], Z(0.35));
-      for (const [b, k] of [[16, 0.01], [17, 0.02], [18, 0.035]]) P.R[b] = mul(Z(k * Math.sin(a - b)), P.R[2]);
+      P.turn(LA, Z(0.1))
+        .turn([5, 6], mul(Z(0.06), X(-0.2)))
+        .turn([6], Z(0.35));
+      for (const [b, k] of [
+        [16, 0.01],
+        [17, 0.02],
+        [18, 0.035],
+      ])
+        P.R[b] = mul(Z(k * Math.sin(a - b)), P.R[2]);
       P.stand(10, add(ft[12], [-0.05, 0, 0.075]), [0.12, 0.2, 1], mojari[0]).stand(13, add(ft[15], [0.055, 0, 0]), [-0.05, 0.2, 1], mojari[1]);
       return P;
     },
@@ -1340,7 +1537,14 @@ function girl(cr) {
       P.R[9] = mul(mul(Z(0.5), X(-0.5)), P.R[8]);
       return P;
     };
-  clip('stand', drape(Array.from({ length: 16 }, (_, i) => hip(still((i / 16) * TAU))), dress, i => [0, 0.02 * Math.sin((i / 16) * TAU - 0.8)]));
+  clip(
+    'stand',
+    drape(
+      Array.from({ length: 16 }, (_, i) => hip(still((i / 16) * TAU))),
+      dress,
+      i => [0, 0.02 * Math.sin((i / 16) * TAU - 0.8)],
+    ),
+  );
   {
     const P = still(0);
     P.R[7] = mul(mul(Z(0.12), X(-2.5)), base.R[7]);
@@ -1350,7 +1554,13 @@ function girl(cr) {
   }
   clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.05, down: 0.02, back: -0.05, elbow: -0.02, grip: [0, -0.016, 0.012] })]);
   clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: 0.03, down: 0.02, back: -0.03 })]);
-  const m = pack('girl', M, F, clips, 19 + RING, { cyc: 1.06, pace: 1.3, near: 0.2, away: Uint8Array.from(M.v, v => (v.sleeve ? 1 : 0)), plant: [a0 / TAU, a0 / TAU + 0.5] });
+  const m = pack('girl', M, F, clips, 19 + RING, {
+    cyc: 1.06,
+    pace: 1.3,
+    near: 0.2,
+    away: Uint8Array.from(M.v, v => (v.sleeve ? 1 : 0)),
+    plant: [a0 / TAU, a0 / TAU + 0.5],
+  });
   // on a seat the ghaghro lies over the legs, one half to each side
   const sat = {
     v: M.v.map(v => ({ ...v, ...v.sit })),

@@ -1,13 +1,16 @@
 // Everything that moves by itself: villagers, animals, traffic, birds, flags.
-import { THREE, H, U, patch, depthMat, b64 } from './core.js';
-import { morePoses } from './pose.js';
+import { THREE, H, U, C, EXT, keyOf, patch, depthMat, b64, WATER_Y, inside, rnd, pick } from './core.js';
+import { rng } from './mesher.js';
+import { paint } from './street.js';
+import { baseOf } from './chunk.js';
+import { morePoses, sitting } from './pose.js';
+import { RICK, CHHAKDO, rickGeo, chhakdoGeo } from './auto.js';
+import { things } from './yard.js';
 const { Vector3: V3, Matrix4, Quaternion, Color } = THREE;
 const lin = h => {
-    const c = new Color(h);
-    return [c.r, c.g, c.b];
-  },
-  pick = a => a[(Math.random() * a.length) | 0],
-  rnd = (a, b) => a + Math.random() * (b - a);
+  const c = new Color(h);
+  return [c.r, c.g, c.b];
+};
 
 const geo = (m, extra) => {
   const p = b64(m.p, Int16Array),
@@ -25,8 +28,120 @@ const geo = (m, extra) => {
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true));
   g.setAttribute('aC', new THREE.BufferAttribute(b64(m.c, Uint8Array), 4));
-  g.setIndex(new THREE.BufferAttribute(b64(m.i, Uint16Array), 1));
+  g.setIndex(new THREE.BufferAttribute(m.i.buffer ? m.i : b64(m.i, Uint16Array), 1));
   return g;
+};
+
+/* ---------- plainer shapes for further away ---------- */
+// puts all corners of one colour that lie in the same small cube together; triangles that vanish are left out.
+// P = numbers per corner, tag(i) = what must not be mixed. Gives [new number of each corner, count]
+const gather = (P, n, cell, tag) => {
+  const at = new Map(),
+    to = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.round(P[i * 3] / cell)},${Math.round(P[i * 3 + 1] / cell)},${Math.round(P[i * 3 + 2] / cell)},${tag(i)}`;
+    at.has(k) || at.set(k, at.size);
+    to[i] = at.get(k);
+  }
+  return [to, at.size];
+};
+const kept = (I, to) => {
+  const O = [],
+    seen = new Set();
+  for (let i = 0; i < I.length; i += 3) {
+    const t = [to[I[i]], to[I[i + 1]], to[I[i + 2]]];
+    if (t[0] === t[1] || t[1] === t[2] || t[0] === t[2]) continue;
+    const k = [...t].sort((a, b) => a - b).join();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    O.push(...t);
+  }
+  return O;
+};
+// a person or animal: the same corners, fewer triangles between them
+const thin = (m, cell) => {
+  const p = b64(m.p, Int16Array),
+    c = b64(m.c, Uint8Array),
+    n = p.length / 3,
+    P = Float32Array.from(p, v => v * m.s),
+    [to, N] = gather(P, n, cell, i => (c[i * 4] >> 6) + ',' + (c[i * 4 + 1] >> 6) + ',' + c[i * 4 + 3]),
+    // each group is stood for by the corner nearest to its middle
+    M = new Float32Array(N * 4),
+    best = new Float32Array(N).fill(1e9),
+    who = new Uint16Array(N);
+  for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) M[to[i] * 4 + j] += j < 3 ? P[i * 3 + j] : 1;
+  for (let i = 0; i < n; i++) {
+    const g = to[i] * 4,
+      d = Math.hypot(P[i * 3] - M[g] / M[g + 3], P[i * 3 + 1] - M[g + 1] / M[g + 3], P[i * 3 + 2] - M[g + 2] / M[g + 3]);
+    if (d < best[to[i]]) {
+      best[to[i]] = d;
+      who[to[i]] = i;
+    }
+  }
+  return { ...m, i: Uint16Array.from(kept(b64(m.i, Uint16Array), to), g => who[g]) };
+};
+// a whole vehicle in one piece
+const plainer = (parts, cell) => {
+  const list = Object.values(parts),
+    n = list.reduce((s, g) => s + g.attributes.position.count, 0),
+    P = new Float32Array(n * 3),
+    I = [],
+    src = [];
+  let o = 0;
+  for (const g of list) {
+    const a = g.attributes;
+    for (let i = 0; i < a.position.count; i++) {
+      P.set([a.position.getX(i), a.position.getY(i), a.position.getZ(i)], (o + i) * 3);
+      src.push([a, i]);
+    }
+    if (g.index) for (const i of g.index.array) I.push(o + i);
+    else for (let i = 0; i < a.position.count; i++) I.push(o + i);
+    o += a.position.count;
+  }
+  const raw = (b, i, j) => b.array[i * b.itemSize + j],
+    [to, N] = gather(P, n, cell, i => {
+      const [a, k] = src[i];
+      return (
+        (raw(a.aC, k, 0) >> 6) +
+        ',' +
+        (raw(a.aC, k, 1) >> 6) +
+        ',' +
+        raw(a.aC, k, 3) +
+        ',' +
+        raw(a.aM, k, 2) +
+        ',' +
+        Math.round(a.normal.getY(k)) +
+        ',' +
+        Math.round(a.normal.getX(k))
+      );
+    }),
+    Q = new Float32Array(N * 3),
+    R = new Float32Array(N * 3),
+    C = new Uint8Array(N * 4),
+    M = new Uint8Array(N * 3),
+    W = new Float32Array(N);
+  for (let i = 0; i < n; i++) {
+    const g = to[i],
+      [a, k] = src[i];
+    for (let j = 0; j < 3; j++) Q[g * 3 + j] += P[i * 3 + j];
+    R[g * 3] += a.normal.getX(k);
+    R[g * 3 + 1] += a.normal.getY(k);
+    R[g * 3 + 2] += a.normal.getZ(k);
+    if (!W[g]) {
+      for (let j = 0; j < 4; j++) C[g * 4 + j] = raw(a.aC, k, j);
+      for (let j = 0; j < 3; j++) M[g * 3 + j] = raw(a.aM, k, j);
+    }
+    W[g]++;
+  }
+  for (let g = 0; g < N; g++) for (let j = 0; j < 3; j++) Q[g * 3 + j] /= W[g];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(Q, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(R, 3));
+  g.setAttribute('aC', new THREE.BufferAttribute(C, 4));
+  g.setAttribute('aM', new THREE.BufferAttribute(M, 3));
+  g.setIndex(kept(I, to));
+  g.computeVertexNormals();
+  return { body: g };
 };
 
 /* ---------- crowds: one draw per kind, bones in a small texture ---------- */
@@ -34,8 +149,27 @@ const SKIN = `attribute vec4 aC,aK,aW,iM,iA; attribute vec3 iC1,iC2,iC3; attribu
 void bone_(float f0,float f1,float t){ vec4 R0=vec4(0.),R1=vec4(0.),R2=vec4(0.); for(int i=0;i<3;i++){ float w=i==0?aW.x:i==1?aW.y:aW.z; int x=int((i==0?aK.x:i==1?aK.y:aK.z)+.5)*3; int a=int(f0),b=int(f1); R0+=w*mix(texelFetch(tBone,ivec2(x,a),0),texelFetch(tBone,ivec2(x,b),0),t); R1+=w*mix(texelFetch(tBone,ivec2(x+1,a),0),texelFetch(tBone,ivec2(x+1,b),0),t); R2+=w*mix(texelFetch(tBone,ivec2(x+2,a),0),texelFetch(tBone,ivec2(x+2,b),0),t); }
  float c=cos(iM.w),s=sin(iM.w); mat3 Y=mat3(c,0.,-s,0.,1.,0.,s,0.,c); mat3 B=mat3(R0.x,R1.x,R2.x,R0.y,R1.y,R2.y,R0.z,R1.z,R2.z); sk_=Y*B; st_=Y*(vec3(R0.w,R1.w,R2.w)*iS)+iM.xyz; }`;
 const SKB = 'float fr_=fract(uTime*iA.w+iA.z)*iA.y; float f0_=floor(fr_); bone_(iA.x+min(f0_,iA.y-1.),iA.x+mod(f0_+1.,iA.y),fr_-f0_);';
+// the movements of one kind, for all its shapes
+const moves = m => {
+  const q = m.q || b64(m.m, Int16Array),
+    bones = m.bones || 16,
+    F = q.length / (bones * 12),
+    T = new Float32Array(q.length),
+    clips = {};
+  for (let i = 0; i < q.length; i++) T[i] = q[i] / 8192;
+  const t = new THREE.DataTexture(T, bones * 3, F, THREE.RGBAFormat, THREE.FloatType);
+  t.minFilter = t.magFilter = THREE.NearestFilter;
+  t.needsUpdate = true;
+  let o = 0;
+  for (const [c, l] of Object.entries(m.clips)) {
+    clips[c] = [o, l];
+    o += l;
+  }
+  return { t, clips };
+};
 class Kind {
-  constructor(scene, m, cap, shadow, top) {
+  // shade: this one is only seen by the sun
+  constructor(scene, m, cap, { t, clips }, shade) {
     const g = geo(m, new THREE.InstancedBufferGeometry()),
       k = b64(m.k, Uint8Array),
       w = b64(m.w, Uint8Array),
@@ -63,21 +197,7 @@ class Kind {
       g.setAttribute(a, b);
       this.at[a] = b;
     }
-    this.mlo = m.lo;
-    const q = (top || m).q || b64((top || m).m, Int16Array),
-      B = m.bones || 16,
-      F = q.length / (B * 12),
-      T = new Float32Array(q.length);
-    for (let i = 0; i < q.length; i++) T[i] = q[i] / 8192;
-    const t = new THREE.DataTexture(T, B * 3, F, THREE.RGBAFormat, THREE.FloatType);
-    t.minFilter = t.magFilter = THREE.NearestFilter;
-    t.needsUpdate = true;
-    this.clips = {};
-    let o = 0;
-    for (const [c, l] of Object.entries((top || m).clips)) {
-      this.clips[c] = [o, l];
-      o += l;
-    }
+    this.clips = clips;
     const u = { tBone: { value: t } },
       h = {
         key: 'crowd',
@@ -93,8 +213,14 @@ class Kind {
       u,
     );
     this.mesh.frustumCulled = false;
-    this.mesh.castShadow = this.mesh.receiveShadow = shadow;
+    this.mesh.castShadow = !!shade;
+    this.mesh.receiveShadow = !shade;
     this.mesh.name = 'crowd';
+    this.shade = shade;
+    if (shade) {
+      this.mesh.onBeforeShadow = () => (g.instanceCount = this.n);
+      this.mesh.onAfterShadow = () => (g.instanceCount = 0);
+    }
     this.mesh.renderOrder = -3;
     this.cap = cap;
     this.n = 0;
@@ -117,7 +243,7 @@ class Kind {
     A.iS.array[i] = a.s;
   }
   end() {
-    this.g.instanceCount = this.n;
+    this.g.instanceCount = this.shade ? 0 : this.n;
     this.mesh.visible = this.n > 0;
     if (this.n) for (const k in this.at) this.at[k].needsUpdate = true;
   }
@@ -183,6 +309,8 @@ const WHEEL = {
     sl: [1.08, 0.5, -3, 0.5],
     sr: [-1.08, 0.5, -3, 0.5],
   },
+  rick: RICK,
+  chhakdo: CHHAKDO,
 };
 const PAINTS = {
     car: [0xd9dadb, 0x9aa0a6, 0x7c1f22, 0x2d4a72, 0xf1f1ee, 0x555a60],
@@ -194,33 +322,28 @@ const PAINTS = {
     bus: [0xe6dfcb],
     truck: [0xd9741a, 0xc23b22, 0xd8b23a],
     cart: [0xffffff],
+    rick: [0x1c1c1f, 0x2c7a3c, 0x1c1c1f, 0x2c7a3c, 0x24406e],
+    chhakdo: [0xa3201c, 0x1d4e9c, 0x1f6b35, 0xc7571a],
   },
-  SECOND = { bus: 0xb23a1e, truck: 0x23508f, bike: 0x8f1d1d };
+  SECOND = { bus: 0xb23a1e, truck: 0x23508f, bike: 0x8f1d1d, rick: 0xeeb01e, chhakdo: 0xe8b83a },
+  // how many of each can be drawn at once
+  CAP = { bike: 46, scooter: 26, rick: 18, chhakdo: 10, tractor: 12, trolley: 10, truck: 10, bus: 9, car: 14, jeep: 14, cart: 5 };
 class Fleet {
-  // instanced vehicles
-  constructor(scene, models, mat, cap) {
+  // instanced vehicles: in full with turning wheels close by, plainer and in one piece further off, and one that only the sun sees
+  constructor(scene, models, mat, more, q) {
     this.k = {};
-    for (const m of models) {
-      const G = vehicleGeo(m),
-        parts = {};
-      for (const [n, g] of Object.entries(G)) {
-        const T1 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3),
-          T2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3),
-          Lt = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1),
-          gi = g.clone();
-        gi.setAttribute('iT1', T1);
-        gi.setAttribute('iT2', T2);
-        gi.setAttribute('iL', Lt);
-        const q = new THREE.InstancedMesh(gi, mat, cap);
-        q.name = 'veh';
-        q.renderOrder = -3;
-        q.castShadow = q.receiveShadow = true;
-        q.frustumCulled = false;
-        q.count = 0;
-        scene.add(q);
-        parts[n] = { q, T1, T2, Lt };
-      }
-      this.k[m.name] = { parts, n: 0, G };
+    this.far = q.vehicles; // where the plainer shapes begin
+    this.shade = q.span * 1.6 + 6;
+    for (const [name, G] of [...models.map(m => [m.name, vehicleGeo(m)]), ...Object.entries(more)]) {
+      const cap = CAP[name] || 12,
+        big = name === 'bus' || name === 'truck' ? 1.6 : 1,
+        mid = plainer(G, 0.07 * big);
+      this.k[name] = [
+        [G, Math.ceil(cap * 0.6)],
+        [mid, cap],
+        [plainer(G, 0.2 * big), cap],
+        [q.shadow > 1024 ? mid : plainer(G, 0.12 * big), cap, 1],
+      ].map(([G, cap, shade]) => this.level(scene, G, mat, cap, shade));
     }
     this.M = new Matrix4();
     this.W = new Matrix4();
@@ -230,16 +353,47 @@ class Fleet {
     this.one = new V3(1, 1, 1);
     this.p = new V3();
   }
-  begin() {
-    for (const k in this.k) this.k[k].n = 0;
+  level(scene, G, mat, cap, shade) {
+    const parts = {},
+      K = { parts, n: 0, G, cap, shade };
+    for (const [n, g] of Object.entries(G)) {
+      const T1 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3),
+        T2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3),
+        Lt = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1),
+        gi = g.clone();
+      gi.setAttribute('iT1', T1);
+      gi.setAttribute('iT2', T2);
+      gi.setAttribute('iL', Lt);
+      const q = new THREE.InstancedMesh(gi, mat, cap);
+      q.name = 'veh';
+      q.renderOrder = -3;
+      q.castShadow = !!shade;
+      q.receiveShadow = !shade;
+      q.frustumCulled = false;
+      q.count = 0;
+      if (shade) {
+        q.onBeforeShadow = () => (q.count = K.n);
+        q.onAfterShadow = () => (q.count = 0);
+      }
+      scene.add(q);
+      parts[n] = { q, T1, T2, Lt };
+    }
+    return K;
   }
-  add(kind, v) {
-    const K = this.k[kind],
-      i = K.n;
-    if (i >= 16) return;
-    K.n++;
-    const W = WHEEL[kind] || {};
+  begin() {
+    for (const k in this.k) for (const K of this.k[k]) K.n = 0;
+  }
+  // d = metres from the eye
+  add(kind, v, d) {
     this.M.compose(this.p.set(v.x, v.h, -v.y), this.Q.setFromEuler(this.E.set(v.pitch || 0, v.ry, v.roll || 0)), this.one);
+    const L = this.k[kind];
+    this.put(L[d < this.far[0] ? 0 : d < this.far[1] ? 1 : 2], WHEEL[kind] || {}, v);
+    if (d < this.shade) this.put(L[3], {}, v);
+  }
+  put(K, W, v) {
+    const i = K.n;
+    if (i >= K.cap) return;
+    K.n++;
     for (const n in K.parts) {
       const P = K.parts[n],
         w = W[n];
@@ -256,11 +410,10 @@ class Fleet {
     }
   }
   end() {
-    for (const k in this.k) {
-      const K = this.k[k];
+    for (const K of Object.values(this.k).flat()) {
       for (const n in K.parts) {
         const P = K.parts[n];
-        P.q.count = K.n;
+        P.q.count = K.shade ? 0 : K.n;
         P.q.visible = K.n > 0;
         if (K.n) {
           P.q.instanceMatrix.needsUpdate = P.T1.needsUpdate = P.T2.needsUpdate = P.Lt.needsUpdate = true;
@@ -274,242 +427,385 @@ const tint = (k, i) => {
   return { t1: lin(a[(i ?? (Math.random() * 99) | 0) % a.length]), t2: lin(SECOND[k] || 0x888888) };
 };
 
+/* ---------- who lives where ---------- */
+const FIRST = {
+    town: ['man', 'man', 'man', 'man', 'woman', 'woman', 'dada', 'kid', 'kid', 'cow', 'dog', 'goat'],
+    village: ['man', 'man', 'dada', 'dada', 'woman', 'woman', 'panihari', 'kid', 'kid', 'cow', 'buffalo', 'dog', 'goat'],
+    land: ['man', 'dada', 'dada', 'woman', 'panihari', 'cow', 'buffalo', 'man', 'goat'],
+  },
+  // what drives on each kind of road
+  ON = {
+    hwy: ['truck', 'truck', 'truck', 'bus', 'bus', 'car', 'car', 'jeep', 'jeep', 'bike', 'bike', 'tractor', 'rick'],
+    rural: ['bike', 'bike', 'bike', 'bike', 'tractor', 'tractor', 'jeep', 'jeep', 'car', 'cart', 'rick', 'chhakdo', 'bus'],
+    street: ['bike', 'bike', 'bike', 'bike', 'scooter', 'rick', 'rick', 'rick', 'chhakdo', 'car', 'tractor', 'cart'],
+    lane: ['bike', 'bike', 'bike', 'scooter', 'rick'],
+  },
+  TOP = { truck: 14.5, bus: 16, car: 20, jeep: 18.5, bike: 15, scooter: 12, tractor: 6.4, rick: 11.5, chhakdo: 10.5, cart: 1.35 },
+  LIMIT = { hwy: 1, rural: 0.82, village: 0.55, cc: 0.42, lane: 0.33, dirt: 0.4 },
+  WIDE = { truck: 1.25, bus: 1.25, tractor: 0.95, car: 0.9, jeep: 0.9, cart: 0.9, rick: 0.72, chhakdo: 0.8, bike: 0.45, scooter: 0.45 },
+  LONG = { truck: 4.2, bus: 5, tractor: 3.2, car: 2.1, jeep: 2.2, cart: 3.2, rick: 1.4, chhakdo: 1.7, bike: 1, scooter: 0.9 };
+// the narrowest road each kind drives on; the lanes of a bazaar are left to what is small
+const needs = (kind, bazaar) =>
+    WIDE[kind] > 1 ? 5.5 : WIDE[kind] < 0.5 ? 0 : WIDE[kind] < 0.85 ? 3.2 : !bazaar && (kind === 'tractor' || kind === 'cart') ? 3.5 : 4.3,
+  kindOfRoad = r => (r.k === 'hwy' ? 'hwy' : r.k === 'rural' || r.k === 'dirt' ? 'rural' : r.k === 'lane' ? 'lane' : 'street'),
+  HOME = new Set(['ghar', 'juno', 'pucca', 'tiled', 'tall', 'kuti', 'flats']);
+
 export class Life {
-  constructor(scene, data, models, roads, village, env, q) {
-    this.scene = scene;
-    this.roads = roads;
-    this.q = q;
+  // from place.js of the village: zone(x, y) = what kind of place that is, people(life, data) puts everybody at its landmarks
+  constructor(scene, data, models, roads, town, env, q, { zone, people, ALWAYS }) {
+    Object.assign(this, { scene, roads, q, data, town, zone, roost: data.b.filter(b => ALWAYS.includes(b.t)) }); // pigeons circle round the high landmarks
     this.K = {};
     morePoses(models.crowd);
-    const caps = { man: 40, rider: 2, dada: 26, woman: 26, panihari: 12, kid: 22, cow: 30, buffalo: 34, camel: 6, goat: 34, dog: 12, mor: 10 };
+    if (!models.crowd.some(m => m.name === 'sitter')) models.crowd.push(sitting(models.crowd.find(m => m.name === 'woman')));
+    const caps = { sitter: 14, man: 60, rider: 2, dada: 34, woman: 34, panihari: 10, kid: 26, cow: 40, buffalo: 34, camel: 6, goat: 30, dog: 12, mor: 8 };
+    // each kind in four shapes: close by, a little further, far off, and the one that throws the shadow
     this.Q = {};
+    this.Z = {};
+    this.D = {};
     for (const m of models.crowd) {
-      const c = caps[m.name] || 16;
-      this.K[m.name] = new Kind(scene, m, Math.ceil(c * 0.6), true);
-      this.Q[m.name] = new Kind(scene, m.lo, c, true, m);
+      const c = caps[m.name] || 16,
+        b = moves(m),
+        small = thin(m.lo, m.name === 'dog' || m.name === 'goat' || m.name === 'mor' ? 0.07 : 0.1);
+      this.K[m.name] = new Kind(scene, m, Math.ceil(c * 0.6), b);
+      this.Q[m.name] = new Kind(scene, m.lo, c, b);
+      this.Z[m.name] = new Kind(scene, small, c, b);
+      this.D[m.name] = new Kind(scene, small, c, b, true);
     }
     this.vmat = vehicleMaterial(env);
-    this.fleet = new Fleet(scene, models.vehicles, this.vmat, 16);
-    this.A = [];
-    this.V = [];
-    this.data = data;
-    const B = Object.fromEntries(data.places.map(p => [p.id, p])),
-      R = roads.by,
-      bl = t => data.b.filter(b => b.t === t),
-      loc = (b, lx, lz) => [b.x + Math.cos(b.r) * lx + Math.sin(b.r) * lz, b.y + Math.sin(b.r) * lx - Math.cos(b.r) * lz];
-    // people walking along the lanes
-    const lanes = ['app', 'bazaar', 'south', 'bazaar', 'gali', 'in1', 'in2', 'east', 'mid', 'patel', 'north'];
-    for (let i = 0; i < 46; i++) {
-      const r = R[lanes[i % lanes.length]];
-      this.walker(pick(['man', 'man', 'dada', 'woman', 'woman', 'panihari', 'kid']), r, r.id === 'app' ? rnd(300, r.len) : rnd(0, r.len));
+    this.fleet = new Fleet(scene, models.vehicles, this.vmat, { rick: rickGeo(), chhakdo: chhakdoGeo() }, q);
+    this.A = []; // people and animals that walk, or stand at one fixed place
+    this.V = []; // traffic
+    this.sq = new Map(); // 80 m square -> who stands there and what is parked there
+    this.still = []; // the parked vehicles close by, as things to bump into
+    this.stuff = new Map(); // 80 m square -> the things in its yards and streets
+    for (const t of things(data)) {
+      const k = keyOf(t.x, t.y);
+      this.stuff.has(k) || this.stuff.set(k, []);
+      this.stuff.get(k).push(t);
     }
-    for (let i = 0; i < 7; i++) this.walker(pick(['man', 'dada', 'woman']), pick([R.app, R.west, R.farm, R.southtrk]), rnd(60, 380));
-    const pw = R.bazaar;
-    for (let i = 0; i < 4; i++) this.walker('panihari', pw, rnd(40, pw.len));
-    for (const k of ['panihari', 'panihari', 'kid', 'dada']) this.walker(k, R.naklang, rnd(20, 230));
-    // the square: elders on the platform round the banyan, tea stall talk
-    const [bx, by] = data.banyan;
-    for (let i = 0; i < 9; i++) {
-      const a = (i / 9) * 6.283 + 0.2;
-      if (i % 4 === 3) continue;
-      this.put(i % 3 ? 'dada' : 'man', bx + Math.sin(a) * 2.95, by - Math.cos(a) * 2.95, a, 'sit', { up: 0 });
+    this.parked = []; // vehicles at the landmarks
+    this.near = [];
+    this.walkers = [];
+    this.landmarks(data);
+    people(this, data);
+    this.birds(scene);
+    this.flag(scene, town.flags);
+    for (let i = 0; i < q.cars; i++) this.V.push({ x: 1e9, y: 1e9, d: 1e9, off: 1, v: 0, kind: 'bike', road: null, ...tint('bike'), roll_: 0 });
+    for (let i = 0; i < q.people; i++) {
+      const a = this.agent('man', { x: 1e9, y: 1e9, wk: 1, out: 1 });
+      this.walkers.push(a);
+      this.A.push(a);
     }
-    for (const [i, s] of bl('parlour').entries()) {
-      const [x, y] = loc(s, rnd(-1.6, 1.6), s.d / 2 + 1.1);
-      this.put(pick(['man', 'man', 'dada', 'woman']), x, y, s.r + Math.PI + rnd(-0.5, 0.5), 'stand');
-      if (i % 2) {
-        const [X, Y] = loc(s, rnd(-1.8, 1.8), s.d / 2 + 2.1);
-        this.put(pick(['man', 'dada']), X, Y, s.r + rnd(-0.8, 0.8), 'stand');
-      }
-    }
-    const sc = bl('school')[0];
-    if (sc) {
-      for (let i = 0; i < 12; i++) this.runner('kid', ...loc(sc, 10, 2), 3 + (i % 4) * 1.3, i);
-      for (let i = 0; i < 5; i++) {
-        const [x, y] = loc(sc, -13 + i * 1.2, 8.4 + (i % 2) * 0.6);
-        this.put('kid', x, y, sc.r + rnd(-2, 2), 'stand');
-      }
-    }
-    const da = bl('dairy')[0];
-    if (da)
-      for (let i = 0; i < 4; i++) {
-        const [x, y] = loc(da, -3.6 + (i % 2) * 0.6, da.d / 2 + 1.3 + i * 0.8);
-        this.put(i % 2 ? 'man' : 'woman', x, y, da.r + Math.PI, 'stand');
-      }
-    // Vijay store: the shopkeeper, two customers and one more by the wall
-    const vj = bl('vijay')[0];
-    if (vj)
-      for (const [k, x, z, a] of [
-        ['man', -3.4, vj.d / 2 - 1.7, 0.2],
-        ['man', -2.9, vj.d / 2 + 0.4, 3.3],
-        ['kid', -3.9, vj.d / 2 + 0.7, 2.9],
-        ['dada', 2.2, vj.d / 2 + 1.1, 0.5],
-      ])
-        this.put(k, ...loc(vj, x, z), vj.r + a, 'stand');
-    // elders sitting in front of the panchayat gate
-    const pg = bl('panchayat')[0];
-    if (pg) {
-      for (let i = 0; i < 4; i++) this.put(i === 1 ? 'man' : 'dada', ...loc(pg, -1.25 + i * 0.85, pg.d / 2 + 0.72), pg.r + rnd(-0.35, 0.35), 'sit', { up: 0 });
-      this.put('man', ...loc(pg, -2.6, pg.d / 2 + 1.8), pg.r + 0.6, 'stand');
-    }
+  }
+  /* ---------- people at the landmarks ---------- */
+  landmarks(data) {
+    const bl = t => data.b.filter(b => b.t === t),
+      loc = this.loc;
     for (const te of bl('temple'))
-      for (let i = 0; i < 4; i++) {
-        const [x, y] = loc(te, [-3.6, -2.4, 2.3, 3.5][i], 8.4 - (i % 2) * 0.5); // the steps stay free
-        this.put(pick(['woman', 'dada', 'man']), x, y, te.r + Math.PI, 'stand');
-      }
-    for (const te of [...bl('mandir'), ...bl('goga'), ...bl('dehri')])
-      for (let i = 0; i < 2; i++) {
-        const [x, y] = loc(te, i ? 2.3 : -2.1, te.d / 2 + 2.2 + i * 0.5);
-        this.put(pick(['woman', 'dada', 'man']), x, y, te.r + Math.PI, 'stand');
-      }
-    const bs = bl('shelter')[0];
-    if (bs) {
-      for (let i = 0; i < 3; i++) {
-        const [x, y] = loc(bs, -3.2 + i * 1.3, -bs.d / 2 + 0.75);
-        this.put(i === 1 ? 'dada' : 'man', x, y, bs.r, 'sit', { up: 0.32 });
-      }
-      const [x, y] = loc(bs, 2, bs.d / 2 + 1.4);
-      this.put('woman', x, y, bs.r, 'stand');
+      this.wait(te, [
+        ['woman', -3.6, 8.4, 3.1],
+        ['dada', -2.4, 7.9, 3],
+        ['man', 2.3, 8.4, 3.3],
+        ['woman', 3.5, 7.9, 3.1],
+        ['dada', -6, te.d / 2 + 1.6, 0.3],
+        ['woman', 5.4, te.d / 2 + 1.9, 2.8],
+      ]);
+    for (const te of [...bl('mandir'), ...bl('dehri')])
+      this.wait(te, [
+        ['dada', -2.1, te.d / 2 + 2.2, 3],
+        ['woman', 2.3, te.d / 2 + 2.7, 3.2],
+      ]);
+    for (const pg of bl('panchayat')) {
+      for (let i = 0; i < 4; i++) this.put(i === 1 ? 'man' : 'dada', ...loc(pg, -1.25 + i * 0.85, pg.d / 2 + 0.72), pg.r + rnd(-0.35, 0.35), 'sit');
+      this.put('man', ...loc(pg, -2.6, pg.d / 2 + 1.8), pg.r + 0.6, 'stand');
+      this.park('bike', ...loc(pg, 7.4, pg.d / 2 + 1.4), pg.r + 1.3, 1);
     }
-    data.b
-      .filter(b => (b.t === 'pucca' || b.t === 'tiled') && b.s % 6 === 0)
-      .slice(0, 26)
-      .forEach(b => {
-        const [x, y] = loc(b, ((b.s % 5) - 2) * 0.9, b.d / 2 + 1.0);
-        this.put(pick(['dada', 'woman', 'man', 'kid']), x, y, b.r + rnd(-0.9, 0.9), 'stand');
-      });
-    // farm work and shepherd with goats
-    const g0 = rnd(120, 200);
-    this.walker('dada', R.farm, g0, { lat: 0, speed: 0.75, dir: 1, tag: 'shep' });
-    for (let i = 0; i < 20; i++)
-      this.walker('goat', R.farm, g0 + 2.5 + (i % 7) * 1.15 + rnd(-0.3, 0.3), {
+    for (const bs of bl('shelter')) {
+      for (let i = 0; i < 3; i++) this.put(i === 1 ? 'dada' : 'man', ...loc(bs, -3.2 + i * 1.3, -bs.d / 2 + 0.75), bs.r, 'sit', { up: 0.32 });
+      this.put('woman', ...loc(bs, 2, bs.d / 2 + 1.4), bs.r, 'stand');
+    }
+    for (const [k, x, y] of data.herd || []) {
+      if (k === 'wade') {
+        // cooling off: only head and back above the water
+        this.put('buffalo', x, y, rnd(0, 6.28), 'stand', { up: 0.01, s: rnd(0.92, 1.05), rate: 0.06 }).h = WATER_Y - rnd(0.72, 1.02);
+        continue;
+      }
+      this.put(k === 'buff' ? 'buffalo' : k, x, y, rnd(0, 6.28), Math.random() < 0.6 ? 'stand' : 'graze', { s: rnd(0.9, 1.05) });
+    }
+    this.town.cattle
+      .slice(0, 60)
+      .forEach(([x, y], i) => this.put(i % 5 < 3 ? 'buffalo' : 'cow', x, y, rnd(0, 6.28), i % 2 ? 'stand' : 'graze', { s: rnd(0.86, 1.03) }));
+  }
+  // somebody with goats, s metres along a road
+  shepherd(road, s, goats) {
+    this.walker('dada', road, s, { lat: 0, speed: 0.75, dir: 1, tag: 'shep' });
+    for (let i = 0; i < goats; i++)
+      this.walker('goat', road, s + 2.5 + (i % 6) * 1.15 + rnd(-0.3, 0.3), {
         lat: -1.7 + (i % 4) * 1.1 + rnd(-0.2, 0.2),
         speed: 0.75,
         dir: 1,
+        tag: 'shep',
         wob: rnd(0, 6),
       });
-    // cattle: in the sheds, by the pond, and a few wandering cows
-    village.cattle.slice(0, 90).forEach(([x, y], i) => {
-      for (let k = 0; k < 1 + (i % 3 === 0); k++)
-        this.put(i % 5 < 3 ? 'buffalo' : 'cow', x + k * 1.5 - 0.4, y + (k ? 0.4 : 0), rnd(0, 6.28), i % 2 ? 'stand' : 'graze', {
-          s: rnd(0.86, 1.03),
-        });
-    });
-    (data.herd || []).forEach(([k, x, y], i) => this.put(k, x, y, rnd(0, 6.28), i % 3 ? 'stand' : 'graze', { s: rnd(0.9, 1.05) }));
-    for (const [r, s, k] of [
-      ['app', 380, 'cow'],
-      ['west', 130, 'cow'],
-      ['main', 1330, 'cow'],
-      ['south', 60, 'cow'],
-      ['west', 240, 'buffalo'],
-      ['west', 246, 'buffalo'],
-      ['west', 252, 'buffalo'],
-    ])
-      this.walker(k, R[r], s, { speed: 0.55, lat: R[r].w * 0.5 + 0.4 });
-    for (let i = 0; i < 9; i++) {
-      const r = R[lanes[(i * 5) % lanes.length]];
-      i % 3
-        ? this.walker('dog', r, rnd(20, r.len), { speed: 0.95 })
-        : this.put(
-            'dog',
-            ...(p => {
-              const l = (i % 2 ? 1 : -1) * (r.w / 2 + 0.7);
-              return [p.x - p.dy * l, p.y + p.dx * l];
-            })(roads.pos(r, rnd(10, r.len - 5))),
-            rnd(0, 6.28),
-            'stand',
-          );
+  }
+  peacock(x, y) {
+    this.put('mor', x, y, rnd(0, 6.28), pick(['graze', 'stand', 'walk']), { mor: 1, roam: 1 });
+  }
+  // people who wait at a building: [who, right, forward, turned by, how they stand, how high]
+  wait(b, list) {
+    for (const [k, x, z, a, clip = 'stand', up = 0] of list) this.put(k, ...this.loc(b, x, z), b.r + a, clip, { up });
+  }
+  loc = (b, lx, lz) => [b.x + Math.cos(b.r) * lx + Math.sin(b.r) * lz, b.y + Math.sin(b.r) * lx - Math.cos(b.r) * lz];
+  park(kind, x, y, ry, p, list = this.parked) {
+    // not where it would leave less than 2.6 m of the lane open
+    const h = this.roads.at(x, y);
+    if (h) {
+      const c = Math.cos(ry),
+        s = Math.sin(ry),
+        a = WIDE[kind] || 1,
+        l = kind === 'tractor' ? 1.9 : LONG[kind] || 1.9;
+      let lo = 1e9,
+        hi = -1e9;
+      for (const [u, v] of [
+        [-a, -l],
+        [a, -l],
+        [-a, l],
+        [a, l],
+      ]) {
+        const { lat } = this.roads.seg(h.r, h.i, x + c * u + s * v, y + s * u - c * v);
+        lo = Math.min(lo, lat);
+        hi = Math.max(hi, lat);
+      }
+      const half = h.r.w / 2;
+      if (Math.max(half + Math.min(lo, half), half - Math.max(hi, -half)) < Math.min(2.6, h.r.w - 0.4)) return;
     }
-    for (const [x, y] of [
-      [-318, 330],
-      [-560, 50],
-      [-520, 78],
-      [250, 300],
-      [-640, 30],
-      [330, -120],
-      [-345, 276],
-    ])
-      this.put('mor', x, y, rnd(0, 6.28), pick(['graze', 'stand', 'walk']), { mor: 1, roam: 1 });
-    // traffic (drives on the left)
-    const ride = (road, s, dir, kind, sp, o = {}) => {
-        const v = { road: R[road], s, dir, kind, sp, v: sp, ...tint(kind, o.p), roll_: 0, ...o };
-        if (kind === 'bike') v.man = this.agent('man', { clip: 'ride' });
-        if (kind === 'tractor') {
-          v.man = this.agent('dada', { clip: 'drive' });
-          if (o.trolley !== false) v.tr = { ...tint('trolley'), roll_: 0 };
-        }
-        if (kind === 'cart') {
-          v.man = this.agent('dada', { clip: 'sit' });
-          v.cam = this.agent('camel', { clip: 'walk', rate: sp / CYCLE.camel });
-        }
-        this.V.push(v);
-        return v;
+    list.push({ kind, x, y, ry, h: this.roads.ground(x, y).y, ...tint(kind, p), roll: kind === 'bike' || kind === 'scooter' ? 0.13 : 0 });
+  }
+  /* ---------- people at ordinary doors: the same ones every time you come by ---------- */
+  folk(k) {
+    const o = { a: [], p: [] },
+      H = this.town.houses,
+      loc = this.loc,
+      clear = (x, y, m) => {
+        const e = this.roads.at(x, y);
+        return !e || e.e > m;
       },
-      NL = R.nh.len,
-      ML = R.main.len;
-    ride('nh', 0.15 * NL, 1, 'truck', 14, { p: 0 });
-    ride('nh', 0.55 * NL, -1, 'bus', 16);
-    ride('nh', 0.82 * NL, 1, 'car', 21, { p: 1 });
-    ride('nh', 0.35 * NL, -1, 'truck', 13.5, { p: 1 });
-    ride('nh', 0.05 * NL, -1, 'jeep', 19);
-    ride('nh', 0.68 * NL, 1, 'bike', 15);
-    ride('nh', 0.95 * NL, -1, 'car', 20, { p: 0 });
-    ride('nh', 0.47 * NL, 1, 'bus', 15.5);
-    ride('main', 0.22 * ML, 1, 'tractor', 6.2, { p: 0 });
-    ride('main', 0.6 * ML, -1, 'bike', 12, { p: 1 });
-    ride('main', 0.4 * ML, 1, 'jeep', 13, { p: 0 });
-    ride('main', 0.8 * ML, 1, 'bike', 11, { p: 0 });
-    ride('main', 0.5 * ML, -1, 'cart', 1.35);
-    ride('main', 0.33 * ML, -1, 'car', 13, { p: 4 });
-    ride('main', 0.72 * ML, -1, 'tractor', 5.8, { p: 1 });
-    ride('app', 200, 1, 'bike', 7.5, { p: 2 });
-    ride('west', 380, -1, 'tractor', 4.2, { p: 1, trolley: false });
-    ride('farm', 120, -1, 'cart', 1.25);
-    this.parked = [];
-    const park = (kind, x, y, ry, p) =>
-      this.parked.push({ kind, x, y, ry, h: roads.ground(x, y).y, ...tint(kind, p), roll: kind === 'bike' || kind === 'scooter' ? 0.13 : 0 });
-    data.b
-      .filter(b => (b.t === 'pucca' || b.t === 'tall') && b.s % 4 === 0)
-      .slice(0, 30)
-      .forEach((b, i) => {
-        const [x, y] = loc(b, b.w / 2 - 1.4, b.d / 2 + 0.8);
-        if (roads.at(x, y) && roads.at(x, y).e < 0.2) return;
-        park(['bike', 'scooter', 'bike'][i % 3], x, y, b.r + 1.25, i);
-      });
-    // motorbikes and a jeep where the Street View pictures show them
-    for (const [t, x, z, a, k, p] of [
-      ['vijay', 1.4, 1.5, 1.2, 'bike', 0],
-      ['vijay', 7.1, -1.2, 0.5, 'bike', 3],
-      ['vijay', -14, 1.7, 1.45, 'jeep', 0],
-      ['panchayat', 7.4, 1.4, 1.3, 'bike', 1],
-      ['dairy', 3.4, 2.4, 2.9, 'bike', 2],
-      ['dairy', 4.6, 2.1, 2.7, 'bike', 4],
-    ]) {
-      const b = bl(t)[0];
-      if (b) park(k, ...loc(b, x, b.d / 2 + z), b.r + a, p);
+      put = (t, b, x, z, a, clip, h, more) => {
+        const p = loc(b, x, z),
+          [X, Y] = h === undefined && clip !== 'sit' ? this.beside(...p, 0.12) : p,
+          c = this.agent(t, { x: X, y: Y, ry: b.r + a, clip, rate: 0.16, fix: 1, ...more });
+        c.h = h ?? this.roads.ground(X, Y).y;
+        o.a.push(c);
+      };
+    for (let i = H.from[k], n = i + H.count[k]; i < n; i++) {
+      const b = H.get(i),
+        r = rng(b.s * 31 + 7),
+        w = b.w / 2,
+        d = b.d / 2,
+        one = L => L[(r() * L.length) | 0],
+        farm = b.zone === 'farm';
+      if (b.t === 'dukan') {
+        const c = paint(b);
+        if (!c.shut) {
+          if (r() < 0.62)
+            put(
+              r() < 0.75 ? 'man' : 'dada',
+              b,
+              -w + 0.7 + r() * Math.max(0.1, b.w - 2),
+              d - 1.42,
+              (r() - 0.5) * 0.7,
+              'stand',
+              baseOf(b) + 0.22 + c.q * 0.25 + (b.k === 'kapad' ? 0.3 : 0),
+            );
+          const busy = b.k === 'cha' ? 3 : b.k === 'farsan' || b.k === 'shak' || b.k === 'kirana' ? 2 : 1;
+          if (b.free > 1)
+            for (let j = 0; j < busy; j++) {
+              if (r() > 0.42) continue;
+              const x = (r() - 0.5) * (b.w - 0.9),
+                z = d + 0.85 + r() * Math.min(1, b.free - 0.9),
+                [X, Y] = loc(b, x, z);
+              if (clear(X, Y, -0.5))
+                put(
+                  one(b.k === 'shak' || b.k === 'kapad' || b.k === 'vasan' ? ['woman', 'woman', 'man'] : ['man', 'man', 'dada', 'woman', 'kid']),
+                  b,
+                  x,
+                  z,
+                  r() < 0.75 ? Math.PI + (r() - 0.5) : r() * 6,
+                  'stand',
+                );
+            }
+        }
+        if (b.free > 1.9 && r() < 0.34) {
+          const x = (r() < 0.5 ? -1 : 1) * (w - 0.6),
+            z = d + 1.35 + r() * 0.3,
+            [X, Y] = loc(b, x, z);
+          if (clear(X, Y, 0.15)) this.park(r() < 0.65 ? 'bike' : 'scooter', X, Y, b.r + (r() < 0.5 ? 1 : -1) * (1.2 + r() * 0.5), (r() * 9) | 0, o.p);
+        }
+      } else if (HOME.has(b.t)) {
+        if (b.free > 0.9 && r() < (farm ? 0.17 : 0.11)) {
+          const x = (r() - 0.5) * w,
+            z = d + 0.9 + r() * Math.min(1.5, b.free - 0.6),
+            [X, Y] = loc(b, x, z);
+          if (clear(X, Y, 0)) put(one(['dada', 'woman', 'kid', 'man', 'woman', 'kid']), b, x, z, (r() - 0.5) * 2, 'stand');
+        }
+        if (b.free > 2 && r() < 0.17) {
+          const x = (r() < 0.5 ? -1 : 1) * (w - 0.9),
+            [X, Y] = loc(b, x, d + 1.3);
+          if (clear(X, Y, 0.2)) this.park(r() < 0.6 ? 'bike' : 'scooter', X, Y, b.r + 1.25 + r() * 0.4, (r() * 9) | 0, o.p);
+        } else if (b.free > 4.4 && r() < (farm ? 0.09 : 0.06)) {
+          const [X, Y] = loc(b, (r() - 0.5) * Math.max(0, w - 1.5), d + 2.6);
+          if (clear(X, Y, 1.2))
+            this.park(
+              farm ? one(['tractor', 'tractor', 'jeep', 'chhakdo']) : one(['car', 'jeep', 'car', 'rick']),
+              X,
+              Y,
+              b.r + 1.5 + r() * 0.2,
+              (r() * 9) | 0,
+              o.p,
+            );
+        }
+        if (farm && b.free > 3.4 && b.yard && r() < 0.3) {
+          const x = -w + 0.6 + r() * 1.5,
+            [X, Y] = loc(b, x, d + 2.9);
+          if (clear(X, Y, 1)) put(r() < 0.6 ? 'buffalo' : 'cow', b, x, d + 2.9, r() * 6.28, r() < 0.5 ? 'stand' : 'graze', undefined, { rate: 0.09 });
+        }
+      } else if (b.t === 'market') {
+        const cows = b.zone === 'gaushala',
+          n = cows ? Math.min(9, Math.round((b.w * b.d) / 40)) : 2;
+        for (let j = 0; j < n; j++)
+          put(
+            cows ? (r() < 0.8 ? 'cow' : 'buffalo') : one(['man', 'dada']),
+            b,
+            (r() - 0.5) * (b.w - 2.5),
+            (r() - 0.5) * (b.d - 2.5),
+            r() * 6.28,
+            r() < 0.5 ? 'stand' : cows ? 'graze' : 'stand',
+            undefined,
+            cows ? { rate: 0.09, s: 0.8 + r() * 0.25 } : {},
+          );
+        if (!cows && r() < 0.4) this.park('tractor', ...loc(b, w * 0.5, d + 2.6), b.r + 1.57, 0, o.p);
+      } else if (b.t === 'godown') {
+        if (b.free > 5 && r() < 0.24) {
+          const [X, Y] = loc(b, 0, d + 3);
+          if (clear(X, Y, 1.6)) this.park(r() < 0.6 ? 'truck' : 'tractor', X, Y, b.r + 1.57, (r() * 9) | 0, o.p);
+        }
+      } else if ((b.t === 'patra' || b.t === 'shed') && farm) {
+        for (let j = 0; j < 2; j++)
+          if (r() < 0.5)
+            put(r() < 0.65 ? 'buffalo' : 'cow', b, (j - 0.5) * w, b.t === 'shed' ? -0.1 : d + 1.4, r() * 6.28, r() < 0.5 ? 'stand' : 'graze', undefined, {
+              rate: 0.09,
+              s: 0.85 + r() * 0.2,
+            });
+      }
     }
-    data.b
-      .filter(b => b.t === 'tall')
-      .slice(0, 6)
-      .forEach((b, i) => {
-        const [x, y] = loc(b, -b.w / 2 - 1.6, 0);
-        if (!village.solids.some(s => Math.hypot(s.x - x, s.z + y) < 5.2 && !(Math.abs(s.x - b.x) < 0.1))) park(i % 2 ? 'car' : 'jeep', x, y, b.r, i);
-      });
-    const hs = bl('home')[0];
-    if (hs) {
-      const [x, y] = loc(hs, 10.6, 5.2);
-      park('tractor', x, y, hs.r + 0.4, 0);
-      park('scooter', ...loc(hs, -8.4, 2.6), hs.r + 1.9, 0);
+    for (const t of this.stuff.get(k) || []) this.busy(t, put, clear, o.p);
+    return o;
+  }
+  /* ---------- cattle at their manger, sellers at their carts, elders under the tree ---------- */
+  busy(t, put, clear, parked) {
+    const r = rng(t.i * 57 + t.q),
+      one = L => L[(r() * L.length) | 0],
+      g = this.roads.ground(t.x, t.y).y,
+      beast = (k, x, z, a, clip) =>
+        put(k, t, x, z, a, clip || (r() < 0.5 ? 'stand' : 'graze'), undefined, { rate: 0.09, s: k === 'goat' ? 0.8 + r() * 0.3 : 0.86 + r() * 0.2 }),
+      stand = (k, x, z, a, m = -0.6) => clear(...this.loc(t, x, z), m) && put(k, t, x, z, a, 'stand');
+    switch (t.k) {
+      case 'tie': {
+        const n = 1 + (t.q % 5 > 1) + (t.q % 7 > 4);
+        for (let i = 0; i < n; i++)
+          beast(
+            r() < 0.66 ? 'buffalo' : 'cow',
+            (i - (n - 1) / 2) * 0.95 + (r() - 0.5) * 0.15,
+            0.25 + r() * 0.2,
+            Math.PI + (r() - 0.5) * 0.35,
+            r() < 0.65 ? 'graze' : 'stand',
+          );
+        break;
+      }
+      case 'chhapri':
+        for (let i = 0; i < 1 + (t.q % 3 > 0); i++)
+          beast(r() < 0.66 ? 'buffalo' : 'cow', (i ? 0.95 : -0.9) + (r() - 0.5) * 0.3, 0.55, Math.PI + (r() - 0.5) * 0.3, r() < 0.65 ? 'graze' : 'stand');
+        break;
+      case 'cattle': {
+        const n = 1 + (t.q % 3),
+          k = t.q % 4 ? 'cow' : 'buffalo';
+        for (let i = 0; i < n; i++) beast(k, (i - 1) * 1.7 + r(), (r() - 0.5) * 2.4, r() * 6.28);
+        break;
+      }
+      case 'goats':
+        for (let i = 0; i < 3 + (t.q % 3); i++)
+          beast('goat', Math.cos(i * 1.6 + t.q) * (0.8 + r() * 0.7), Math.sin(i * 1.6 + t.q) * (0.8 + r() * 0.7), r() * 6.28);
+        break;
+      case 'laari':
+        if (r() < 0.9) put(r() < 0.75 ? 'man' : 'dada', t, (r() - 0.5) * 0.8, -1.0, (r() - 0.5) * 0.5, 'stand');
+        for (let i = 0; i < 2; i++)
+          if (r() < 0.45)
+            stand(one(['woman', 'man', 'man', 'woman', 'kid', 'dada']), (i - 0.5) * 1.1 + (r() - 0.5) * 0.3, 1.05 + r() * 0.25, Math.PI + (r() - 0.5) * 0.7);
+        break;
+      case 'umbrella':
+        put(r() < 0.6 ? 'dada' : 'man', t, -0.15, -0.62, (r() - 0.5) * 0.4, 'sit');
+        if (r() < 0.55) stand(one(['woman', 'woman', 'man']), (r() - 0.5) * 1.1, 1.05, Math.PI + (r() - 0.5) * 0.6);
+        break;
+      case 'otlo': {
+        const n = 1 + (t.q % 4),
+          R = 1.62 + (t.q % 3) * 0.3;
+        for (let i = 0; i < n; i++) {
+          const a = i * 0.62 + r() * 0.2 + t.q;
+          put(r() < 0.72 ? 'dada' : 'man', t, Math.sin(a) * R, Math.cos(a) * R, a, 'sit', g + 0.46);
+        }
+        if (r() < 0.5) stand(one(['man', 'dada']), Math.sin(t.q + 0.4) * (R + 1.5), Math.cos(t.q + 0.4) * (R + 1.5), t.q + 0.4 + Math.PI);
+        break;
+      }
+      case 'bench':
+        if (r() < 0.42) put(r() < 0.6 ? 'dada' : 'man', t, (r() - 0.5) * 0.9, -0.02, (r() - 0.5) * 0.4, 'sit', g + 0.46);
+        break;
+      case 'khatlo':
+        if (r() < 0.24) put('dada', t, 0, (r() - 0.5) * 0.9, r() < 0.5 ? 1.57 : -1.57, 'sit', g + 0.41);
+        break;
+      case 'chulo':
+      case 'tub':
+      case 'line':
+      case 'cakes':
+        if (r() < 0.2) stand('woman', (r() - 0.5) * 0.8, 0.95, Math.PI + (r() - 0.5));
+        break;
+      case 'pump':
+        if (r() < 0.6) stand('woman', 0.45, -1.0, 0.3);
+        if (r() < 0.4) stand('kid', -0.6, 1.0, 2.8);
+        break;
+      case 'cricket': {
+        // batsman, keeper, bowler and the field
+        const P = [
+          [0.35, -7.2, 0.2],
+          [0.05, -9.6, 0],
+          [0.4, 6.3, Math.PI],
+          [-1.1, 8.3, Math.PI],
+          [6.5, -2, 4.4],
+          [-7, 1.5, 1.9],
+          [3.5, 10, 3.5],
+          [-4.5, -8, 0.9],
+        ];
+        P.slice(0, 6 + (t.q % 3)).forEach(([x, z, a]) => put('kid', t, x, z, a + (r() - 0.5) * 0.4, 'stand'));
+        break;
+      }
+      case 'litter':
+      case 'bin':
+        if (r() < 0.22) beast(r() < 0.5 ? 'dog' : 'cow', 0.6, 0.9, r() * 6.28);
+        break;
+      case 'trolley':
+        this.park('trolley', t.x, t.y, t.r, t.q, parked);
+        break;
+      case 'vehicle':
+        this.park(one(['car', 'jeep', 'car', 'rick', 'chhakdo', 'tractor', 'truck', 'bike', 'jeep', 'scooter']), t.x, t.y, t.r, t.q, parked);
+        break;
     }
-    this.birds(scene, B);
-    this.flag(scene, village.flags);
-    this.near = [];
   }
   // one more kind of body, drawn once: the person you are
   cast(m) {
     if (this.K[m.name]) return;
-    this.K[m.name] = new Kind(this.scene, m, 1, true);
-    this.Q[m.name] = { begin() {}, end() {}, add() {} };
+    const b = moves(m);
+    this.K[m.name] = new Kind(this.scene, m, 1, b);
+    this.D[m.name] = new Kind(this.scene, m, 1, b, true);
+    this.Q[m.name] = this.Z[m.name] = { begin() {}, end() {}, add() {} };
   }
   agent(k, o) {
     return {
@@ -528,7 +824,15 @@ export class Life {
       ...o,
     };
   }
+  // nobody waits in the lane itself: to its edge, at least m metres off it
+  beside(x, y, m = 0.4) {
+    const h = this.roads.at(x, y);
+    if (!h || h.e >= m) return [x, y];
+    const n = (m - h.e) * Math.sign(h.lat || 1);
+    return [x + h.dy * n, y - h.dx * n];
+  }
   put(k, x, y, ry, clip, o = {}) {
+    if (!o.up && !o.roam && clip !== 'sit') [x, y] = this.beside(x, y);
     const a = this.agent(k, { x, y, ry, clip, rate: clip === 'graze' ? 0.09 : 0.16, ...o });
     a.h = this.roads.ground(x, y).y + (o.up || 0);
     a.fix = 1;
@@ -536,16 +840,33 @@ export class Life {
     this.A.push(a);
     return a;
   }
+  pace(k) {
+    return k === 'kid'
+      ? rnd(1.0, 1.4)
+      : k === 'dada'
+        ? rnd(0.7, 0.95)
+        : k === 'cow' || k === 'buffalo'
+          ? 0.5
+          : k === 'dog'
+            ? 0.95
+            : k === 'goat'
+              ? 0.6
+              : rnd(0.85, 1.25);
+  }
+  // how far from the middle of the road somebody walks; inside the lane where houses stand close to it
+  side(road) {
+    const hw = road.w / 2,
+      far = road.k === 'hwy' || road.k === 'rural' ? rnd(hw + 0.5, hw + 1.5) : rnd(hw * 0.4, hw - 0.1);
+    return Math.random() < 0.8 ? far : -far;
+  }
   walker(k, road, s, o = {}) {
-    const sp = o.speed || (k === 'kid' ? rnd(1.0, 1.4) : k === 'dada' ? rnd(0.7, 0.95) : k === 'cow' || k === 'buffalo' ? 0.5 : rnd(0.85, 1.25)),
-      dir = o.dir || (Math.random() < 0.5 ? 1 : -1),
-      hw = road.w / 2,
+    const sp = o.speed || this.pace(k),
       a = this.agent(k, {
         road,
         s_: s,
-        dir,
+        dir: o.dir || (Math.random() < 0.5 ? 1 : -1),
         sp,
-        lat: o.lat ?? (Math.random() < 0.8 ? rnd(hw * 0.45, hw + 0.2) : -rnd(hw * 0.4, hw)),
+        lat: o.lat ?? this.side(road),
         clip: 'walk',
         rate: sp / (CYCLE[k] || 1),
         wob: o.wob || rnd(0, 6),
@@ -556,6 +877,260 @@ export class Life {
   }
   runner(k, x, y, r, i) {
     this.A.push(this.agent(k, { ox: x, oy: y, r, w: ((i % 2 ? 1 : -1) * 2.6) / r, a: i * 1.3, clip: 'run', rate: 1.7, run: 1 }));
+  }
+  /* ---------- keeping the streets around you alive ---------- */
+  // a point on some road between a and b metres from the rider, more often ahead than behind
+  spot(e, a, b, ok, tries = 10) {
+    const { roads } = this,
+      R = roads.cell;
+    for (let t = 0; t < tries; t++) {
+      if (e.road && !e.road.loop && ok(e.road) && Math.random() < 0.4) {
+        // along the road you are on
+        const s = e.s + (Math.random() < 0.5 ? 1 : -1) * rnd(a, b);
+        if (s > 5 && s < e.road.len - 5) {
+          const p = roads.pos(e.road, s, {}),
+            d = Math.hypot(p.x - e.x, p.y - e.y);
+          if (d > a * 0.8 && d < b * 1.1) return { r: e.road, s };
+        }
+      }
+      const w = Math.random() < 0.65 ? (e.ry || 0) + rnd(-1.2, 1.2) : rnd(0, 6.283),
+        d = rnd(a, b),
+        x = e.x + Math.sin(w) * d,
+        y = e.y - Math.cos(w) * d,
+        c = R.get(Math.floor(x / 24) * 4096 + Math.floor(y / 24));
+      if (!c) continue;
+      const [r, i] = pick(c);
+      if (r.loop || !ok(r)) continue;
+      const h = roads.seg(r, i, x, y),
+        q = roads.pos(r, h.s, {});
+      if (Math.hypot(q.x - e.x, q.y - e.y) > a * 0.8) return { r, s: h.s };
+    }
+    return null;
+  }
+  // how built-up it is around a point: 0 = open fields, 1 = bazaar
+  crowded(x, y) {
+    const { houses } = this.town,
+      k = keyOf(x, y);
+    let n = 0;
+    for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) n += houses.count[k + j * EXT.nx + i] || 0;
+    return Math.min(1, n / 190);
+  }
+  zoneAt(x, y) {
+    return this.dense < 0.12 ? 'land' : this.zone(x, y) === 'town' ? 'town' : 'village';
+  }
+  anew(a, h) {
+    // the same place in the crowd becomes somebody else, somewhere else
+    const k = pick(FIRST[this.zoneAt(a.x, a.y)]),
+      o = this.agent(k, { road: h.r, s_: h.s, dir: Math.random() < 0.5 ? 1 : -1, sp: this.pace(k), clip: 'walk', wob: rnd(0, 6) });
+    Object.assign(a, o, { rate: o.sp / (CYCLE[k] || 1), lat: this.side(h.r), seen: 0, ex: 0, ey: 0, hail: 0, board: 0, fix: 0, out: 0 });
+  }
+  roll(v, h, at) {
+    const z = kindOfRoad(h.r),
+      kind = pick(ON[z].filter(k => h.r.w >= needs(k, this.zone(h.r.p[0][0], h.r.p[0][1]) === 'town')));
+    Object.assign(v, {
+      kind,
+      road: h.r,
+      s: h.s,
+      dir: Math.random() < 0.5 ? 1 : -1,
+      f: rnd(0.85, 1.12),
+      sp: 0,
+      ...tint(kind),
+      roll_: 0,
+      o: undefined,
+      ry: undefined,
+      ex: 0,
+      ey: 0,
+      off: 0,
+      tr: null,
+      man: null,
+      two: null,
+      cam: null,
+      pd: undefined,
+      stuck: 0,
+    });
+    if (kind === 'bike' || kind === 'scooter') {
+      v.man = this.agent('man', { clip: 'ride' });
+      if (Math.random() < 0.4) v.two = this.second(['woman', 'woman', 'man', 'dada'], 'pillion');
+    }
+    if (kind === 'tractor') {
+      v.man = this.agent('dada', { clip: 'drive' });
+      if (Math.random() < 0.7) v.tr = { ...tint('trolley'), roll_: 0 };
+    }
+    if (kind === 'cart') {
+      v.man = this.agent('dada', { clip: 'sit' });
+      v.cam = this.agent('camel', { clip: 'walk', rate: 1 });
+    }
+    if (kind === 'rick' || kind === 'chhakdo') {
+      v.man = this.agent('man', { clip: 'ride' });
+      if (Math.random() < 0.7) v.two = this.second(['woman', 'dada', 'man'], 'sit');
+    }
+    v.v = this.want(v);
+  }
+  // somebody who goes along on a seat
+  second(who, clip) {
+    const a = this.agent(pick(who), { clip });
+    if (a.k === 'woman') a.k = 'sitter';
+    return a;
+  }
+  want(v) {
+    const r = v.road,
+      town = r.k === 'hwy' && this.data.zones?.town && inside(this.data.zones.town, v.x ?? 0, v.y ?? 0),
+      most = Math.min(TOP[v.kind], Math.max(TOP[v.kind] * LIMIT[r.k] * (town ? 0.62 : 1), 1.3)) * v.f;
+    if (r.loop) return Math.min(most, 4.6 * v.f);
+    // slowly up to a circle and away from it
+    const rim = r.rim ? Math.min(r.rim & 1 ? v.s : 1e9, r.rim & 2 ? r.len - v.s : 1e9) : 1e9;
+    return rim < 40 ? Math.min(most, (4 + rim * 0.22) * v.f) : most;
+  }
+  // coming up to a circle: whoever is already going round goes first
+  yields(v) {
+    const r = v.road,
+      end = v.dir > 0 ? 1 : 0;
+    if (!r.rim || !(r.rim & (end ? 2 : 1))) return false;
+    const left = end ? r.len - v.s : v.s;
+    if (left > 7 || left < 1.6) return false;
+    for (const o of this.V)
+      if (o.road?.loop && !o.off) {
+        const a = o.road.arms.find(a => a.r === r && a.end === end);
+        if (!a) continue;
+        const g = (a.at + 3 - o.s + o.road.len * 2) % o.road.len;
+        if (g < 11 && o.left > g - 2) return true;
+      }
+    return false;
+  }
+  // somebody who stands in the way goes a little to one side, at most 0.9 m and not into a wall
+  aside(a, dx, dy, step, solids) {
+    const [hx, hy] = (a.home = a.home || [a.x, a.y, a.clip, a.rate, a.ry]),
+      p = { x: a.x + dx * step, y: a.y + dy * step };
+    a.idle = 0;
+    if (Math.hypot(p.x - hx, p.y - hy) > 0.9) return;
+    solids.push(p, 0.2, 1);
+    a.x = p.x;
+    a.y = p.y;
+  }
+  // and back again when the road is free
+  goHome(a, d, dt) {
+    const [hx, hy, clip, rate, ry] = a.home,
+      dx = hx - a.x,
+      dy = hy - a.y,
+      m = Math.hypot(dx, dy);
+    a.idle = (a.idle || 0) + dt;
+    if (a.idle < 0.3) {
+      // still stepping aside
+      a.clip = 'walk';
+      a.rate = 0.9;
+      return;
+    }
+    if (d < 7 || a.idle < 2) {
+      a.clip = clip;
+      a.rate = rate;
+      return;
+    }
+    if (m < 0.06) {
+      [a.x, a.y, a.clip, a.rate, a.ry] = a.home;
+      a.home = null;
+      return;
+    }
+    a.clip = 'walk';
+    a.rate = 0.7;
+    a.ry = Math.atan2(dx, -dy);
+    a.x += (dx / m) * Math.min(m, 0.9 * dt);
+    a.y += (dy / m) * Math.min(m, 0.9 * dt);
+  }
+  // at the end of a road: into the next one, or back
+  onward(o, s, wide) {
+    const r = o.road,
+      p = r.p[s < 1 ? 0 : r.p.length - 1],
+      L = [];
+    for (const [q, i] of this.roads.cell.get(Math.floor(p[0] / 24) * 4096 + Math.floor(p[1] / 24)) || []) {
+      if (q === r || (wide && q.w < wide) || (q.loop && !o.kind) || L.some(l => l.r === q)) continue;
+      const h = this.roads.seg(q, i, p[0], p[1]);
+      if (h.d < q.w / 2 + 2.5) L.push(h);
+    }
+    if (!L.length) return false;
+    const h = pick(L);
+    if (h.r.loop) {
+      // round the circle to one of the other roads: in and out on the left
+      const n = h.r.len,
+        A = h.r.arms.filter(a => a.r !== r),
+        out = pick(A.length ? A : h.r.arms),
+        from = (h.s + 2.6) % n;
+      return { road: h.r, s: from, dir: 1, out, left: (out.at - 2.6 - from + n * 2) % n };
+    }
+    // an end of the other road goes on only one way
+    const dir = h.s < 4 ? 1 : h.s > h.r.len - 4 ? -1 : Math.random() < 0.5 ? 1 : -1;
+    return { road: h.r, s: Math.min(Math.max(h.s, 1.6), h.r.len - 1.6), dir };
+  }
+  fill(e) {
+    const q = this.q,
+      far = q.lifeRange;
+    // squares with their people
+    if (Math.hypot(e.x - (this.fx ?? 1e9), e.y - (this.fy ?? 1e9)) > 15) {
+      const jump = Math.hypot(e.x - (this.fx ?? 1e9), e.y - (this.fy ?? 1e9)) > 130;
+      this.fx = e.x;
+      this.fy = e.y;
+      this.dense = this.crowded(e.x, e.y);
+      const R = Math.max(far, q.parkRange) + 20,
+        want = new Set();
+      for (let y = Math.floor((e.y - R - EXT.y0) / C); y <= (e.y + R - EXT.y0) / C; y++)
+        for (let x = Math.floor((e.x - R - EXT.x0) / C); x <= (e.x + R - EXT.x0) / C; x++) {
+          if (x < 0 || y < 0 || x >= EXT.nx || y >= EXT.ny) continue;
+          const k = y * EXT.nx + x;
+          if (!this.town.houses.count[k] && !this.stuff.has(k)) continue;
+          want.add(k);
+          if (!this.sq.has(k)) this.sq.set(k, this.folk(k));
+        }
+      for (const k of this.sq.keys()) want.has(k) || this.sq.delete(k);
+      this.still = [this.parked, ...[...this.sq.values()].map(s => s.p)]
+        .flat()
+        .filter(p => Math.hypot(p.x - e.x, p.y - e.y) < 60)
+        .map(p => ({
+          x: p.x,
+          z: -p.y,
+          c: Math.cos(p.ry),
+          s: Math.sin(p.ry),
+          w: (WIDE[p.kind] || 1.05) * 0.86,
+          d: (LONG[p.kind] || 1.9) * 0.9,
+          thin: p.kind !== 'bus' && p.kind !== 'truck',
+        }));
+      if (jump) for (const a of [...this.walkers, ...this.V]) a.jump = 1;
+    }
+    const people = Math.round(q.people * Math.max(0.16, Math.min(1, this.dense * 1.5))),
+      cars = Math.round(q.cars * Math.max(0.42, Math.min(this.zoneAt(e.x, e.y) === 'town' ? 1 : 0.55, this.dense * 1.6))); // villages are quiet
+    let n = 0;
+    this.walkers.forEach((a, i) => {
+      if (a.board || a.hail || a === this.foot?.board?.a) return;
+      const d = a.out ? 1e9 : Math.hypot(a.x - e.x, a.y - e.y);
+      if (d < far + 60 && !a.jump) return;
+      if (i >= people) {
+        if (!a.out) Object.assign(a, { out: 1, road: null, x: 1e9, y: 1e9, jump: 0 });
+        return;
+      }
+      if (!a.jump && ++n > 3) return;
+      const h = this.spot(e, a.jump ? 9 : far * 0.98, a.jump ? far : far + 45, r => r.k !== 'hwy' || this.dense > 0.12, 4);
+      if (!h) return;
+      this.anew(a, h);
+      a.jump = 0;
+    });
+    n = 0;
+    this.V.forEach((v, i) => {
+      const big = v.road && (v.road.k === 'hwy' || v.road.k === 'rural'),
+        d = v.off ? 1e9 : Math.hypot(v.x - e.x, v.y - e.y);
+      if (d < (big ? q.carFar * 1.08 : 330) && !v.jump) return;
+      if (i >= cars) {
+        if (!v.off) Object.assign(v, { off: 1, road: null, x: 1e9, y: 1e9, d: 1e9, jump: 0 });
+        return;
+      }
+      if (!v.jump && ++n > 2) return;
+      // the big roads when there are any close, else the lanes
+      const open = Math.random() < (this.dense > 0.35 ? 0.42 : 0.9),
+        h = open
+          ? this.spot(e, v.jump ? 40 : q.carFar * 0.86, v.jump ? q.carFar * 0.9 : q.carFar, r => r.k === 'hwy' || r.k === 'rural', 5)
+          : this.spot(e, v.jump ? 30 : 170, 300, r => r.k !== 'hwy' && r.w > 2.6, 5);
+      if (!h) return;
+      if (this.V.some(o => o !== v && o.road === h.r && Math.abs(o.s - h.s) < 16)) return;
+      this.roll(v, h);
+      v.jump = 0;
+    });
   }
   birds(scene) {
     const g = new THREE.InstancedBufferGeometry();
@@ -571,12 +1146,13 @@ export class Life {
       E = new Float32Array(n * 4);
     for (let i = 0; i < n; i++) {
       const pg = i < 18;
+      // which flock, height, 0, how wide it circles: pigeons round a temple, crows and egrets over the houses, kites high up
       D.set(
         pg
-          ? [-112, 11 + Math.random() * 4, -118, 9 + Math.random() * 13]
+          ? [0, 11 + Math.random() * 5, 0, 9 + Math.random() * 13]
           : i < 32
-            ? [-285, 9 + Math.random() * 8, -130, 50 + Math.random() * 40]
-            : [180, 30 + Math.random() * 8, 380, 70 + Math.random() * 30],
+            ? [1, 9 + Math.random() * 8, 0, 50 + Math.random() * 40]
+            : [2, 30 + Math.random() * 8, 0, 70 + Math.random() * 30],
         i * 4,
       );
       E.set([Math.random() * 6.28, pg ? 0.55 : 0.16, pg ? 0.55 : 1.0, Math.random()], i * 4);
@@ -586,14 +1162,31 @@ export class Life {
     g.instanceCount = n;
     const m = new THREE.ShaderMaterial({
       side: THREE.DoubleSide,
-      uniforms: { ...U },
-      vertexShader: `attribute vec4 aD,aE; uniform float uTime; varying vec3 vW; varying float vL; void main(){ float t=uTime*aE.y+aE.x; vec3 c=vec3(aD.x+cos(t)*aD.w+sin(t*.37)*9.,aD.y+sin(t*1.7)*1.6,aD.z+sin(t)*aD.w); vec2 d=vec2(-sin(t),cos(t)); vec3 q=position*aE.z; q.y+=abs(q.x)*sin(uTime*(aE.z<.8?17.:8.)+aE.x*9.)*.85*(.4+.6*step(0.,sin(uTime*.7+aE.w*20.)+.5)); vec3 w=c+vec3(q.x*d.y+q.z*d.x,q.y,-q.x*d.x+q.z*d.y); vW=w; vL=aE.z; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+      uniforms: { ...U, uAt: (this.uAt = { value: [new V3(), new V3(), new V3()] }) },
+      vertexShader: `attribute vec4 aD,aE; uniform vec3 uAt[3]; uniform float uTime; varying vec3 vW; varying float vL; void main(){ float t=uTime*aE.y+aE.x; vec3 o=aD.x<.5?uAt[0]:aD.x<1.5?uAt[1]:uAt[2]; vec3 c=o+vec3(cos(t)*aD.w+sin(t*.37)*9.,aD.y+sin(t*1.7)*1.6,sin(t)*aD.w); vec2 d=vec2(-sin(t),cos(t)); vec3 q=position*aE.z; q.y+=abs(q.x)*sin(uTime*(aE.z<.8?17.:8.)+aE.x*9.)*.85*(.4+.6*step(0.,sin(uTime*.7+aE.w*20.)+.5)); vec3 w=c+vec3(q.x*d.y+q.z*d.x,q.y,-q.x*d.x+q.z*d.y); vW=w; vL=aE.z; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
       fragmentShader:
         'varying vec3 vW; varying float vL; uniform vec3 uSkyUp; void main(){ gl_FragColor=vec4((vL<.8?vec3(.20,.21,.24):vL<.99?vec3(.7):vec3(.05,.045,.045))*(.35+uSkyUp),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
     });
     const b = new THREE.Mesh(g, m);
     b.frustumCulled = false;
     scene.add(b);
+  }
+  // the flocks move on when you do
+  flocks(e) {
+    const A = this.uAt.value,
+      set = (v, x, y) => v.set(x, H(x, y), -y);
+    if (Math.hypot(A[1].x - e.x, -A[1].z - e.y) > 260) set(A[1], e.x + Math.sin(e.ry || 0) * 90, e.y - Math.cos(e.ry || 0) * 90);
+    if (Math.hypot(A[2].x - e.x, -A[2].z - e.y) > 420) set(A[2], e.x + 60, e.y + 120);
+    let b = null,
+      d = 1e9;
+    for (const t of this.roost) {
+      const f = Math.hypot(t.x - e.x, t.y - e.y);
+      if (f < d) {
+        d = f;
+        b = t;
+      }
+    }
+    if (b && this.at !== b && d < 400) (set(A[0], b.x, b.y), (this.at = b));
   }
   flag(scene, F) {
     const P = [],
@@ -640,46 +1233,92 @@ export class Life {
       R2 = this.q.lifeRange,
       K = this.K,
       Lo = this.Q,
+      Z = this.Z,
+      D = this.D,
       N1 = this.q.crowdNear,
+      N2 = N1 * 2.6,
+      sun = this.q.span * 1.6,
       close = (this.close = this.close || []),
       show = (a, d) => {
         if (d < N1) {
           a.dd = d;
           close.push(a);
-        } else Lo[a.k].add(a);
+        } else (d < N2 ? Lo : Z)[a.k].add(a);
+        if (d < sun) D[a.k].add(a);
       };
+    this.fill({ x: eye.x, y: eye.y, ry: eye.ry, road: me?.road, s: me?.s });
     close.length = 0;
     for (const k in K) {
       K[k].begin();
       Lo[k].begin();
+      Z[k].begin();
+      D[k].begin();
     }
     this.fleet.begin();
     this.near.length = 0;
     const lamp = U.uDusk.value;
+    for (const { a: list } of this.sq.values())
+      for (const a of list) {
+        const d = Math.hypot(a.x - eye.x, a.y - eye.y);
+        if (d > R2) continue;
+        if (a.home) this.goHome(a, d, dt);
+        show(a, d);
+        if (d < 26) this.near.push(a);
+      }
     for (const a of this.A) {
+      if (a.out) continue;
       if (a.road) {
         const d0 = Math.abs(a.x - eye.x) + Math.abs(a.y - eye.y);
         let sp = a.sp;
         if (me && Math.hypot(a.x - me.x, a.y - me.y) < 3.2 && me.v < 1) sp *= 0.3;
+        // stands and waits while the railway gate is shut
+        let held = 0;
+        if (d0 < 400 && a.seen)
+          for (const g of this.gates || [])
+            if (g.shut) {
+              const f = (a.x - g.x) * g.nx + (a.y - g.y) * g.ny;
+              if (f > 0 && f < 2.4 && Math.abs((a.x - g.x) * g.ny - (a.y - g.y) * g.nx) < 7 && Math.sin(a.ry) * g.nx - Math.cos(a.ry) * g.ny < 0) held = 1;
+            }
+        if (held) sp = 0;
+        if (held !== (a.held || 0) && a.clip !== 'sit') {
+          a.held = held;
+          [a.clip, a.rate, a.was] = held ? ['stand', 0.16, [a.clip, a.rate]] : [...a.was, null];
+        }
         a.s_ += a.dir * sp * dt;
-        if (a.s_ > a.road.len - 1.5) {
-          if (a.tag || a.k === 'goat') a.s_ = 20;
-          else {
-            a.s_ = a.road.len - 1.5;
-            a.dir = -1;
+        if (a.s_ > a.road.len - 1.5 || a.s_ < 1.5) {
+          const n = !a.tag && this.onward(a, a.s_, 0);
+          if (n) {
+            const x = a.x,
+              y = a.y;
+            a.road = n.road;
+            a.s_ = n.s;
+            a.dir = n.dir;
+            this.roads.pos(a.road, a.s_, q);
+            a.lat = this.side(a.road);
+            a.ex = x - q.x + q.dy * a.lat * a.dir;
+            a.ey = y - q.y - q.dx * a.lat * a.dir;
+          } else {
+            a.s_ = Math.min(Math.max(a.s_, 1.5), a.road.len - 1.5);
+            a.dir *= -1;
           }
         }
-        if (a.s_ < 1.5) {
-          a.s_ = 1.5;
-          a.dir = 1;
+        if (d0 > R2 * 2.2 && a.seen) {
+          this.roads.pos(a.road, a.s_, q);
+          a.x = q.x;
+          a.y = q.y;
+          continue;
         }
-        if (d0 > R2 * 2.2 && a.seen) continue;
         this.roads.pos(a.road, a.s_, q);
         const l = (a.lat + 0.18 * Math.sin(a.s_ * 0.23 + a.wob)) * a.dir,
           nx = -q.dy,
           ny = q.dx;
-        a.x = q.x + nx * l;
-        a.y = q.y + ny * l;
+        if (a.ex || a.ey) {
+          const k = Math.exp(-dt * 0.9);
+          a.ex = Math.abs(a.ex) < 0.02 ? 0 : a.ex * k;
+          a.ey = Math.abs(a.ey) < 0.02 ? 0 : a.ey * k;
+        }
+        a.x = q.x + nx * l + (a.ex || 0);
+        a.y = q.y + ny * l + (a.ey || 0);
         a.h = this.roads.ground(a.x, a.y).y;
         const t = Math.atan2(q.dx * a.dir, -q.dy * a.dir);
         a.ry = a.seen ? a.ry + Math.atan2(Math.sin(t - a.ry), Math.cos(t - a.ry)) * Math.min(1, dt * 3) : t;
@@ -700,18 +1339,19 @@ export class Life {
         a.h = this.roads.ground(a.x, a.y).y;
       }
       const d = Math.hypot(a.x - eye.x, a.y - eye.y);
-      if (d < R2) {
+      if (d < (a.statue ? R2 * 1.6 : R2)) {
         show(a, d);
-        if (d < 26) this.near.push(a);
+        if (d < 26 && !a.statue) this.near.push(a);
       }
     }
     for (const v of this.V) {
       const r = v.road;
-      let off = v.dir * (r.med ? r.w * 0.27 : Math.min(r.w * 0.25, 2.4)),
-        want = v.sp;
+      if (v.off || !r) continue;
+      let off = v.dir * Math.min(r.w * 0.25, 2.4),
+        want = this.want(v);
       if (me && me.road === r && r.w < 6) {
         const g = (me.s - v.s) * v.dir;
-        if (g > -5 && g < 32) off += v.dir * 0.85;
+        if (g > -5 && g < 32) off += v.dir * Math.min(0.85, r.w * 0.18);
       } // gives way on narrow roads
       // goes round a vehicle you left standing on the road
       if (me && me.park && me.park.road === r) {
@@ -720,45 +1360,117 @@ export class Life {
           w = (me.park.m === 'tractor' ? 2.4 : 1.9) + (v.kind === 'bus' || v.kind === 'truck' ? 0.7 : 0);
         if (g > -6 && g < 34 && Math.abs(off - o) < w) off = Math.abs(o + w) < Math.abs(o - w) ? o + w : o - w;
       }
-      // slow down behind others and behind the rider
-      for (const o of this.V)
-        if (o !== v && o.road === r && o.dir === v.dir) {
-          const g = (o.s - v.s) * v.dir;
-          if (g > 0 && g < 16 + v.sp * 0.8) want = Math.min(want, Math.max(0, o.v * (g > 9 ? 1 : 0.5)));
+      if (r.hump)
+        for (const b of r.hump) {
+          const f = (b - v.s) * v.dir;
+          if (f > -2.5 && f < 16) want = Math.min(want, 2.6 + Math.max(f, 0) * 0.5);
         }
-      if (me && me.road === r) {
-        const g = (me.s - v.s) * v.dir;
-        if (g > 0 && g < 9 + v.v * 1.1 && Math.sign(-me.lat || off) === Math.sign(off)) want = Math.min(want, g < 6 ? 0 : Math.max(me.v, 0));
+      // slow down for whatever is in front, on this road or crossing it
+      if (v.x !== undefined && v.ry !== undefined) {
+        const sn = Math.sin(v.ry),
+          cs = -Math.cos(v.ry),
+          reach = 5 + v.v * 1.2,
+          block = (x, y, sp, wide, long, ry) => {
+            const dx = x - v.x,
+              dy = y - v.y,
+              f = dx * sn + dy * cs - LONG[v.kind] - long;
+            if (f < -1.5 || f > reach || Math.abs(dx * cs - dy * sn) > WIDE[v.kind] + wide + 0.15) return;
+            const same = ry === undefined ? 1 : Math.sin(ry) * sn - Math.cos(ry) * cs; // 1 = going our way
+            if (same < -0.5) return; // coming towards us: it keeps to its side
+            want = Math.min(want, f < 1.2 ? 0 : Math.max(sp * Math.max(same, 0), (f - 1) * 0.7));
+          };
+        if (v.d < 200 && !(v.free > 0)) {
+          for (const o of this.V)
+            if (o !== v && !o.off && Math.abs(o.x - v.x) + Math.abs(o.y - v.y) < 60 && !(r.loop && o.road?.rim))
+              block(o.x, o.y, o.v, WIDE[o.kind], LONG[o.kind], o.ry);
+          if (r.rim && this.yields(v)) want = 0;
+          if (v.d < 60) for (const a of this.near) if (a.road && (a.k === 'cow' || a.k === 'buffalo')) block(a.x, a.y, 0.5, 0.35, 0.9);
+        }
+        for (const g of this.gates || []) if (g.shut && (v.x - g.x) * g.nx + (v.y - g.y) * g.ny > 0 && sn * g.nx + cs * g.ny < 0) block(g.x, g.y, 0, 4, 0.6);
+        if (me) block(me.x, me.y, Math.max(me.v, 0), me.avatar ? 0.35 : 0.5, 1, me.ry);
+      }
+      // two that wait for each other: after a while one goes on
+      v.free = Math.max(0, (v.free || 0) - dt);
+      v.stuck = v.v < 0.2 ? (v.stuck || 0) + dt : 0;
+      if (v.stuck > 5) {
+        v.free = 3;
+        v.stuck = 0;
       }
       v.v += Math.max(Math.min(want - v.v, 2.2 * dt), -6 * dt);
       v.s += v.dir * v.v * dt;
       v.roll_ += v.v * dt;
-      if (v.s > r.len) v.s = r === this.roads.by.nh ? 0 : ((v.dir = -1), r.len);
-      if (v.s < 0) v.s = r === this.roads.by.nh ? r.len : ((v.dir = 1), 0);
-      this.roads.pos(r, v.s, q);
+      let n = null;
+      if (r.loop) {
+        v.left -= v.v * dt;
+        v.s %= r.len;
+        if (v.left <= 0) n = { road: v.out.r, s: v.out.end ? v.out.r.len - 2.4 : 2.4, dir: v.out.end ? -1 : 1 };
+      }
+      if (n || (!r.loop && (v.s > r.len - 1 || v.s < 1))) {
+        n = n || this.onward(v, v.s, needs(v.kind, this.zone(v.x, v.y) === 'town'));
+        if (n) {
+          const x = v.x,
+            y = v.y;
+          v.road = n.road;
+          v.s = n.s;
+          v.dir = n.dir;
+          v.out = n.out;
+          v.left = n.left;
+          this.roads.pos(n.road, v.s, q);
+          v.o = v.dir * Math.min(n.road.w * 0.25, 2.4);
+          v.ex = x - q.x + q.dy * v.o;
+          v.ey = y - q.y - q.dx * v.o;
+        } else if (v.d > 120 || r.k === 'hwy') {
+          v.jump = 0;
+          v.x = 1e9; // gone; comes back somewhere else
+          v.d = 1e9;
+          v.off = 1;
+          continue;
+        } else {
+          v.s = Math.min(Math.max(v.s, 1), r.len - 1);
+          v.dir *= -1;
+          v.v = Math.min(v.v, 1);
+        }
+      }
+      this.roads.pos(v.road, v.s, q);
       const nx = -q.dy,
         ny = q.dx;
       v.o = v.o === undefined ? off : v.o + (off - v.o) * Math.min(1, dt);
-      v.x = q.x + nx * v.o;
-      v.y = q.y + ny * v.o;
+      if (v.ex || v.ey) {
+        const k = Math.exp(-dt * 1.4);
+        v.ex = Math.abs(v.ex) < 0.02 ? 0 : v.ex * k;
+        v.ey = Math.abs(v.ey) < 0.02 ? 0 : v.ey * k;
+      }
+      v.x = q.x + nx * v.o + (v.ex || 0);
+      v.y = q.y + ny * v.o + (v.ey || 0);
       v.h = q.h;
       const ry = Math.atan2(q.dx * v.dir, -q.dy * v.dir);
-      v.ry = v.ry === undefined ? ry : v.ry + Math.atan2(Math.sin(ry - v.ry), Math.cos(ry - v.ry)) * Math.min(1, dt * 4);
+      v.ry = v.ry === undefined ? ry : v.ry + Math.atan2(Math.sin(ry - v.ry), Math.cos(ry - v.ry)) * Math.min(1, dt * (0.9 + v.v * 0.5));
       v.light = lamp;
       const d = Math.hypot(v.x - eye.x, v.y - eye.y);
       v.d = d;
-      if (d > 620) continue;
-      this.fleet.add(v.kind, v);
+      if (d > this.q.carFar) continue;
+      this.fleet.add(v.kind, v, d);
       const s = Math.sin(v.ry),
         c = Math.cos(v.ry),
-        at = (a, z, y) => {
-          a.x = v.x + s * z;
-          a.y = v.y - c * z;
+        at = (a, z, y, x = 0, turn = 0) => {
+          a.x = v.x + s * z + c * x;
+          a.y = v.y - c * z + s * x;
           a.h = v.h + y;
-          a.ry = v.ry;
+          a.ry = v.ry + turn;
           if (d < 260) show(a, d);
         };
-      if (v.kind === 'bike') at(v.man, 0, 0);
+      if (v.kind === 'bike' || v.kind === 'scooter') {
+        at(v.man, 0, 0);
+        if (v.two) at(v.two, -0.62, 0.4, 0, v.two.k === 'sitter' ? Math.PI / 2 : 0);
+      }
+      if (v.kind === 'rick') {
+        at(v.man, 0.12, 0.04);
+        if (v.two) at(v.two, -0.62, 0.42, 0.2);
+      }
+      if (v.kind === 'chhakdo') {
+        at(v.man, 0.34, 0.04);
+        if (v.two) at(v.two, -0.7, 0.6, 0.1, 1.2);
+      }
       if (v.kind === 'tractor') {
         at(v.man, -0.52, 1.1);
         if (v.tr) {
@@ -777,7 +1489,7 @@ export class Life {
           t.ry = Math.atan2(dx, -dy);
           t.h = v.h;
           t.roll_ = v.roll_;
-          this.fleet.add('trolley', t);
+          this.fleet.add('trolley', t, d);
         }
       }
       if (v.kind === 'cart') {
@@ -786,14 +1498,25 @@ export class Life {
         at(v.cam, 2.6, 0);
       }
     }
-    for (const p of this.parked) if (Math.hypot(p.x - eye.x, p.y - eye.y) < this.q.parkRange) this.fleet.add(p.kind, p);
-    if (me && me.avatar) K[me.avatar.k].add(me.avatar);
+    const stand = (p, r) => {
+      const d = Math.hypot(p.x - eye.x, p.y - eye.y);
+      if (d < r) this.fleet.add(p.kind, p, d);
+    };
+    for (const p of this.parked) stand(p, this.q.parkRange * 1.4);
+    for (const { p: list } of this.sq.values()) for (const p of list) stand(p, this.q.parkRange);
+    if (me && me.avatar) {
+      K[me.avatar.k].add(me.avatar);
+      D[me.avatar.k].add(me.avatar);
+    }
     close.sort((a, b) => a.dd - b.dd);
     for (const a of close) (K[a.k].n < K[a.k].cap ? K : Lo)[a.k].add(a); // nearest people get the detailed body
     for (const k in K) {
       K[k].end();
       Lo[k].end();
+      Z[k].end();
+      D[k].end();
     }
     this.fleet.end();
+    this.flocks(eye);
   }
 }

@@ -19,7 +19,6 @@ export { THREE };
 ` +
       s.slice(b);
 }
-export const EXT = { x0: -1700, y0: -1250, x1: 1700, y1: 2150, size: 3400 }; // metres; x east, y north; three.js z = -y
 const V3 = THREE.Vector3;
 export const U = {
   uFog: { value: [new V3(), new V3(), new V3(), new V3(), new V3()] },
@@ -36,7 +35,22 @@ export const U = {
   tSurfN: { value: null },
   tCrop: { value: null },
   uSkyUp: { value: new V3() },
+  uMap: { value: new THREE.Vector4() }, // west, north and size of the map as three.js counts them
 };
+// size of the map in metres: x east, y north (three.js: X = x, Z = -y). Houses are kept in squares of C metres, nx by ny of them
+export const C = 80,
+  EXT = {},
+  setExt = ([x0, y0, x1, y1]) => {
+    const w = x1 - x0,
+      h = y1 - y0;
+    Object.assign(EXT, { x0, y0, x1, y1, w, h, nx: Math.ceil(w / C), ny: Math.ceil(h / C) });
+    U.uMap.value.set(x0, -y1, w, h);
+  },
+  keyOf = (x, y) => Math.floor((y - EXT.y0) / C) * EXT.nx + Math.floor((x - EXT.x0) / C); // number of the square around a point
+
+/* ---------- chance ---------- */
+export const rnd = (a, b) => a + Math.random() * (b - a),
+  pick = a => a[(Math.random() * a.length) | 0];
 
 /* ---------- loading ---------- */
 export const progress = { done: 0, total: 1, cb: null };
@@ -56,23 +70,30 @@ async function again(url, get) {
     }
   throw Object.assign(new Error('Could not load ' + url), { net: true });
 }
+// in a closed frame, as some preview pages use, the browser shows pictures but does not let us read their dots unless they come in as data
+const closed = self.origin === 'null';
 export const img = url =>
-  again(
-    url,
-    () =>
-      new Promise((ok, no) => {
-        const i = new Image();
-        i.decoding = 'async';
-        i.onload = () => ok(i);
-        i.onerror = no;
-        i.src = url;
-      }),
-  );
+  again(url, async () => {
+    const at = closed ? URL.createObjectURL(await (await fetch(url)).blob()) : url;
+    return new Promise((ok, no) => {
+      const i = new Image();
+      i.decoding = 'async';
+      i.onload = () => ok(i);
+      i.onerror = no;
+      i.src = at;
+    });
+  });
 export const json = url =>
   again(url, async () => {
     const r = await fetch(url);
     if (!r.ok) throw new Error(r.status);
     return r.json();
+  });
+export const text = url =>
+  again(url, async () => {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
+    return r.text();
   });
 export const b64 = (s, T) => {
   if (typeof s !== 'string') return s; // made in the browser, see hero.js
@@ -81,6 +102,27 @@ export const b64 = (s, T) => {
   for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
   return new T(u.buffer);
 };
+// a list of points packed as whole numbers -> [[x, y], ...]
+// plain numbers per pixel (what grows where): one channel, no smoothing
+export function numbers(image, max) {
+  let i = image;
+  if (Math.max(i.width, i.height) > max) {
+    const k = max / Math.max(i.width, i.height),
+      [c, x] = cv(Math.floor(i.width * k), Math.floor(i.height * k));
+    x.imageSmoothingEnabled = false;
+    x.drawImage(image, 0, 0, c.width, c.height);
+    i = c;
+  }
+  const t = new THREE.Texture(i);
+  t.format = THREE.RedFormat;
+  t.colorSpace = THREE.NoColorSpace;
+  t.flipY = false;
+  t.generateMipmaps = false;
+  t.minFilter = t.magFilter = THREE.NearestFilter;
+  t.unpackAlignment = 1;
+  t.needsUpdate = true;
+  return t;
+}
 const cv = (w, h) => {
   const c = document.createElement('canvas');
   c.width = w;
@@ -253,31 +295,35 @@ const sm = (a, b, x) => {
   x = Math.min(Math.max((x - a) / (b - a), 0), 1);
   return x * x * (3 - 2 * x);
 };
-const roll = (x, y) =>
-  0.55 * Math.sin(x / 71 + 1.3) * Math.cos(y / 93 + 0.4) + 0.3 * Math.sin((x + y) / 43 + 2.1) + 0.16 * Math.sin((x - 1.7 * y) / 27);
-// relief picture (map/ground.py): red = depth below the ground, green = how flat the land is
+const roll = (x, y) => 0.55 * Math.sin(x / 71 + 1.3) * Math.cos(y / 93 + 0.4) + 0.3 * Math.sin((x + y) / 43 + 2.1) + 0.16 * Math.sin((x - 1.7 * y) / 27);
+// relief picture (ground.py of each place): red = depth below the ground, green = how flat the land is
 let RL = null,
-  RN = 0;
+  RN = 0,
+  RM = 0;
 export function setRelief(image) {
   const [c, x] = cv(image.width, image.height);
   x.drawImage(image, 0, 0);
   const d = x.getImageData(0, 0, c.width, c.height).data;
   RN = c.width;
-  RL = new Uint8Array(RN * RN * 2);
-  for (let i = 0; i < RN * RN; i++) {
+  RM = c.height;
+  RL = new Uint8Array(RN * RM * 2);
+  for (let i = 0; i < RN * RM; i++) {
     RL[i * 2] = d[i * 4];
     RL[i * 2 + 1] = d[i * 4 + 1];
   }
-  const t = new THREE.DataTexture(new Uint8Array(d.buffer), RN, RN);
+  const t = new THREE.DataTexture(new Uint8Array(d.buffer), RN, RM);
   t.colorSpace = THREE.NoColorSpace;
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = false;
   t.needsUpdate = true;
   U.tRelief.value = once(t);
 }
+// the same numbers for worker.js, which has no pictures
+export const reliefData = () => ({ RL: RL.slice(), RN, RM }),
+  useRelief = o => ({ RL, RN, RM } = o);
 const rel = (x, y, k) => {
-  const u = Math.min(Math.max(((x - EXT.x0) / EXT.size) * RN - 0.5, 0), RN - 1.001),
-    v = Math.min(Math.max(((EXT.y1 - y) / EXT.size) * RN - 0.5, 0), RN - 1.001),
+  const u = Math.min(Math.max(((x - EXT.x0) / EXT.w) * RN - 0.5, 0), RN - 1.001),
+    v = Math.min(Math.max(((EXT.y1 - y) / EXT.h) * RM - 0.5, 0), RM - 1.001),
     i = u | 0,
     j = v | 0,
     a = u - i,
@@ -289,7 +335,13 @@ const rel = (x, y, k) => {
 export const H = (x, y) => roll(x, y) * (1 - rel(x, y, 1)) - rel(x, y, 0) * 3;
 export const WATER_Y = -0.6, // every pond has the same level
   depth = (x, y) => rel(x, y, 0) * 3 - 0.6; // of the water, in metres; below 0 = dry
-export const smooth = sm;
+// is x, y inside the outline p?
+export function inside(p, x, y) {
+  let r = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++)
+    if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) r = !r;
+  return r;
+}
 
 /* ---------- sky, sun and time of day ---------- */
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -462,5 +514,17 @@ export class Sky {
     this.sun.target.position.copy(q);
     this.sun.position.copy(q).addScaledVector(d, this.reach);
     this.sun.target.updateMatrixWorld();
+    this.area = { r, up, a, b, span };
+  }
+  // can something in this box throw a shadow into the area around the rider?
+  reaches({ min, max }) {
+    const A = this.area;
+    if (!A) return true;
+    const test = (v, m) => {
+      const mid = (v.x * (min.x + max.x) + v.y * (min.y + max.y) + v.z * (min.z + max.z)) / 2,
+        half = (Math.abs(v.x) * (max.x - min.x) + Math.abs(v.y) * (max.y - min.y) + Math.abs(v.z) * (max.z - min.z)) / 2;
+      return Math.abs(mid - m) < half + A.span;
+    };
+    return test(A.r, A.a) && test(A.up, A.b);
   }
 }

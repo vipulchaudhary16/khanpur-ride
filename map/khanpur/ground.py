@@ -1,27 +1,17 @@
-"""Paints the ground from site/data/village.json. Run it after every change to the layout.
+"""Paints Khanpur's ground from map/khanpur/village.json. Run it after every change to the layout.
 
-Writes site/tex/ground.webp (soil and field colours), site/tex/mask.png (what grows where),
-site/tex/relief.png (red: depth below the ground, 85 per metre; green: how flat the land is)
-and site/tex/map.webp (the map in the page and behind the loading screen).
+Writes site/khanpur/ground.webp (soil and field colours), mask.png (what grows where) and relief.png (red: depth below the
+ground, 85 per metre; green: how flat the land is).
 """
 
-import base64, json, math, os, numpy as np, cv2
+import json, math, os, numpy as np, cv2
 from PIL import Image
 from shapely.geometry import LineString, Polygon
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SITE = os.path.join(HERE, '..', 'site')
-tex = lambda n: os.path.join(SITE, 'tex', n)
-kb = lambda n: os.path.getsize(tex(n)) // 1024
-V = json.load(open(os.path.join(SITE, 'data', 'village.json'), encoding='utf-8'))
-
-
-def unpack(d):  # trees and bushes: kind, x, y, size, random
-    a = np.frombuffer(base64.b64decode(d['p']), '<i2').reshape(-1, 2) / 8
-    b = np.frombuffer(base64.b64decode(d['d']), 'u1').reshape(-1, 3)
-    return [(int(k), x, y, s / 200, q / 255) for (x, y), (k, s, q) in zip(a, b)]
-
-
+out_ = lambda n: os.path.join(HERE, '..', '..', 'site', 'khanpur', n)
+kb = lambda n: os.path.getsize(out_(n)) // 1024
+V = json.load(open(os.path.join(HERE, 'village.json'), encoding='utf-8'))
 L = dict(
     EXT=V['ext'],
     FD=[(f['c'], Polygon(f['p']), f['a']) for f in V['fields']],
@@ -30,17 +20,12 @@ L = dict(
     CAN=[(np.array(c['p']), c['hw']) for c in V['canals']],
     SAND=Polygon(V['sand']),
     R=[dict(id=q['id'], p=np.array(q['p']), w=q['w'], k=q['k']) for q in V['roads']],
-    TR=unpack(V['trees']),
-    BU=unpack(V['bushes']),
-    B=[dict(b) for b in V['b']],
 )
 X0, Y0, X1, Y1 = L['EXT']
 S = 4096
 k = S / (X1 - X0)
 rng = np.random.default_rng(8)
-px = lambda p, s=1.0: np.round(
-    np.stack([(np.asarray(p)[:, 0] - X0) * k * s, (Y1 - np.asarray(p)[:, 1]) * k * s], 1) * 16
-).astype(np.int32)
+px = lambda p, s=1.0: np.round(np.stack([(np.asarray(p)[:, 0] - X0) * k * s, (Y1 - np.asarray(p)[:, 1]) * k * s], 1) * 16).astype(np.int32)
 
 
 def noise(n, sig, seed):
@@ -163,14 +148,12 @@ for r in L['R']:
         line(np.array([l.interpolate(t).coords[0] for t in np.arange(a, b, 8)]), 2.4, (176, 158, 116), 0.9, 0.6)
 img = np.clip(img, 0, 1)
 g2 = cv2.resize(img, (2048, 2048), interpolation=cv2.INTER_AREA)
-Image.fromarray((g2 * 255 + 0.5).astype(np.uint8)).save(tex('ground.webp'), quality=84, method=6)
+Image.fromarray((g2 * 255 + 0.5).astype(np.uint8)).save(out_('ground.webp'), quality=84, method=6)
 m1 = mask.copy()
 for r in L['R']:  # 10 = made road, nothing grows there
     if r['k'] != 'dirt':
-        cv2.polylines(
-            m1, [px(r['p'][:, :2], 0.5)], False, 10, max(int(math.ceil((r['w'] + 0.5) * k / 2)), 2), cv2.LINE_8, 4
-        )
-Image.fromarray(m1).save(tex('mask.png'))
+        cv2.polylines(m1, [px(r['p'][:, :2], 0.5)], False, 10, max(int(math.ceil((r['w'] + 0.5) * k / 2)), 2), cv2.LINE_8, 4)
+Image.fromarray(m1).save(out_('mask.png'))
 # height picture: water beds and banks, flat land round water, canals and the village
 Z = 1024
 kz = Z / (X1 - X0)
@@ -189,112 +172,6 @@ can = far(cv2.resize(can, (S // 2, S // 2), interpolation=cv2.INTER_AREA))
 flat = np.maximum.reduce([ease(out, 25, 130), ease(can, 22, 110), 0.72 * ease(far(fill([px(core)])), 0, 240)])
 rel = np.stack([dig * 85, flat * 255, np.zeros_like(dig)], 2)
 rel = cv2.resize(rel.astype(np.float32), (Z, Z), interpolation=cv2.INTER_AREA)
-Image.fromarray((rel + 0.5).clip(0, 255).astype(np.uint8)).save(tex('relief.png'), optimize=True)
+Image.fromarray((rel + 0.5).clip(0, 255).astype(np.uint8)).save(out_('relief.png'), optimize=True)
 print('relief', kb('relief.png'), 'KB')
-print('ground', os.path.getsize(tex('ground.webp')) // 1024, 'KB mask', os.path.getsize(tex('mask.png')) // 1024, 'KB')
-# map picture with roofs and trees, slightly bigger village detail
-M = img.copy()
-sh = np.zeros((S, S), np.uint8)
-RC = dict(
-    pucca=(208, 200, 186),
-    tall=(214, 206, 194),
-    tiled=(164, 96, 66),
-    shed=(150, 148, 142),
-    temple=(232, 214, 178),
-    school=(222, 196, 120),
-    panchayat=(206, 190, 150),
-    dairy=(196, 206, 214),
-    tank=(210, 214, 216),
-    samadhi=(236, 226, 206),
-    vijay=(176, 172, 168),
-    genset=(170, 166, 162),
-    purano=(232, 196, 140),
-    kutir=(196, 170, 150),
-    garage=(214, 190, 176),
-    huti=(210, 200, 190),
-    chai=(170, 104, 78),
-    haveli=(240, 222, 192),
-    chabutro=(244, 228, 206),
-    blockghar=(166, 104, 80),
-    pilu=(226, 188, 130),
-    anganwadi=(226, 186, 140),
-    shelter=(222, 206, 160),
-    parlour=(196, 210, 214),
-    mandir=(226, 176, 152),
-    toran=(226, 180, 158),
-    goga=(232, 226, 212),
-    dehri=(236, 222, 186),
-    hall=(236, 220, 180),
-    niche=(236, 200, 170),
-    stall=(150, 148, 142),
-    mast=(150, 148, 142),
-    tile=(196, 182, 168),
-    barn=(176, 178, 176),
-    sikotar=(238, 206, 176),
-    mandap=(196, 188, 178),
-    chhatri=(244, 238, 224),
-    minar=(232, 196, 178),
-    dhaba=(170, 140, 100),
-    home=(228, 214, 196),
-)
-
-
-def foot(x, y, w, d, ry):  # the four corners of a building
-    c, s = math.cos(ry), math.sin(ry)
-    return [
-        (x + c * a * w / 2 + s * b * d / 2, y + s * a * w / 2 - c * b * d / 2)
-        for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))
-    ]
-
-
-T = np.array([(t[1], t[2], t[3], t[0]) for t in L['TR']])
-rr = np.array([4.6, 4.4, 3.6, 9.0])
-for t in T:
-    cv2.circle(
-        sh,
-        tuple(px([t[:2] + np.array([2.2, -2.2]) * t[2]])[0]),
-        int(rr[int(t[3])] * t[2] * k * 16),
-        150,
-        -1,
-        cv2.LINE_AA,
-        4,
-    )
-for b in L['B']:
-    cv2.fillPoly(sh, [px(np.array(foot(b['x'] + 2, b['y'] - 2, b['w'], b['d'], b['r'])))], 150, cv2.LINE_AA, 4)
-M *= (1 - 0.5 * cv2.GaussianBlur(sh, (0, 0), 1.0).astype(np.float32) / 255)[..., None]
-M8 = (np.clip(M, 0, 1) * 255).astype(np.uint8)
-B2 = []
-for b in L['B']:
-    if b['t'] == 'school':
-        q = foot(b['x'], b['y'], b['w'], b['d'], b['r'])
-        cv2.polylines(M8, [px(np.array(q))], True, (226, 214, 190), 2, cv2.LINE_AA, 4)
-        c_, s_ = math.cos(b['r']), math.sin(b['r'])
-        for lx, lz, w_, d_ in ((-8, 1.5, 18, 9), (-6, -b['d'] / 2 + 5.2, 18, 8)):  # its two blocks
-            B2.append({**b, 'x': b['x'] + c_ * lx + s_ * lz, 'y': b['y'] + s_ * lx - c_ * lz, 'w': w_, 'd': d_})
-        continue
-    B2.append(b)
-L['B'] = B2
-for b in L['B']:
-    c = np.array(RC[b['t']]) * (1 + rng.normal() * 0.06)
-    cv2.fillPoly(
-        M8,
-        [px(np.array(foot(b['x'], b['y'], b['w'], b['d'], b['r'])))],
-        tuple(int(min(max(v, 0), 255)) for v in c),
-        cv2.LINE_AA,
-        4,
-    )
-for x, y, s in [(b[1], b[2], b[3]) for b in L['BU']]:
-    cv2.circle(M8, tuple(px([(x, y)])[0]), int(1.3 * s * k * 16), (98, 108, 66), -1, cv2.LINE_AA, 4)
-for t in T:
-    c = np.array([(96, 108, 66), (66, 92, 48), (86, 112, 72), (60, 84, 44)][int(t[3])]) * (1 + rng.normal() * 0.09)
-    cv2.circle(
-        M8,
-        tuple(px([t[:2]])[0]),
-        int(rr[int(t[3])] * t[2] * 0.8 * k * 16),
-        tuple(int(v) for v in np.clip(c, 0, 255)),
-        -1,
-        cv2.LINE_AA,
-        4,
-    )
-Image.fromarray(cv2.resize(M8, (1536, 1536), interpolation=cv2.INTER_AREA)).save(tex('map.webp'), quality=80, method=6)
-print('map', os.path.getsize(tex('map.webp')) // 1024, 'KB')
+print('ground', kb('ground.webp'), 'KB mask', kb('mask.png'), 'KB')

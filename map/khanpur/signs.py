@@ -1,8 +1,8 @@
-"""Paints the Gujarati signboards: site/tex/signs.webp and site/data/signs.json.
+"""Paints Khanpur's Gujarati signboards: signs.webp and signs.json in site/khanpur/.
 
 Each s(...) line is one board: id, x, y, width, height on a 1024 x 1730 sheet, background,
 text colour, then the lines of text with their sizes. Keep the ids: the page looks boards up by id.
-Uses the Google Chrome already installed on the computer, through Playwright.
+Uses the Google Chrome already installed on the computer, through Playwright; set CHROME to use another Chromium.
 """
 
 import base64, io, json, os
@@ -10,17 +10,15 @@ from playwright.sync_api import sync_playwright
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SITE = os.path.join(HERE, '..', 'site')
-f = lambda p: base64.b64encode(open(os.path.join(HERE, 'fonts', p), 'rb').read()).decode()
+OUT = os.path.join(HERE, '..', '..', 'site', 'khanpur')
+f = lambda p: base64.b64encode(open(os.path.join(HERE, '..', 'fonts', p), 'rb').read()).decode()
 F = [
     ('Baloo', 'baloo-bhai-2-gujarati-700-normal.woff2', 700),
     ('Baloo', 'baloo-bhai-2-latin-700-normal.woff2', 700),
     ('Hind', 'hind-vadodara-gujarati-600-normal.woff2', 600),
     ('Hind', 'hind-vadodara-latin-600-normal.woff2', 600),
 ]
-css = ''.join(
-    f"@font-face{{font-family:{a}{i};src:url(data:font/woff2;base64,{f(p)});}}" for i, (a, p, w) in enumerate(F)
-)
+css = ''.join(f"@font-face{{font-family:{a}{i};src:url(data:font/woff2;base64,{f(p)});}}" for i, (a, p, w) in enumerate(F))
 S = []
 
 
@@ -45,7 +43,17 @@ s('temple', 0, 388, 512, 110, '#fff3d6', '#b3261e', [('શ્રી ગોગા
 s('samadhi', 512, 388, 512, 110, '#fff', '#c2571a', [('શ્રી ભજનપુરી બાપુ સમાધિ', 50)], 'border:5px solid #c2571a;')
 s('dukan', 0, 498, 512, 96, '#e9f3f6', '#1f7fa8', [('પાન પાર્લર & પ્રસાદ સેન્ટર', 44)])
 # Vijay store on the main street, wording as on its own boards. The phone company's and the ice cream maker's names are left out.
-s('vjk', 512, 498, 440, 94, 'linear-gradient(90deg,#d3212c 0 34%,#fff 34% 68%,#d3212c 68%)', '#c8202b', [('વિજય', 27), ('કરીયાણા', 27), ('સ્ટોર', 27)], 'line-height:1.02;')
+s(
+    'vjk',
+    512,
+    498,
+    440,
+    94,
+    'linear-gradient(90deg,#d3212c 0 34%,#fff 34% 68%,#d3212c 68%)',
+    '#c8202b',
+    [('વિજય', 27), ('કરીયાણા', 27), ('સ્ટોર', 27)],
+    'line-height:1.02;',
+)
 s_cone = (512 + 440 - 100, 500)
 s('pan1', 0, 594, 340, 64, '#dcd8e4', '#2c3f86', [('સત્ય મેવ જયતે', 44)])
 s('pan2', 340, 594, 342, 64, '#f4efe6', '#b02a22', [('ખાનપુર ગ્રામ પંચાયત', 36)])
@@ -84,7 +92,17 @@ for i, (a, b, c) in enumerate([('થરાદ', '4', '#f0c419'), ('નાગલ�
             '',
         )
     )
-s('scharch', 0, 1024, 1024, 82, '#fbf1e0', '#d8542a', [('શ્રી ખાનપુર પ્રાથમિક શાળા', 66)], 'letter-spacing:7px;paint-order:stroke fill;-webkit-text-stroke:1.5px #5a2413;')
+s(
+    'scharch',
+    0,
+    1024,
+    1024,
+    82,
+    '#fbf1e0',
+    '#d8542a',
+    [('શ્રી ખાનપુર પ્રાથમિક શાળા', 66)],
+    'letter-spacing:7px;paint-order:stroke fill;-webkit-text-stroke:1.5px #5a2413;',
+)
 s('shiv', 0, 1106, 512, 75, '#fff', '#b4532a', [('શ્રી શિવ મંદિર', 46)], 'border:4px solid #b4532a;')
 # the brown and white tiles of the block beside the Shiv temple's gate, drawn here
 tl = '<svg xmlns="http://www.w3.org/2000/svg" width="220" height="110"><rect width="220" height="110" fill="#6b5548"/>'
@@ -105,7 +123,17 @@ for X, Y, q in ((22, 84, 15), (50, 88, 11), (196, 84, 16), (168, 90, 10)):
 s('mural', 744, 1106, 220, 110, 'url(data:image/svg+xml;base64,' + base64.b64encode((mu + '</svg>').encode()).decode() + ')', '#000', [])
 cone = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="90"><path d="M14 40h32l-16 46z" fill="#e0a458"/><circle cx="21" cy="32" r="14" fill="#fff3ea"/><circle cx="39" cy="32" r="14" fill="#f3b6c4"/><circle cx="30" cy="19" r="13" fill="#fff"/></svg>'
 bg = lambda v: 'url(data:image/svg+xml;base64,' + base64.b64encode(v.encode()).decode() + ')'
-s('vjp', 0, 1296, 512, 150, 'linear-gradient(#fbf3e2 0 62%,#f1c08a 62% 76%,#fbf3e2 76%)', '#c4571c', [('<i style="color:#d2691e">વિજય</i><i style="color:#2f8f8a">પ્રોવિજન</i> <i style="color:#3f8f4c">સ્ટોર્સ</i>', 62), ('ખાનપુર', 25)], 'border:7px solid #4a2a22;paint-order:stroke fill;-webkit-text-stroke:1.2px #5b2a1c;')
+s(
+    'vjp',
+    0,
+    1296,
+    512,
+    150,
+    'linear-gradient(#fbf3e2 0 62%,#f1c08a 62% 76%,#fbf3e2 76%)',
+    '#c4571c',
+    [('<i style="color:#d2691e">વિજય</i><i style="color:#2f8f8a">પ્રોવિજન</i> <i style="color:#3f8f4c">સ્ટોર્સ</i>', 62), ('ખાનપુર', 25)],
+    'border:7px solid #4a2a22;paint-order:stroke fill;-webkit-text-stroke:1.2px #5b2a1c;',
+)
 inf = '<svg xmlns="http://www.w3.org/2000/svg" width="258" height="150"><rect width="258" height="150" fill="#eef0ec"/>'
 for a in range(4):
     for b in range(2):
@@ -128,14 +156,15 @@ for id, x, y, w, hh, bg, fg, L, e in S:
         + '</div>'
     )
 with sync_playwright() as p:
-    b = p.chromium.launch(channel='chrome')
+    exe = os.environ.get('CHROME')
+    b = p.chromium.launch(executable_path=exe) if exe else p.chromium.launch(channel='chrome')
     pg = b.new_page(viewport=dict(width=1024, height=HT))
     pg.set_content(h + CONE)
     pg.wait_for_function('document.fonts.ready.then(()=>true)')
     pg.wait_for_timeout(300)
     shot = pg.screenshot()
     b.close()
-Image.open(io.BytesIO(shot)).convert('RGB').save(os.path.join(SITE, 'tex', 'signs.webp'), quality=84, method=6)
-with open(os.path.join(SITE, 'data', 'signs.json'), 'w') as o:
+Image.open(io.BytesIO(shot)).convert('RGB').save(os.path.join(OUT, 'signs.webp'), quality=84, method=6)
+with open(os.path.join(OUT, 'signs.json'), 'w') as o:
     json.dump({i: [x / 1024, y / HT, w / 1024, hh / HT] for i, x, y, w, hh, *_ in S}, o)
 print(len(S), 'boards')
