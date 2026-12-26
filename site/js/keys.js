@@ -64,7 +64,7 @@ export const DO = [
       ['guide', 'talk', 'Guide off or on', 'Settings, Sound', 'I', ['KeyI']],
       ['loud', 'sound', 'Quieter or louder', 'Settings, Sound', '− +', ['Minus', 'Equal', 'NumpadSubtract', 'NumpadAdd']],
       ['light', 'sun', 'Morning, noon, evening, night, now', 'Settings, Picture', 'Y', ['KeyY']],
-      ['who', 'behind', 'Boy or girl', 'Settings, Ride', 'U', ['KeyU']],
+      ['who', 'behind', 'Boy, girl or uncle', 'Settings, Ride', 'U', ['KeyU']],
       ['full', 'full', 'Full screen', 'Settings, Picture', 'Z', ['KeyZ']],
       ['set', 'gear', 'Settings', 'Touch the wheel with teeth', 'O', ['KeyO']],
       ['keys', 'note', 'This page', 'Settings, or the question mark', 'K or ?', ['KeyK', 'Slash']],

@@ -50,6 +50,7 @@ Keep the wording under settings, "What is real here, and credits", true when som
 | `site/js/life.js` | people, animals, traffic, birds |
 | `site/js/bullet.js` | the shape of the Bullet |
 | `site/js/hero.js` | the boy and the girl who ride and walk: shape, clothes, walk (`cyc` = metres per stride, `pace` = walking speed), and how they sit on each vehicle. `setWho` in `ride.js` puts them on. They wear no helmet, so that you can see them. The girl's cloth is made in `girlBody` (`skirt`, `odhni`, `over`, then her ornaments); `drape` swings the ghaghro on its own ten bones and keeps the legs inside. `m.seat` is the shape on a vehicle, with the hands closed round the grips (`fist`). `holding` bends the arms so that the hands stay on the bars at any turn |
+| `site/js/uncle.js` | the uncle: made from the villager `man` (shape in `body`, hair and moustache in `headHair`), with the tools of `hero.js`. The shirt below the waist is made anew (`spot`, `hem`) and moves with the legs under it. Add another person the same way: a file that returns `pack(...)`, one name in `hero` in `hero.js` and in `WHO` in `main.js`, buttons `data-w` (two places), `ui/<who>.webp` and `ui/walk-<who>.webp`, footsteps in `tread`, and the voices `ask_<who>` and `thanks_<who>` (`calls` in `foot.js`) |
 | `site/js/foot.js` | getting down and on (`getDown`, `getOn`), bells, the tank climb (`toStair` walks there by itself, then `climb`, `aloft`, `descend`), the view from above (`topView`, `zoomTop`), lifts: where people wait (`WAIT`), where they go (`GOALS`), how they sit (`SEAT`). `acts()` lists the buttons that fit right now |
 | `site/js/pose.js` | extra poses for people: raised hand, ringing, sitting behind |
 | `site/js/ride.js` | speeds and handling of each vehicle (`SPEC`), riding, walking, where the hands hold on (`GRIP`, `follow`), collisions (`Solids`), finding the way out of a yard on foot (`toWay`), self-riding, the three cameras, looking around (`look`; the drag and touchpad input is `peek` in `main.js`) |
@@ -88,7 +89,7 @@ The scripts need `pip install numpy shapely opencv-python-headless pillow`, and 
 - After changing the ride controls, check that nothing overlaps from 320 x 454 up to 1440 x 900, sideways phones too, on every vehicle and on foot.
 - After changing voices or lines, ride once from the start on a fresh browser profile (the long welcome comes only on the first ride), give one lift, and try mute.
 - After changing the game: one job of each kind by hand, end the day, close the page in the middle of a job and continue, open a sent link on a device that has a game and on one that has none, and check that the free ride looks as before. Old saves must still open: when the save changes, raise `v` and let `clean` read the old one.
-- After changing the boy, the girl, a handlebar or the tractor's steering wheel, look at both on every vehicle, from behind and in "Rider's eyes", with the bars straight and turned fully both ways: the hands must stay on the grips.
+- After changing the boy, the girl, the uncle, a handlebar or the tractor's steering wheel, look at all of them on every vehicle, from behind and in "Rider's eyes", with the bars straight and turned fully both ways: the hands must stay on the grips.
 
 ## Small pictures for weak phones
 

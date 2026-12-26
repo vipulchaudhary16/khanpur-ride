@@ -364,8 +364,8 @@
       }
       #intro .go2 {
         display: grid;
-        grid-template-columns: 58px 58px 1fr 58px;
-        gap: 8px;
+        grid-template-columns: repeat(3, clamp(44px, 13.6vw, 58px)) 1fr clamp(48px, 14vw, 58px);
+        gap: clamp(6px, 1.9vw, 8px);
       }
       #intro .go2 .pics {
         display: contents;
@@ -391,6 +391,14 @@
         border: solid transparent;
         border-width: 9px 0 9px 15px;
         border-left-color: #2b1503;
+      }
+      @media (max-width: 379px) {
+        #ride::before {
+          display: none;
+        }
+        #ride {
+          padding: 0;
+        }
       }
       #tour {
         padding: 0;
@@ -475,7 +483,8 @@
         </div>
         <div class="go2">
           <div class="pics" role="group" aria-label="Who are you?">
-            <button data-w="boy" aria-label="Boy" aria-pressed="true"></button><button data-w="girl" aria-label="Girl" aria-pressed="false"></button>
+            <button data-w="boy" aria-label="Boy" aria-pressed="true"></button><button data-w="girl" aria-label="Girl" aria-pressed="false"></button
+            ><button data-w="uncle" aria-label="Uncle" aria-pressed="false"></button>
           </div>
           <button class="big" id="ride">Start</button><button class="big alt" id="tour" aria-label="Ride for me"><svg viewBox="0 0 24 24" data-i="auto"></svg><span>Auto</span></button>
         </div>
@@ -1600,7 +1609,7 @@
       #setS .last {
         padding-top: 0;
       }
-      .pics.two {
+      .pics.few {
         grid-auto-columns: calc(25% - 6px);
       }
       .ics button {
@@ -1727,7 +1736,7 @@
         <div class="c" data-t="ride">
           <div>
             <h3>Rider</h3>
-            <div class="pics two" role="group"><button data-w="boy" aria-label="Boy"></button><button data-w="girl" aria-label="Girl"></button></div>
+            <div class="pics few" role="group"><button data-w="boy" aria-label="Boy"></button><button data-w="girl" aria-label="Girl"></button><button data-w="uncle" aria-label="Uncle"></button></div>
           </div>
           <div>
             <h3>Travel by</h3>
@@ -1797,7 +1806,7 @@
             <p>
               Best guess: most other houses, the fields and trees, where the anganwadi and “My house” stand, the back of the school, how the
               Shiv, Shenal Mataji and Naklang temples and the samadhi look, what is inside every temple, where the bells hang, the water tank’s stair,
-              the people who ask for a lift, and the girl’s ghaghro, odhni and ornaments, which follow pictures from the region.
+              the people who ask for a lift, how the boy, the girl and the uncle look (nobody real), and the girl’s ghaghro, odhni and ornaments, which follow pictures from the region.
             </p>
             <p>
               Living here: the milk round, the store and the people in it are made up, and so are the pay and the prices of vehicles. Petrol is ₹102 a

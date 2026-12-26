@@ -1,5 +1,6 @@
 // Who you are: a boy from the gym or a girl with a swing in her step. Both are shaped here from the villagers in models.json.
 import { b64 } from './core.js';
+import { uncle } from './uncle.js';
 
 /* ---------- small sums: 3 x 3 turns as rows, points as [x, y, z] ---------- */
 const mul = (A, B) => {
@@ -1460,4 +1461,6 @@ function girl(cr) {
   return m;
 }
 const made = {};
-export const hero = (who, crowd) => (made[who] = made[who] || (who === 'girl' ? girl : boy)(Object.fromEntries(crowd.map(m => [m.name, m]))));
+export const hero = (who, crowd) => (made[who] = made[who] || ({ girl, uncle }[who] || boy)(Object.fromEntries(crowd.map(m => [m.name, m]))));
+// for uncle.js
+export { mul, app, add, sub, dot, cross, len, unit, mix, clamp, ease, about, X, Y, Z, open, top, share, dye, only, join, cut, finer, smooth, pack, seated, frameOf, jointsOf, Pose, seat, curl, fist, shoe, along, TORSO, LA, RA, TAU };

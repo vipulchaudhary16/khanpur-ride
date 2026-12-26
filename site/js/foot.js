@@ -485,9 +485,14 @@ export class Foot {
     this.gone.push(a);
     this.dropped = performance.now();
     this.changed();
-    this.talk.person(a, there ? 'thanks_' + r.who : 'walk');
+    this.talk.person(a, there ? this.calls(a, 'thanks_') : 'walk');
     there ? this.say('આભાર! રામ રામ', 'Dropped at ' + L.to.en + '. They say thank you', 4) : this.say('ભલે, અહીંથી ચાલી જઈશ', 'They will walk from here', 3);
     if (there && this.paid) this.paid();
+  }
+  // which recording: people say "bhai", "ben" or "kaka". The old man has no "kaka", he says "bhai" to the uncle
+  calls(a, id) {
+    const w = this.ride.who;
+    return id + (w === 'uncle' && !this.talk.has(a.k, id + w) ? 'boy' : w);
   }
   left() {
     const L = this.lift,
@@ -525,7 +530,7 @@ export class Foot {
       a.clip = call ? 'hail' : 'stand';
       a.rate = call ? 0.8 : 0.16;
       a.ry += wrap((call ? Math.atan2(r.x - a.x, a.y - r.y) : s.ry) - a.ry) * Math.min(1, dt * 4);
-      if (call && d < 24 && !r.auto && performance.now() - (a.asked || -1e9) > 25000 && this.talk.person(a, 'ask_' + r.who, 1)) a.asked = performance.now();
+      if (call && d < 24 && !r.auto && performance.now() - (a.asked || -1e9) > 25000 && this.talk.person(a, this.calls(a, 'ask_'), 1)) a.asked = performance.now();
       if (call && d < 26 && !this.told && !r.auto) {
         this.told = 1;
         this.say('લિફ્ટ જોઈએ છે', 'Stop beside the person with a raised hand to give a lift', 4.5);

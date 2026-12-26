@@ -842,9 +842,10 @@ function setAuto(on) {
   }
   if (!on) W.ride.auto = null;
 }
-// a boy or a girl on the seat and on foot
+// who sits on the seat and walks
+const WHO = { boy: 'Boy', girl: 'Girl', uncle: 'Uncle' };
 function who(w) {
-  w = w === 'girl' ? w : 'boy';
+  if (!WHO[w]) w = 'boy';
   W.ride.setWho(w);
   store.set('who', w);
   for (const b of document.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', b.dataset.w === w);
@@ -1754,8 +1755,9 @@ function ui() {
       say(b.textContent.trim(), '', 1.6);
     },
     who: () => {
-      who(W.ride.who === 'girl' ? 'boy' : 'girl');
-      say(W.ride.who === 'girl' ? 'Girl' : 'Boy', '', 1.6);
+      const L = Object.keys(WHO);
+      who(L[(L.indexOf(W.ride.who) + 1) % L.length]);
+      say(WHO[W.ride.who], '', 1.6);
     },
     full: () => $('full') && $('full').click(),
     set: flip('setS'),

@@ -9,7 +9,7 @@ It is plain HTML and JavaScript, so there is nothing to install or build.
 
 ## What you can do
 
-- **Boy or girl:** choose who rides and walks, on the first screen or in settings. She wears a ghaghro, odhni, blouse and ornaments.
+- **Boy, girl or uncle:** choose who rides and walks, on the first screen or in settings. The girl wears a ghaghro, odhni, blouse and ornaments, the uncle a loose white full-sleeve shirt and dark trousers. People call him kaka.
 - **Ride:** scooter, Bullet or tractor, or let it ride for you.
 - **Live here:** a village game beside the free ride. Do a milk round, deliver for the store or take passengers, pay for food and petrol, and save for your own scooter and Bullet. One game day is one month. It goes on where you stopped, and "Send my game to myself" makes a link that carries the whole game to another phone.
 - **Get down:** press "Get down" when slow, walk anywhere, then come back and press "Get on". The small map shows where the vehicle stands.

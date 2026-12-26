@@ -491,7 +491,7 @@ export class Rider {
     this.crowd = models.crowd;
     this.setWho('boy');
   }
-  // who rides and walks: 'boy' or 'girl'
+  // who rides and walks: 'boy', 'girl' or 'uncle'
   setWho(who) {
     if (this.who === who) return;
     this.who = who;
