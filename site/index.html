@@ -296,6 +296,52 @@
       #intro .in > :nth-child(4) {
         animation-delay: 0.21s;
       }
+      #intro .in > :nth-child(5) {
+        animation-delay: 0.28s;
+      }
+      /* the red cloth cover of a village account book, sewn with white thread */
+      .cloth,
+      #live {
+        background:
+          repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.035) 0 1px, transparent 1px 3px),
+          repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.09) 0 1px, transparent 1px 3px),
+          linear-gradient(#a92a20, #861a14);
+        color: #fff3dc;
+      }
+      #live {
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        min-height: 62px;
+        padding: 6px 16px;
+        border-radius: 16px;
+        text-align: left;
+        outline: 2px dashed rgba(255, 243, 220, 0.55);
+        outline-offset: -7px;
+        box-shadow: 0 6px 18px rgba(20, 8, 2, 0.45);
+      }
+      #live svg {
+        width: 30px;
+        height: 30px;
+        flex: none;
+        margin-left: 4px;
+        color: var(--sun);
+      }
+      #live b {
+        display: block;
+        font-size: 20px;
+        line-height: 1.15;
+        font-weight: 800;
+      }
+      #live span span {
+        display: block;
+        font-size: 15px;
+        line-height: 1.2;
+      }
+      #live:focus-visible {
+        outline: 3px solid var(--sun);
+        outline-offset: 2px;
+      }
       @keyframes rise {
         from {
           opacity: 0;
@@ -390,6 +436,21 @@
         #intro .top {
           top: 48px;
         }
+        #live {
+          min-height: 50px;
+        }
+      }
+      @media (max-height: 430px) and (min-width: 560px) {
+        #intro .in {
+          max-width: 720px;
+          grid-template-columns: 1.5fr 1fr;
+        }
+        #intro .in > :not(#live) {
+          grid-column: 1;
+        }
+        #live {
+          grid-area: 3 / 2 / 5 / 3;
+        }
       }
     </style>
     <section id="intro">
@@ -417,6 +478,7 @@
           </div>
           <button class="big" id="ride">Start</button><button class="big alt" id="tour" aria-label="Ride for me"><svg viewBox="0 0 24 24" data-i="auto"></svg><span>Auto</span></button>
         </div>
+        <button id="live"><svg viewBox="0 0 24 24" data-i="book"></svg><span><b id="liveB">ગામમાં રહો</b><span id="liveS">Live here: work and earn</span></span></button>
       </div>
     </section>
 
@@ -572,6 +634,119 @@
       }
       .lift #auto {
         top: 96px;
+      }
+      /* living here: money, or the milk on board. Opens the account book */
+      #purse {
+        display: none;
+        left: 70px;
+        top: 74px;
+        height: 42px;
+        align-items: center;
+        gap: 8px;
+        padding: 0 14px 1px 11px;
+        border-radius: 21px;
+        font-weight: 800;
+        font-size: 17px;
+        white-space: nowrap;
+        box-shadow:
+          inset 0 0 0 1px rgba(255, 243, 220, 0.35),
+          0 2px 8px rgba(20, 8, 2, 0.4);
+        transition:
+          opacity 0.5s,
+          background-color 0.2s;
+      }
+      .game #purse {
+        display: flex;
+      }
+      .lift #purse {
+        top: 98px;
+      }
+      #purse svg {
+        width: 22px;
+        height: 22px;
+        color: var(--sun);
+      }
+      .milk #purse svg,
+      #pail {
+        display: none;
+      }
+      .milk #pail {
+        display: block;
+        width: 18px;
+        height: 25px;
+        border: 2px solid #e6e9ec;
+        border-top-width: 3px;
+        border-radius: 4px 4px 5px 5px;
+        background: linear-gradient(to top, #fff calc(var(--f, 1) * 100%), rgba(20, 8, 2, 0.6) 0);
+      }
+      #purse.low {
+        background: #ff5a36;
+        animation: slosh 0.22s ease-in-out infinite alternate;
+      }
+      @keyframes slosh {
+        from {
+          transform: rotate(-2deg);
+        }
+        to {
+          transform: rotate(2deg);
+        }
+      }
+      #safe {
+        display: none;
+      }
+      .milk #safe {
+        display: block;
+      }
+      /* which of the goods is for this person: a row of buttons with their names */
+      .pick #acts,
+      .pick[data-mode] #acts {
+        flex-direction: row-reverse;
+        gap: 14px;
+        right: 14px;
+      }
+      .pick #horn {
+        display: none;
+      }
+      .pick #acts .tip {
+        display: block;
+        left: 50%;
+        right: auto;
+        top: -15px;
+        transform: translate(-50%, -50%);
+        padding: 1px 8px 2px;
+        font-size: 13.500px;
+        animation: none;
+        opacity: 1;
+      }
+      @media (max-height: 560px) and (min-aspect-ratio: 1/1) {
+        .game #msg {
+          top: 122px;
+        }
+        .game.lift #msg {
+          top: 146px;
+        }
+      }
+      .game #auto .tip {
+        display: none; /* the purse is there */
+      }
+      @media (max-width: 379px) {
+        .lift #gu {
+          font-size: 19px;
+          line-height: 25px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      }
+      .game #goJump {
+        display: none;
+      }
+      .game #go {
+        grid-template-columns: 1fr;
+      }
+      [data-m]:disabled {
+        opacity: 0.35;
+        cursor: default;
       }
       #mini {
         top: 12px;
@@ -1011,6 +1186,7 @@
     </style>
     <div class="hud" id="where" role="status"><span id="gu">ખાનપુર</span><span id="en">Khanpur</span><span id="trip"><i id="tripA"></i><span id="tripT"></span></span></div>
     <button class="hud ic" id="auto" aria-label="Ride for me" aria-pressed="false"><svg viewBox="0 0 24 24" data-i="auto"></svg></button>
+    <button class="hud cloth" id="purse" aria-label="Account book"><svg viewBox="0 0 24 24" data-i="book"></svg><i id="pail"></i><span id="cash"></span></button>
     <canvas class="hud" id="mini" width="240" height="240" role="button" tabindex="0" aria-label="Open the map"></canvas>
     <span class="hud ic" id="mapI" aria-hidden="true"><svg viewBox="0 0 24 24" data-i="map"></svg></span>
     <div class="hud" id="side">
@@ -1063,6 +1239,7 @@
     <div class="hud" id="speed" role="img" aria-label="Speed">
       <svg viewBox="0 0 120 120">
         <circle cx="60" cy="60" r="58" fill="url(#gM)" /><circle cx="60" cy="60" r="52" fill="#0b0908" /><circle cx="60" cy="60" r="50.500" fill="url(#gF)" />
+        <path id="safe" fill="none" stroke="#5fc46a" stroke-width="5" />
         <g id="ticks"></g>
         <text id="kmh" x="60" y="93" text-anchor="middle">0</text>
         <text x="60" y="104" text-anchor="middle" fill="#fff3dc" fill-opacity=".7" font-size="8.500" font-weight="700">km/h</text>
@@ -1619,6 +1796,10 @@
               the people who ask for a lift, and the girl’s ghaghro, odhni and ornaments, which follow pictures from the region.
             </p>
             <p>
+              Living here: the milk round, the store and the people in it are made up, and so are the pay and the prices of vehicles. Petrol is ₹102 a
+              litre, as in Banaskantha in September 2026. The game is kept only on this device.
+            </p>
+            <p>
               Clouds, stars, the moon and the light before 8.45 am and at night, reflections in the water, tyre marks, stones and the wear on the walls are made by the page itself.
               Walls, soil, leaves and skies are photo scans from Poly Haven, and people start from MakeHuman; both are public domain (CC0). 3D
               library: three.js (MIT). The voices are not real people: they are made with the speech model OmniVoice by k2-fsa (CC BY-NC, not for business
@@ -1628,13 +1809,363 @@
         </div>
       </div>
     </section>
+    <style>
+      /* the account book: cream pages with ruled lines in a red cloth cover */
+      #bookS {
+        place-items: end center;
+        background: rgba(20, 8, 2, 0.45);
+      }
+      #bookS > div {
+        width: 100%;
+        max-width: 480px;
+        max-height: 94vh;
+        overflow: auto;
+        border-radius: 20px 20px 0 0;
+        padding: 0 9px;
+        touch-action: pan-y;
+      }
+      #bookS header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: grid;
+        grid-template-columns: 1fr auto 46px;
+        align-items: center;
+        gap: 12px;
+        margin: 0 -9px;
+        padding: 11px 13px 9px 20px;
+        border-radius: 20px 20px 0 0;
+        border-bottom: 2px dashed rgba(255, 243, 220, 0.5);
+      }
+      #bookM {
+        display: block;
+        font-size: 24px;
+        line-height: 1.1;
+        font-weight: 800;
+      }
+      #bookD {
+        display: block;
+        font-size: 14px;
+        line-height: 1.2;
+      }
+      #bookC {
+        font-size: 25px;
+        font-weight: 800;
+        color: var(--sun);
+      }
+      #bookP {
+        display: grid;
+        padding: 4px 14px 16px;
+        color: #34170a;
+        background:
+          linear-gradient(90deg, transparent 0 calc(100% - 107px), rgba(181, 69, 44, 0.45) 0 calc(100% - 106px), transparent 0),
+          repeating-linear-gradient(transparent 0 35px, rgba(70, 110, 150, 0.22) 35px 36px),
+          #fbf3e0;
+      }
+      #bookP h3 {
+        margin: 8px 0 4px;
+        font-size: 21px;
+        line-height: 1.2;
+        font-weight: 800;
+        color: #8f1f16;
+      }
+      #bookP h3 span {
+        margin-left: 9px;
+        font-size: 15px;
+        font-weight: 500;
+        color: #5d3a28;
+      }
+      #bookP p {
+        margin: 10px 0 6px;
+      }
+      #bookP b {
+        display: block;
+        font-size: 18px;
+        line-height: 1.2;
+        font-weight: 700;
+      }
+      #bookP div > span {
+        display: block;
+        font-size: 14.5px;
+        line-height: 1.25;
+        color: #5d3a28;
+      }
+      #bookP .pic {
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 42px;
+        height: 42px;
+        border-radius: 50%;
+        background: #ffb31a;
+        color: #2b1503;
+      }
+      #bookP .pic img {
+        width: 74px;
+        height: 60px;
+        object-fit: contain;
+      }
+      .job,
+      .row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        min-height: 72px;
+        padding: 6px 0;
+        text-align: left;
+        border-bottom: 1px solid rgba(70, 110, 150, 0.35);
+      }
+      .row {
+        min-height: 54px;
+      }
+      .job > div,
+      .row > div {
+        flex: 1;
+      }
+      .job em,
+      .row em {
+        flex: none;
+        width: 88px;
+        text-align: right;
+        font-style: normal;
+        font-weight: 800;
+        font-size: 19px;
+      }
+      .job:not(:disabled):hover {
+        background: rgba(255, 179, 26, 0.22);
+      }
+      .job:disabled {
+        cursor: default;
+      }
+      #bookP .ok .pic {
+        background: #3f7d3a;
+        color: #fff;
+      }
+      .job.ok em {
+        color: #2f6b2b;
+      }
+      .row.no {
+        color: #7a5b49;
+      }
+      .row.order > div {
+        flex: 1;
+      }
+      .row.order .pic:nth-child(3) {
+        width: 26px;
+        background: none;
+      }
+      #bookP .row.order.ok .pic:nth-child(3) {
+        background: none;
+        color: #2f6b2b;
+      }
+      .row.order.ok {
+        opacity: 0.55;
+      }
+      .row.sum {
+        border-top: 2px solid #8f1f16;
+        border-bottom: 4px double #8f1f16;
+        margin-top: -1px;
+      }
+      .row.sum em {
+        width: 110px;
+        font-size: 23px;
+        color: #2f6b2b;
+      }
+      .row.sum.no em {
+        color: #a8261c;
+      }
+      #bookP .big {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        margin-top: 13px;
+        width: 100%;
+        min-height: 52px;
+        box-shadow: 0 2px 0 rgba(52, 23, 10, 0.25);
+      }
+      #bookP .big.eve {
+        background: #28304f;
+        color: #fff3dc;
+      }
+      #bookP .big.eve.alt {
+        background: #fff9ec;
+        color: #28304f;
+        box-shadow: inset 0 0 0 2px #28304f;
+      }
+      #bookP .big .pic {
+        width: 26px;
+        height: 26px;
+        background: none;
+        color: inherit;
+      }
+      .goal {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-top: 13px;
+        padding: 9px 13px 10px 10px;
+        border-radius: 14px;
+        background: #fff9ec;
+        box-shadow: inset 0 0 0 1.500px rgba(143, 31, 22, 0.35);
+      }
+      .goal > div {
+        flex: 1;
+      }
+      #bookP .goal .pic {
+        width: 74px;
+        height: 60px;
+        border-radius: 0;
+        background: none;
+      }
+      .goal .bar {
+        display: block;
+        height: 9px;
+        margin: 5px 0 4px;
+        border-radius: 9px;
+        background: rgba(143, 31, 22, 0.16);
+        overflow: hidden;
+      }
+      .goal u {
+        display: block;
+        height: 100%;
+        border-radius: 9px;
+        background: linear-gradient(#ffc64d, #ffa800);
+      }
+      .buy {
+        min-width: 68px;
+        min-height: 48px;
+        border-radius: 12px;
+        background: #3f7d3a;
+        color: #fff;
+        font-weight: 800;
+        font-size: 18px;
+      }
+      .feet {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0 14px;
+        margin-top: 8px;
+      }
+      .small {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        min-height: 44px;
+        font-size: 15px;
+        font-weight: 700;
+        color: #8f1f16;
+        text-align: left;
+      }
+      #bookP .small .pic {
+        width: 21px;
+        height: 21px;
+        background: none;
+        color: inherit;
+      }
+      #bookP .small svg {
+        width: 20px;
+        height: 20px;
+      }
+      .new {
+        display: grid;
+        justify-items: center;
+        gap: 3px;
+        padding: 20px 0 6px;
+      }
+      #bookP .new .pic {
+        width: 190px;
+        height: 140px;
+        background: radial-gradient(circle, #ffd98a, transparent 68%);
+        border-radius: 0;
+        animation: pop 0.5s cubic-bezier(0.2, 1.7, 0.4, 1);
+      }
+      #bookP .new .pic img {
+        width: 180px;
+        height: 130px;
+      }
+      #bookP .new b {
+        font-size: 30px;
+        font-weight: 800;
+        color: #8f1f16;
+      }
+      @media (min-aspect-ratio: 1/1) and (min-height: 561px) {
+        #bookS {
+          place-items: center;
+        }
+        #bookS > div,
+        #bookS header {
+          border-radius: 20px;
+        }
+        #bookS header {
+          border-radius: 20px 20px 0 0;
+        }
+        #bookS > div {
+          padding-bottom: 9px;
+        }
+      }
+      /* the month turns while you sleep */
+      #night {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        gap: 4px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.8s;
+        background:
+          radial-gradient(1.500px 1.500px at 20% 30%, #fff, transparent),
+          radial-gradient(1.500px 1.500px at 70% 18%, #fff, transparent),
+          radial-gradient(1px 1px at 42% 66%, #fff, transparent),
+          radial-gradient(1.500px 1.500px at 84% 58%, #fff, transparent),
+          radial-gradient(1px 1px at 12% 78%, #fff, transparent),
+          radial-gradient(1px 1px at 56% 12%, #fff, transparent),
+          radial-gradient(1px 1px at 91% 84%, #fff, transparent),
+          linear-gradient(#0b1026, #1d2347 70%, #3a2a3f);
+      }
+      #night.on {
+        opacity: 1;
+        pointer-events: auto;
+      }
+      #night svg {
+        width: 74px;
+        height: 74px;
+        color: #ffe9b8;
+        stroke-width: 1.3;
+      }
+      #night b {
+        font-size: 54px;
+        line-height: 1.1;
+        font-weight: 800;
+      }
+    </style>
+    <section class="sheet" id="bookS" aria-label="Account book">
+      <div class="cloth">
+        <header class="cloth">
+          <div><span id="bookM"></span><span id="bookD"></span></div>
+          <span id="bookC"></span>
+          <button class="x" id="bookX" aria-label="Close the book">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </header>
+        <div id="bookP"></div>
+      </div>
+    </section>
+    <div id="night" role="status"><svg viewBox="0 0 24 24" data-i="moon"></svg><b id="nightM"></b><span id="nightE"></span></div>
     <noscript>This page needs JavaScript to draw the village.</noscript>
     <script>
       // a weak signal can drop one of the scripts: open the page again, three times at most
       function lost() {
-        const n = +new URLSearchParams(location.hash.slice(1)).get('try') || 0;
+        const p = new URLSearchParams(location.hash.slice(1)),
+          n = +p.get('try') || 0;
         if (n > 2) return (document.getElementById('say').textContent = 'Some files did not arrive. Check your signal, then open the page again.');
-        history.replaceState(null, '', '#try=' + (n + 1));
+        history.replaceState(null, '', '#try=' + (n + 1) + (p.get('game') ? '&game=' + p.get('game') : ''));
         setTimeout(() => location.reload(), 500 + n * 1500);
       }
     </script>

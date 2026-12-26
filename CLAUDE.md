@@ -12,6 +12,7 @@ Ask Vipul for these. Never make them up.
 
 - Where his house really stands ("My house" is at a made-up spot on the farm track), and whether the Goga Maharaj temple on the village road is the one he means (its wall carries the name; Google also marks a "Goga Temple" further east).
 - Photos of the Shiv temple itself (only its pink gate is known), the Shenal Mataji and Naklang temples, the samadhi and the anganwadi. Their looks are guesses. So is the inside of every temple, and the water tank's stair.
+- The village game (part 1 of 4 is built: a working month). Which work is missing or wrong for Khanpur, the real prices of a used scooter, a Bullet, a buffalo, a year's field rent and a month's fodder, and whether the owner of Vijay store is fine with the shop giving work in the game. Next parts: home and buffalo; field and tractor; village life (respect, festivals).
 - How it runs on a real phone. It has only been tested at phone size in a computer browser.
 
 ## Real and guessed
@@ -50,6 +51,8 @@ Keep the wording under settings, "What is real here, and credits", true when som
 | `site/js/foot.js` | getting down and on (`getDown`, `getOn`), bells, the tank climb (`toStair` walks there by itself, then `climb`, `aloft`, `descend`), the view from above (`topView`, `zoomTop`), lifts: where people wait (`WAIT`), where they go (`GOALS`), how they sit (`SEAT`). `acts()` lists the buttons that fit right now |
 | `site/js/pose.js` | extra poses for people: raised hand, ringing, sitting behind |
 | `site/js/ride.js` | speeds and handling of each vehicle (`SPEC`), riding, walking, collisions (`Solids`), finding the way out of a yard on foot (`toWay`), self-riding, the three cameras, looking around (`look`; the drag and touchpad input is `peek` in `main.js`) |
+| `site/js/game.js` | "Live here", the village game: prices and pay (`JOBS`, `BUY`, `FOOD`, `PETROL`), length of the jobs (`REACH`, `RIDES`), saving (`save`, `kept`), the check every save and link goes through (`clean`), the link (`pack`, `unpack`), the jobs (`start`, `target`, `acts`, `next`, `finish`), spilling (`calm`, `update`), what stands in the village for a job (`stage`, `tidy`). `KH.game.s` is the whole save |
+| `site/js/book.js` | the red account book: one method per page (`work`, `now`, `slip`, `done`, `eve`, `new`, `sent`). `door`, `live`, `got` and `purse` in `main.js` connect it to the first screen and the ride |
 | `site/js/talk.js` | who talks and when: the guide (`TELL`, `start`, `near`) and people who want a lift (`person`). The voices are recordings, `site/voice/<man, dada, woman or guide>/<line>.m4a`; `list.json` says which exist. A missing one stays silent. The rest of the sound goes quieter meanwhile (`duck`) |
 | `site/js/sound.js` | every other sound, made in the browser (the Bullet's beat is `thumper` and `bullet`). `mute(false)` stops the audio engine |
 | `site/data/village.json` | the layout: roads `roads` (`med` = stretches with a middle strip, `sand` = metres after which tar turns to sand), buildings `b`, named places `places`, fields, trees, ponds `waters`, `canals` (`hw` = half width), bridges (`br` on a road, metres along it), `walls` (`k` = `posts`, `block`, `old`, `brick` or `gate`, `sg` = painted board), `herd` |
@@ -65,7 +68,7 @@ Keep the wording under settings, "What is real here, and credits", true when som
 - **Move one building:** edit its `x`, `y` (and `r`) in `b`, and the matching entry in `places`. Then run `python3 map/ground.py` to repaint the ground, map and relief. If the tour stops there, check its entry in `STOP`.
 - **Move lanes, or redo the whole layout:** edit `map/layout.py`, run it, then run `ground.py`. This reshuffles the guessed houses and fields.
 - **Signboards:** edit the text in `map/signs.py` and run it. Keep the board ids.
-- **Voices:** the lines and the tools are in `~/Personal/khanpur-voice`, outside this project (9 GB). Change `lines.json`, delete the old file in `out/`, run `omni/.venv/bin/python omni/voices.py all <who>`, check the words with `omni/check.py`, then run `.venv/bin/python pack.py out` with the path of `site`. The chosen voices are `omni/cast/<who>.wav`; the old man was made older with `omni/older.py` and scored with `omni/age.py`. The model (OmniVoice) is not for business use. A person's own recording works too: save it as `<who>/<line>.wav` and run `pack.py`. Ask people before using their voice.
+- **Voices:** the lines and the tools are in `~/Personal/khanpur-voice`, outside this project (7 GB). Change `lines.json`, delete the old file in `out/`, run `omni/.venv/bin/python omni/voices.py all <who>`, check the words with `omni/check.py`, then run `.venv/bin/python pack.py out` with the path of `site`. The chosen voices are `omni/cast/<who>.wav`; the old man was made older with `omni/older.py` and scored with `omni/age.py`. The model (OmniVoice) is not for business use. A person's own recording works too: save it as `<who>/<line>.wav` and run `pack.py`. Ask people before using their voice.
 - **Remove "My house":** delete the `home` entries from `b` and `places` in `village.json`, then run `ground.py`. The tour skips missing places by itself.
 
 The scripts need `pip install numpy shapely opencv-python-headless pillow`, and `playwright` with Google Chrome for the signboards.
@@ -81,6 +84,7 @@ The scripts need `pip install numpy shapely opencv-python-headless pillow`, and 
 - After changing a temple or the tank, walk in and out, ring the bell, climb up and down once, and open "Top view".
 - After changing the ride controls, check that nothing overlaps from 320 x 454 up to 1440 x 900, sideways phones too, on every vehicle and on foot.
 - After changing voices or lines, ride once from the start on a fresh browser profile (the long welcome comes only on the first ride), give one lift, and try mute.
+- After changing the game: one job of each kind by hand, end the day, close the page in the middle of a job and continue, open a sent link on a device that has a game and on one that has none, and check that the free ride looks as before. Old saves must still open: when the save changes, raise `v` and let `clean` read the old one.
 - After changing the boy or the girl, look at both on every vehicle, from behind and in "Rider's eyes".
 
 ## Small pictures for weak phones

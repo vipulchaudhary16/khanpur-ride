@@ -7,6 +7,8 @@ import { Rider, Solids, SPEC } from './ride.js';
 import { Talk } from './talk.js';
 import { Foot } from './foot.js';
 import { Sound } from './sound.js';
+import { Game, month, rs, unpack } from './game.js';
+import { Book } from './book.js';
 import { ORDER, LEVELS, probe, choose, Wide, Mirror, Post, room, stones } from './look.js';
 
 const $ = i => document.getElementById(i),
@@ -205,6 +207,28 @@ async function boot() {
   W.talk = new Talk(sound, ride, say);
   W.foot = new Foot(scene, { talk: W.talk, homes: village.b, ride, life, roads, solids, sound, places: W.places, feet: V.feet, crowd: models.crowd, stopFor, say });
   W.foot.changed = shown;
+  W.game = new Game({
+    ride,
+    life,
+    roads,
+    solids,
+    sound,
+    scene,
+    village,
+    touch,
+    store,
+    say,
+    stopFor,
+    setHour,
+    mode,
+    foot: W.foot,
+    talk: W.talk,
+    places: W.places,
+    changed: shown,
+    here: () => W.here(),
+    show: (page, d) => W.play && W.book.show(page, d),
+  });
+  W.book = new Book({ game: W.game, art, photo, sheet });
   ride.tread = (w, v) => (W.play || W.still) && sound.tread(w, v);
   // the bell that rings by itself at Goga Maharaj's temple swings too
   const gb = W.foot.bells.find(b => Math.hypot(b.x - W.places.goga?.x, -b.z - W.places.goga?.y) < 12);
@@ -236,6 +260,11 @@ async function boot() {
   }
   const back = o => {
       if (!o || o.x === undefined) return;
+      if (o.live && W.game.kept()) {
+        view(o.v | 0);
+        addEventListener('pointerdown', () => W.sound.start(), { once: true });
+        return live(W.game.kept());
+      }
       mode(o.m);
       ride.place(o.x, o.y, o.r);
       if (o.p) {
@@ -250,16 +279,17 @@ async function boot() {
         addEventListener('pointerdown', () => W.sound.start(), { once: true });
       }
     },
-    now = () => {
+    now = (W.here = () => {
       // from the top of the tank you come back at its foot
       const { park: p, up } = ride,
         T = V.feet.tank,
         at = up ? { x: T.x, y: -T.z - 2 } : ride;
       return { x: at.x, y: at.y, r: ride.ry, m: ride.mode, h: W.hour, v: ride.view, play: W.play, p: p && { ...p, road: 0 } };
-    };
+    });
   // reload and come back to the same spot
   W.again = () => {
-    store.set('back', { ...now(), t: Date.now() });
+    W.game.save();
+    store.set('back', { ...now(), live: W.game.on, t: Date.now() });
     location.reload();
   };
   {
@@ -291,7 +321,10 @@ async function boot() {
     W.still = true;
   }
   W.ready = true;
-  if (location.hash.startsWith('#try')) history.replaceState(null, '', location.pathname + location.search); // see lost() in index.html
+  const sent = new URLSearchParams(location.hash.slice(1)).get('game');
+  if (location.hash.startsWith('#try')) history.replaceState(null, '', location.pathname + location.search + (sent ? '#game=' + sent : '')); // see lost() in index.html
+  if (sent && !W.play && !W.still) await got(sent);
+  addEventListener('hashchange', () => location.hash.includes('game=') && location.reload());
 }
 
 function environment(R, S) {
@@ -535,6 +568,7 @@ export function step(dt) {
     ride.pose(dt);
   }
   W.foot.update(dt);
+  W.game.update(dt, !W.play || !!document.querySelector('.sheet.on'));
   {
     const b = W.beam,
       s = Math.sin(ride.ry),
@@ -769,6 +803,14 @@ function say(big, small = '', t = 3.4) {
 function autoTo(ids, text) {
   if (W.ride.up) return say('પહેલા નીચે ઊતરો', 'Climb down from the tank first');
   const L = W.foot.lift || W.foot.board;
+  if (!L && W.game.on && ids === TOUR) {
+    // living here: to the next stop of the job
+    const t = W.game.target();
+    if (!t) return W.book.show('work');
+    W.ride.goTo([{ x: t.x, y: t.y }], () => setAuto(false));
+    setAuto(true);
+    return say(t.gu, t.en);
+  }
   if (L && ids === TOUR) {
     // with somebody on the back seat, or just getting on, take them where they want to go
     ids = [L.to.id];
@@ -809,7 +851,7 @@ function who(w) {
 function mode(m) {
   if (m === 'walk' && W.foot.lift) W.foot.drop();
   W.ride.setMode(m);
-  store.set('mode', m);
+  if (!W.game.on) store.set('mode', m);
   shown();
 }
 // the buttons that belong to how you travel now
@@ -817,8 +859,11 @@ function shown() {
   const m = W.ride.mode;
   if (W.foot.lift) W.foot.seat();
   document.body.dataset.mode = m;
-  document.body.classList.toggle('lift', !!W.foot.lift);
-  for (const b of document.querySelectorAll('[data-m]')) b.setAttribute('aria-pressed', b.dataset.m === m);
+  trip();
+  for (const b of document.querySelectorAll('[data-m]')) {
+    b.setAttribute('aria-pressed', b.dataset.m === m);
+    b.disabled = !W.game.can(b.dataset.m); // living here, you ride what you own
+  }
   const w = m === 'walk';
   if ($('ride')) {
     // gone in ?still
@@ -831,12 +876,13 @@ function shown() {
 // what can be done right here: up to two buttons above the pedals
 let actK = '';
 function acts() {
-  const L = W.foot.acts(),
+  const L = W.game.acts(W.foot.acts()),
     k = L.map(a => a.id + a.t).join();
   if (k === actK) return;
   actK = k;
   const box = $('acts');
   box.innerHTML = '';
+  document.body.classList.toggle('pick', L.filter(a => !a.alt).length > 1 && !W.ride.up); // which of the goods?
   L.forEach((a, i) => {
     const b = document.createElement('button');
     b.innerHTML = (a.id === 'on' ? art(W.ride.park.m) : art(a.id)) + tip(a.t);
@@ -852,27 +898,86 @@ function acts() {
   });
 }
 const act = alt => {
-  const a = W.foot.acts().find(a => !!a.alt === alt);
+  const a = W.game.acts(W.foot.acts()).find(a => !!a.alt === alt);
   if (!a) return;
   if (W.ride.auto) setAuto(false);
   a.run();
   acts();
 };
-// where the passenger wants to go, how far and which way
+// where the passenger wants to go, or the next stop of the job: how far and which way
 function trip() {
   const L = W.foot.lift,
-    r = W.ride;
-  if (!L) return;
-  const d = Math.max(0, Math.round(W.foot.left() / 10) * 10),
-    t = `${d} m · ${L.to.gu}`;
+    r = W.ride,
+    g = !L && W.game.target(),
+    way = W.game.path();
+  document.body.classList.toggle('lift', !!(L || g));
+  if (!L && !g) return;
+  const o = L ? { ...L.stop, gu: L.to.gu } : g,
+    d = Math.max(0, Math.round((way && !L ? way.left : L ? W.foot.left() : 0) / 10) * 10),
+    t = `${d} m · ${o.gu}`;
   if ($('tripT').textContent !== t) $('tripT').textContent = t;
-  $('tripA').style.transform = `rotate(${(r.ry - Math.atan2(L.stop.x - r.x, r.y - L.stop.y)).toFixed(2)}rad)`;
+  $('tripA').style.transform = `rotate(${(r.ry - Math.atan2(o.x - r.x, r.y - o.y)).toFixed(2)}rad)`;
+}
+// the purse, the milk on board, and how fast it may travel
+let pursed = '';
+function purse() {
+  const G = W.game;
+  if (!G.on) return;
+  const s = G.s,
+    j = s.job,
+    milk = j && j.k === 'milk' && j.i > 0,
+    all = milk ? Math.min(j.i, j.L.length) * 10 : 0,
+    k = milk ? `${j.milk.toFixed(1)} L` : rs(s.cash);
+  if (pursed !== k) $('cash').textContent = pursed = k;
+  document.body.classList.toggle('milk', !!milk);
+  $('purse').classList.toggle('low', G.sp > 0.3);
+  if (!milk) return;
+  $('pail').style.setProperty('--f', (j.milk / all).toFixed(3));
+  const a = Math.min((G.calm() * 3.6) / dialMax, 1) * 260,
+    p = d => `${(60 + Math.sin((d * Math.PI) / 180) * 46).toFixed(1)} ${(60 - Math.cos((d * Math.PI) / 180) * 46).toFixed(1)}`,
+    arc = `M${p(-130)}A46 46 0 ${a > 180 ? 1 : 0} 1 ${p(a - 130)}`;
+  if ($('safe').getAttribute('d') !== arc) $('safe').setAttribute('d', arc);
 }
 function view(v) {
   W.ride.view = v;
   W.ride.cine = null;
   W.ride.camInit = false;
   for (const b of document.querySelectorAll('[data-v]')) b.setAttribute('aria-pressed', +b.dataset.v === v);
+}
+// living here: a new game, or one that was kept
+function live(s) {
+  W.play = true;
+  W.now = W.clock = $('run').checked = false;
+  W.sound.start();
+  document.body.classList.add('play', 'game');
+  $('intro').classList.add('gone');
+  setAuto(false);
+  s ? W.game.enter(s) : W.game.begin();
+  W.ride.camInit = false;
+}
+// the button on the first screen
+function door(s = W.game.kept()) {
+  $('liveB').textContent = s ? 'આગળ વધો' : 'ગામમાં રહો';
+  $('liveS').textContent = s ? `Continue: ${month(s.day)[1]}, day ${s.day}, ${rs(s.cash)}` : 'Live here: work and earn';
+}
+// somebody opened the link that holds a game
+async function got(t) {
+  const a = await unpack(t),
+    b = W.game.kept(),
+    tidy = () => history.replaceState(null, '', location.pathname + location.search);
+  if (!a) {
+    tidy();
+    $('liveS').textContent = 'The game in that link is broken. Send it again';
+    return;
+  }
+  const take = s => {
+    tidy();
+    if (!s) return;
+    if (s === a) store.set('game', a);
+    door(s);
+  };
+  if (!b || JSON.stringify(a) === JSON.stringify(b)) take(a);
+  else W.book.show('sent', { a, b, done: take });
 }
 function start(auto) {
   W.play = true;
@@ -929,6 +1034,7 @@ function hud(dt) {
   me();
   acts();
   trip();
+  purse();
 }
 const mapI = new Image();
 mapI.src = './tex/map.webp';
@@ -975,6 +1081,18 @@ const ART = {
     climb: 'M5 3v18M13 3v18M5 7h8M5 12h8M5 17h8M19 17V8M16.500 10.500 19 8l2.500 2.500',
     down: 'M5 3v18M13 3v18M5 7h8M5 12h8M5 17h8M19 7v9M16.500 13.500 19 16l2.500-2.500',
     top: 'M3 17.500 12 21l9-3.500M12 3l-9 5 9 5 9-5zM3 13l9 4 9-4',
+    // living here
+    bag: 'M5 8h14l1 13H4zM8.500 11V7a3.500 3.500 0 0 1 7 0v4',
+    tea: 'M4 9h12v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM16 10.500h1.500a2.500 2.500 0 0 1 0 5H16M8 6c0-1.500 1-1.500 1-3M12 6c0-1.500 1-1.500 1-3',
+    oil: 'M10 2.500h4V6l2.500 4v10a1.500 1.500 0 0 1-1.500 1.500H9A1.500 1.500 0 0 1 7.500 20V10L10 6zM7.500 13h9M7.500 18h9',
+    flour: 'M7 4c1.500 1.500 8.500 1.500 10 0l-1.500 3.500C19 11 20 15 19 19c-.3 1.500-1.500 2-3 2H8c-1.500 0-2.700-.5-3-2-1-4 0-8 3.500-11.500zM8.500 7.500h7M9.500 15c2-2 3-2 5 0',
+    soap: 'M4 12h16v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM8 16h8M10 7.500a1.700 1.700 0 1 1-3.400 0a1.700 1.700 0 0 1 3.400 0M16.500 5.500a2.300 2.300 0 1 1-4.600 0a2.300 2.300 0 0 1 4.600 0',
+    note: 'M6 3h12v18H6zM9 3v18M12 8h3.500M12 11.500h3.500',
+    bulb: 'M9 17.500c0-2.500-3-3.500-3-7.500a6 6 0 0 1 12 0c0 4-3 5-3 7.500zM9.500 20.500h5M12 17v-5M10 10l2 2 2-2',
+    book: 'M5 3.500h13a1 1 0 0 1 1 1v16H6.500A1.500 1.500 0 0 1 5 19zM5 19a1.500 1.500 0 0 1 1.500-1.500H19M9 8h6M9 11.500h6',
+    send: 'M21 3 10.500 13.500M21 3l-6.500 18-4-7.500L3 9.500z',
+    tick: 'M4.500 12.500 10 18 20 6.500',
+    to: 'M4 12h15M13 6l6 6-6 6',
     // places
     temple: 'M12 2.500V5M12 2.500l3 1-3 1M12 5C9 7.500 8 10 7.800 13h8.400C16 10 15 7.500 12 5zM6 13h12v8H6zM10 21v-4.500h4V21',
     shop: 'M4.500 12v8.500h15V12M3 9.500 5 4h14l2 5.500a3 3 0 0 1-6 0a3 3 0 0 1-6 0a3 3 0 0 1-6 0M10 20.500v-5h4v5',
@@ -1123,8 +1241,24 @@ function mini() {
       }
       c.restore();
     };
-  if (r.mode !== 'walk' && !W.foot.lift) for (const s of W.foot.spots) s.a && mark(s.x, s.y, '#fff3dc', S * 0.03);
+  const way = W.game.path(),
+    goal = !W.foot.lift && W.game.target();
+  if (way) {
+    c.beginPath();
+    way.p.forEach((p, i) => c[i ? 'lineTo' : 'moveTo']((p.x - r.x) * f, (r.y - p.y) * f));
+    c.lineJoin = c.lineCap = 'round';
+    for (const [w, col] of [
+      [0.05, '#2a1408'],
+      [0.03, '#ffb31a'],
+    ]) {
+      c.lineWidth = S * w;
+      c.strokeStyle = col;
+      c.stroke();
+    }
+  }
+  if (r.mode !== 'walk' && !W.foot.lift && !(W.game.on && W.game.s.job && W.game.s.job.k !== 'taxi')) for (const s of W.foot.spots) s.a && mark(s.x, s.y, '#fff3dc', S * 0.03);
   if (W.foot.lift) mark(W.foot.lift.stop.x, W.foot.lift.stop.y, '#ff5a36', S * 0.045, 1);
+  if (goal) mark(goal.x, goal.y, '#ff5a36', S * 0.045, 1);
   if (r.park) mark(r.park.x, r.park.y, '#fff3dc', S * 0.075, ICON[r.park.m]);
   c.restore();
   badge(c, S / 2, S / 2, S * 0.115);
@@ -1171,6 +1305,31 @@ function map() {
     g.lineCap = g.lineJoin = 'round';
     g.stroke(new Path2D(ICON[p.m]));
     g.restore();
+  }
+  {
+    // the way to the next stop of the job
+    const w = W.game.path(),
+      t = w && (W.foot.lift ? W.foot.lift.stop : W.game.target());
+    if (t) {
+      g.lineJoin = g.lineCap = 'round';
+      g.beginPath();
+      w.p.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](px(p.x), py(p.y)));
+      for (const [l, col] of [
+        [8, '#2a1408'],
+        [4.5, '#ffb31a'],
+      ]) {
+        g.lineWidth = l;
+        g.strokeStyle = col;
+        g.stroke();
+      }
+      g.beginPath();
+      g.arc(px(t.x), py(t.y), 8, 0, 7);
+      g.fillStyle = '#ff5a36';
+      g.fill();
+      g.lineWidth = 2.5;
+      g.strokeStyle = '#2a1408';
+      g.stroke();
+    }
   }
   // markers, each with its name where there is room for it
   const box = $('pins');
@@ -1279,7 +1438,7 @@ function pickPlace(p) {
   map();
 }
 function sheet(id) {
-  for (const s of ['mapS', 'setS']) $(s).classList.toggle('on', s === id);
+  for (const s of ['mapS', 'setS', 'bookS']) $(s).classList.toggle('on', s === id);
   W.ride.in.go = W.ride.in.stop = W.ride.in.turn = 0;
   if (id === 'mapS') {
     W.pick = null;
@@ -1310,6 +1469,9 @@ function ui() {
   view(0);
   $('ride').onclick = () => start(false);
   $('tour').onclick = () => start(true);
+  $('live').onclick = () => live(W.game.kept());
+  $('purse').onclick = () => W.book.show('work');
+  door();
   $('auto').onclick = () => (W.ride.auto ? (setAuto(false), say('You are riding')) : autoTo(TOUR, ['સવારી', 'Sit back. Touch the pad to take over']));
   $('cam').onclick = () => {
     view((W.ride.view + 1) % 3);
@@ -1317,7 +1479,7 @@ function ui() {
   };
   $('mini').onclick = () => sheet('mapS');
   $('set').onclick = $('set0').onclick = () => sheet('setS');
-  for (const b of document.querySelectorAll('.sheet .x')) b.onclick = () => sheet(null);
+  for (const b of document.querySelectorAll('.sheet .x')) b.onclick = () => (b.id === 'bookX' ? W.book.shut() : sheet(null));
   $('zoom').onclick = () => zoom(W.zoom ? 0 : 1);
   placeList();
   const horn = () => {
@@ -1542,6 +1704,7 @@ function ui() {
     if (e.code === 'KeyH') horn();
     if (e.code === 'KeyE') act(false);
     if (e.code === 'KeyF') act(true);
+    if (e.code === 'KeyB' && W.game.on) $('bookS').classList.contains('on') ? sheet(null) : W.book.show('work');
     if (e.code === 'KeyM') sheet($('mapS').classList.contains('on') ? null : 'mapS');
     if (e.code === 'Escape') sheet(null);
   });

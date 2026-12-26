@@ -37,6 +37,7 @@ export class Foot {
         at = f => v[Math.floor(f * (v.length - 1))];
       return (at(0.05) + at(0.95)) / 2;
     });
+    this.max = 1e9; // how far away people want to go
     this.lift = null; // the passenger: { a, to, mesh }
     this.board = null; // someone walking up to the seat
     this.gone = [];
@@ -386,7 +387,9 @@ export class Foot {
   }
   take(a) {
     const r = this.ride,
-      far = GOALS.filter(i => this.places[i] && Math.hypot(this.places[i].x - r.x, this.places[i].y - r.y) > 170);
+      way = i => Math.hypot(this.places[i].x - r.x, this.places[i].y - r.y),
+      all = GOALS.filter(i => this.places[i] && way(i) > 170).sort((a, b) => way(a) - way(b)),
+      far = all.filter((i, n) => n < 3 || way(i) < this.max);
     this.board = { a, t: 0, to: this.places[pick(far)], back: { road: a.road, clip: a.clip, rate: a.rate } };
     a.board = 1;
     a.road = null;
@@ -484,6 +487,7 @@ export class Foot {
     this.changed();
     this.talk.person(a, there ? 'thanks_' + r.who : 'walk');
     there ? this.say('આભાર! રામ રામ', 'Dropped at ' + L.to.en + '. They say thank you', 4) : this.say('ભલે, અહીંથી ચાલી જઈશ', 'They will walk from here', 3);
+    if (there && this.paid) this.paid();
   }
   left() {
     const L = this.lift,

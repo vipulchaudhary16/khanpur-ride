@@ -453,6 +453,12 @@ export class Sound {
       o.stop(t + k + 0.1);
     }
   }
+  // money or goods change hands
+  coin() {
+    if (!this.c || !this.on || this.c.state !== 'running') return;
+    const t = this.c.currentTime;
+    [1318, 1976, 2637].forEach((f, i) => this.tone(t + i * 0.075, i === 2 ? 0.34 : 0.12, [[0, f], [1, f * 0.995]], 0.06, 0.1, 'triangle', 1));
+  }
   // a foot comes down: anklets for the girl, a heavy shoe for the boy
   tread(who, v) {
     if (!this.c || !this.on || this.c.state !== 'running') return;

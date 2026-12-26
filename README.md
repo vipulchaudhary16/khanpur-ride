@@ -11,6 +11,7 @@ It is plain HTML and JavaScript, so there is nothing to install or build.
 
 - **Boy or girl:** choose who rides and walks, on the first screen or in settings. She wears a ghaghro, odhni, blouse and ornaments.
 - **Ride:** scooter, Bullet or tractor, or let it ride for you.
+- **Live here:** a village game beside the free ride. Do a milk round, deliver for the store or take passengers, pay for food and petrol, and save for your own scooter and Bullet. One game day is one month. It goes on where you stopped, and "Send my game to myself" makes a link that carries the whole game to another phone.
 - **Get down:** press "Get down" when slow, walk anywhere, then come back and press "Get on". The small map shows where the vehicle stands.
 - **Temples:** walk up the steps and in, and ring the bell.
 - **Water tank:** stop near it and press "Climb the tank". On the roof, "Top view" shows the whole village from above: drag to turn, pinch or scroll to come closer.
@@ -96,6 +97,7 @@ Copy everything inside `site/` to the web folder. Turn on HTTPS, and gzip for `.
 - **Picture quality:** Auto looks at the device and picks Low, Medium, High or Ultra, then checks the real speed and changes if needed. You can choose one yourself in settings. Low also downloads less.
 - **Sound:** the speaker button mutes everything, and the page remembers it. On a computer, press N.
 - **Full screen on a phone:** open the site, then choose "Add to Home Screen" in the browser menu.
+- **The game is kept on the phone only.** Safari on iPhone deletes it when the site is not opened for 7 days (not from the Home Screen), so use "Send my game to myself" in the account book as a backup.
 - **What is real:** the highway, the village road, the Tharad–Nagla road, both canals, the expressway and the talav's shape. Lanes, landmarks and the main street are placed by eye from photos and street views. Most other houses, the fields and trees, the insides of the temples and the tank's stair are guesses. The page says so under settings.
 - **"My house":** the map shows a house marked મારું ઘર, drawn from a house plan. To take it out, see `CLAUDE.md`.
 - **Picture label:** most pictures (not the WhatsApp picture, ground, map or signboards) carry Content Credentials, a hidden label (about 6 KB each) saying Claude provided the file. Visitors don't see it, but some apps can read it.

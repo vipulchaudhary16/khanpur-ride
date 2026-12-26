@@ -15,6 +15,15 @@ const TELL = {
   enjoy: ['', 'શાંતિથી ફરો', 'Enjoy your ride'],
   auto: ['', 'આરામથી બેસો', 'Sit back. I will take you round the village'],
   end: ['', 'ફરી આવજો', 'That was the whole village. Come again'],
+  // living here (game.js)
+  g_hello: ['', 'રામ રામ!', 'You live in Khanpur now. Work, earn, and build a good life'],
+  g_work: ['', 'આજે શું કામ?', 'Which work today? Choose one'],
+  g_milk: ['', 'ધીમે ચલાવજો', 'Follow the yellow arrows, collect milk from the houses and take it to the dairy. Ride gently, or it spills'],
+  g_shop: ['', 'વિજય સ્ટોર', 'Follow the yellow arrows to the store, and take the goods to the houses'],
+  g_taxi: ['', 'સવારી લો', 'Follow the yellow arrows to a raised hand, and take them where they ask'],
+  g_eve: ['', 'સાંજ પડી', 'Evening. Let us look at the account'],
+  g_new: ['', 'અભિનંદન!', 'This is yours now'],
+  g_next: ['', 'નવો મહિનો', 'A new month begins. Let us get to work'],
 };
 const BELLS = ['shenal', 'goga', 'sikotar', 'hanuman', 'shiv', 'sachiyar', 'naklang', 'bapu'];
 

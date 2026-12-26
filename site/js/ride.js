@@ -754,6 +754,17 @@ export class Rider {
         return { go: 0, stop: 0, turn: 0 };
       }
     }
+    if (this.mode !== 'walk') {
+      // shut in, among a crowd or in a corner: after a while, back on the road
+      if (!A.at0 || Math.hypot(this.x - A.at0.x, this.y - A.at0.y) > 5) A.at0 = { x: this.x, y: this.y, t: 0 };
+      else if ((A.at0.t += dt) > 13) {
+        const h = this.roads.near(P[k].r, this.x, this.y),
+          e = P[Math.min(k + 1, n - 1)];
+        this.toRoad(h.r.id, h.s, h.dx * (e.x - P[Math.max(k, 0)].x) + h.dy * (e.y - P[Math.max(k, 0)].y) >= 0 ? 1 : -1);
+        A.at0 = A.path = null;
+        return { go: 0, stop: 0, turn: 0 };
+      }
+    }
     const turn = clamp(-a * 1.9, -1, 1);
     A.slow = this.mode !== 'walk' && want > 0.5 && Math.abs(this.v) < 0.32 ? (A.slow || 0) + dt : 0;
     if (A.slow > 1.5) {
