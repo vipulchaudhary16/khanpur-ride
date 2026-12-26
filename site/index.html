@@ -2168,6 +2168,12 @@
         history.replaceState(null, '', '#try=' + (n + 1) + (p.get('game') ? '&game=' + p.get('game') : ''));
         setTimeout(() => location.reload(), 500 + n * 1500);
       }
+      // after an update the browser can mix old saved scripts with new ones, and then nothing starts: fetch them all again
+      addEventListener('error', e => {
+        if (window.KH || !(e.error instanceof SyntaxError)) return;
+        const all = performance.getEntriesByType('resource').map(r => r.name.split('?')[0]).filter(u => u.startsWith(location.origin) && u.endsWith('.js'));
+        Promise.allSettled([...new Set(all)].map(u => fetch(u, { cache: 'reload' }))).then(lost);
+      });
     </script>
     <script type="module" src="./js/main.js" onerror="lost()"></script>
   </body>
