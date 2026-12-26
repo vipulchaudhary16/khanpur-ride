@@ -3235,114 +3235,6 @@ T.barn = (m, b, r, S, F, G) => {
   m.box(-w * 0.92, w * 0.92, 0, 0.7, -0.5, 0.5, L.concrete, [236, 228, 214], { lt: L.hay, ao0: 0.6 });
   for (let i = 0; i < n; i++) G.push([-w + (2 * w * (i + 0.5)) / n, 2.1], [-w + (2 * w * (i + 0.3)) / n, -2.1]);
 };
-T.home = (m, b, r, S, F, G) => {
-  // the family's 42 x 60 ft plan: garden west, road south, cattle yard east, stairs north
-  const w = 6.4,
-    d = 9.15,
-    wall = [250, 244, 230],
-    band = [150, 70, 44],
-    col = [104, 66, 40],
-    p = 0.5,
-    h = p + 3.2,
-    c = { wall, col },
-    cap = [176, 96, 60];
-  // open court (aangan) on the entry (west) side, rooms wrap it; osari with the swing looks onto the court
-  m.box(-w, w, 0, 0.12, -d, d, L.pavers, WHITE, { skip: 'u' });
-  const X0 = -w + 4.3;
-  m.box(X0, w, 0.12, p, -d, d, L.floor, [238, 232, 222], { ao0: 0.6 });
-  const room = (x0, x1, z0, z1, f) => {
-    m.sub(0, 0, 0, 0, () => {
-      m.wall(x0, x1, p, h, z1, L.plaster, wall, f.f || [], { band: p + 0.85, bt: band, bl: L.plaster, u: r() });
-      (f.f || []).forEach(q =>
-        q.dr
-          ? doorAt(m, (q.x0 + q.x1) / 2, q.y0, q.x1 - q.x0, q.y1 - q.y0, z1, r, { ...c, open: false })
-          : windowAt(m, (q.x0 + q.x1) / 2, q.y0, q.x1 - q.x0, q.y1 - q.y0, z1, r, c),
-      );
-    });
-    const face = (ax, az, ry, len, q = []) =>
-      m.sub(ax, 0, az, ry, () => {
-        m.wall(-len, len, p, h, 0, L.plaster, wall, q, { band: p + 0.85, bt: band, bl: L.plaster, u: r() });
-        q.forEach(k =>
-          k.dr
-            ? doorAt(m, (k.x0 + k.x1) / 2, k.y0, k.x1 - k.x0, k.y1 - k.y0, 0, r, { ...c, open: false })
-            : windowAt(m, (k.x0 + k.x1) / 2, k.y0, k.x1 - k.x0, k.y1 - k.y0, 0, r, c),
-        );
-      });
-    face((x0 + x1) / 2, z0, Math.PI, (x1 - x0) / 2, f.b);
-    face(x1, (z0 + z1) / 2, Math.PI / 2, (z1 - z0) / 2, f.r);
-    face(x0, (z0 + z1) / 2, -Math.PI / 2, (z1 - z0) / 2, f.l);
-  };
-  const D = (x, W = 1.1, Hh = 2.15) => ({ ...hole(x, p, W, Hh), dr: 1 }),
-    Wn = (x, W = 1.3) => hole(x, p + 0.95, W, 1.25),
-    xo = X0 + 2.5;
-  room(xo, w, -d, d, { f: [Wn(3)], b: [Wn(-3)], r: [Wn(-6), Wn(6), Wn(0, 1)], l: [D(0, 1.3), Wn(-3.2), Wn(3.2), Wn(-7), D(7)] });
-  m.box(X0 - 0.35, w + 0.2, h, h + 0.16, -d - 0.2, d + 0.2, L.concrete, [250, 246, 238], { ao0: 0.85 });
-  m.box(X0 - 0.38, X0 - 0.35, h - 0.05, h + 0.22, -d - 0.2, d + 0.2, L.plaster, band, { skip: 'r' });
-  for (let i = 0; i < 6; i++) pillar(m, X0 + 0.22, -d + 0.3 + (i * (2 * d - 0.6)) / 5, p, h, [250, 248, 240], cap, true);
-  parapet(m, X0 - 0.3, w + 0.1, -d - 0.1, d + 0.1, h + 0.16, 0.8, wall, cap, r);
-  tankOn(m, w - 1.4, h + 0.16, -d + 2.4, r);
-  dish(m, w - 1.2, h + 0.9, 2, 1);
-  for (const [a, e, f, g] of [
-    [-w, -d, -w, -1.4],
-    [-w, 1.4, -w, d],
-  ])
-    wallRun(m, a, e, f, g, 1.7, L.plaster, wall, { cap, cl: L.plaster });
-  wallRun(m, X0, -d, -w, -d, 1.7, L.plaster, wall, { cap, cl: L.plaster });
-  wallRun(m, -w, d + 0.1, w, d + 0.1, 3.05, L.plaster, wall, { cap, cl: L.plaster });
-  m.sub(-w, 0, 0, -Math.PI / 2, () => gatePosts(m, 0, 0, 2.4, 2.3, wall, cap, [58, 44, 38]));
-  stairs(m, xo + 0.6, -d - 0.75, -1, 0, 0.1, 1, CEM);
-  m.sub(xo, 0, -d - 0.75, Math.PI / 2, () => stairs(m, 0, 0.2, 1, h, 1.0, 18, CEM)); // against the north wall
-  const hx = X0 + 1.25,
-    hz = 4.6;
-  m.box(hx - 0.05, hx + 0.05, h - 0.06, h, hz - 1.1, hz + 1.1, L.planks, WOOD);
-  for (const z of [-0.75, 0.75])
-    for (const x of [-0.28, 0.28]) m.pole([hx, h - 0.05, hz + z], [hx + x, p + 0.52, hz + z], 0.012, L.flat, [196, 160, 80], 4);
-  m.box(hx - 0.36, hx + 0.36, p + 0.46, p + 0.53, hz - 0.85, hz + 0.85, L.planks, [168, 104, 58]);
-  m.box(hx + 0.32, hx + 0.37, p + 0.53, p + 1.0, hz - 0.85, hz + 0.85, L.planks, [168, 104, 58]);
-  m.lathe(
-    [
-      [0.3, 0.12],
-      [0.34, 0.3],
-      [0.26, 0.62],
-      [0.36, 0.8],
-      [0.34, 0.84],
-      [0, 0.8],
-    ],
-    -w + 2.0,
-    -3.4,
-    4,
-    L.plaster,
-    SAFFRON,
-    { turn: Math.PI / 4 },
-  );
-  m.lathe(
-    [
-      [0.02, 0.8],
-      [0.12, 0.95],
-      [0.2, 1.15],
-      [0.13, 1.35],
-      [0, 1.45],
-    ],
-    -w + 2.0,
-    -3.4,
-    8,
-    L.flat,
-    [70, 116, 52],
-  ); // tulsi
-  // cattle yard on the east, low wall at window-sill height
-  const e1 = w + 13;
-  for (const [a, z0, f, z1] of [
-    [w + 0.9, d, e1, d],
-    [e1, d, e1, -d],
-    [e1, -d, w + 0.9, -d],
-    [w + 0.9, -d, w + 0.9, d],
-  ])
-    wallRun(m, a, z0, f, z1, 1.35, L.brick, WHITE);
-  m.sub(w + 7.4, 0, -d + 2.7, 0, () => T.shed(m, { w: 9.5, d: 4.6 }, r));
-  G.push([w + 5, 3], [w + 8.5, 1.5], [w + 11, 5]);
-  // garden on the west
-  for (let i = 0; i < 9; i++) m.box(-w - 9.5, -w - 0.6, 0, 0.16, -d + 1 + i * 1.95, -d + 1.12 + i * 1.95, L.brick, WHITE, { skip: 'u' });
-};
 /* ---------- the lane opposite Vijay store: the Chamunda temple in its yard ---------- */
 // one leaf of a gate made of upright bars with points on top, from 0 to n along x; low = sheet iron up to this height
 const barLeaf = (m, n, h, c, low = 0) => {
@@ -3647,7 +3539,8 @@ T.kanta = (m, b, r) => {
     }
   });
 };
-export { T as TYPES };
+// used by farm.js, which adds more types to T
+export { T as TYPES, hole, windowAt, doorAt, charpai, pots, tankOn, dish, stairs, clothes, hayStack, chhana, barLeaf, gable, sack, place, floor, stop };
 
 /* ---------- put everything on the ground ---------- */
 export function buildVillage(data, signRects) {
@@ -3707,7 +3600,7 @@ export function buildVillage(data, signRects) {
     T[b.t](m, b, rng(b.s), sign, flag, extra);
     extra.forEach(p => {
       const q = m.w(p[0], 0, p[1]);
-      cattle.push([q[0], -q[2]]);
+      cattle.push([q[0], -q[2], b.r, 0]);
     });
     if (b.t === 'barn') solid(b, b.w, 1.2);
     else if (b.t === 'parlour') solid(b, b.w, b.d - 1.4, 0, -0.7);
@@ -3741,13 +3634,10 @@ export function buildVillage(data, signRects) {
         solid(b, 18.4, 9.4, -8, 1.5);
         solid(b, 18.4, 8.4, -6, -d / 2 + 5.2);
       }
-    } else if (b.t === 'home') {
-      solid(b, 13.2, 18.8);
-      solid(b, 12.6, 18.6, 13.4, 0);
-    } else solid(b, b.w, b.d, 0, 0, ['mandir', 'goga', 'dehri', 'sikotar', 'samadhi', 'chamunda'].includes(b.t) ? 1 : 0);
+    } else if (!T[b.t].own) solid(b, b.w, b.d, 0, 0, ['mandir', 'goga', 'dehri', 'sikotar', 'samadhi', 'chamunda'].includes(b.t) ? 1 : 0);
     if (b.t === 'shed' && b.s % 3) {
       const q = m.w(((b.s % 7) - 3) * 0.5, 0, 0.4);
-      cattle.push([q[0], -q[2]]);
+      cattle.push([q[0], -q[2], b.r, 1]);
     }
   }
   const LOOK = { brick: L.brick, block: L.sandstone, iron: L.sandstone, rough: L.sandstone, old: L.oldplaster, mud: L.oldplaster };

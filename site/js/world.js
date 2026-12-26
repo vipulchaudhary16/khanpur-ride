@@ -6,15 +6,26 @@ const { Vector3: V3, Color } = THREE;
 /* ---------- the same height formula for shaders ---------- */
 export const HG = `
 uniform sampler2D tRelief;
-float H_(vec2 w){ vec2 p=vec2(w.x,-w.y); vec2 rl=textureLod(tRelief,(w-vec2(${EXT.x0.toFixed(1)},${(-EXT.y1).toFixed(1)}))/${EXT.size.toFixed(1)},0.).rg;
+float H_(vec2 w){ vec2 p=vec2(w.x,-w.y); vec2 rl=textureLod(tRelief,(w-vec2(${EXT.x0.toFixed(1)},${(-EXT.y1).toFixed(1)}))/vec2(${EXT.w.toFixed(1)},${EXT.h.toFixed(1)}),0.).rg;
  float h=.55*sin(p.x/71.+1.3)*cos(p.y/93.+.4)+.30*sin((p.x+p.y)/43.+2.1)+.16*sin((p.x-1.7*p.y)/27.); return h*(1.-rl.g)-rl.r*3.; }`;
-const MP = `vec2 mapUV(vec2 w){ return (w-vec2(${EXT.x0.toFixed(1)},${(-EXT.y1).toFixed(1)}))/${EXT.size.toFixed(1)}; }`;
+const MP = `vec2 mapUV(vec2 w){ return (w-vec2(${EXT.x0.toFixed(1)},${(-EXT.y1).toFixed(1)}))/vec2(${EXT.w.toFixed(1)},${EXT.h.toFixed(1)}); }`;
 
 /* ---------- roads ---------- */
 export const onBridge = (r, s, m = 0) => !!r.br && r.br.some(b => s > b[0] - m && s < b[1] + m);
 // the divided highway: true on the strip of earth down its middle
 export const onMedian = (r, s) => !!r.med && r.med.some(b => s >= b[0] && s <= b[1]);
 // the village road is tar at first and sand from the first houses on
+// how deep the sand lies on a road at s metres: 0 firm, 1 the wheels sink in
+export const deepAt = (r, s) => {
+  let d = 0;
+  for (const [a, b, k] of r.deep || []) {
+    const e = Math.min(1, Math.max(0, Math.min(s - a, b - s) / 6));
+    d = Math.max(d, k * e * e * (3 - 2 * e));
+  }
+  return d;
+};
+// the shape of deep sand across the road: two ruts, a ridge between them, sand pushed up at the sides
+const rut = u => 0.055 * Math.exp(-((u / 0.3) ** 2)) - 0.085 * Math.exp(-(((Math.abs(u) - 0.74) / 0.27) ** 2)) + 0.06 * Math.exp(-(((Math.abs(u) - 1.32) / 0.3) ** 2));
 export const kindAt = (r, s) => (r.sand && s > r.sand ? 'dirt' : r.k);
 const RAISE = { hwy: 0.62, rural: 0.42, village: 0.17, cc: 0.11, lane: 0.075, dirt: 0.08 },
   KIND = { hwy: 0, rural: 1, village: 2, cc: 3, lane: 4, dirt: 5 };
@@ -176,10 +187,13 @@ export function groundMaterial(road, lite) {
         if(k<.5){ float w=smoothstep(.22,.50,rf.r+.25); float m=step(dv>.5?abs(au-mid):au,.065)*step(mod(v,9.),3.)+step(abs(au-(hw-.32)),.06); c=mix(c,vec3(.72,.72,.68),m*w*.88); }
         else if(k<1.5) c=mix(c,vec3(.70,.69,.64),step(au,.05)*step(mod(v,9.),3.)*smoothstep(.30,.62,rf.r+.2)*.36); }
       else if(k<3.5){ vec2 q=ru/1.8; c=texture(tSurf,vec3(q,12.)).rgb*(.92+.25*rn.g); bn=texture(tSurfN,vec3(q,12.)).xyz; c=mix(c,sand*(.85+.3*rf.b),clamp(.18+.75*smoothstep(.45,.75,rf.g)*.6+.5*smoothstep(hw-.6,hw+.1,au),0.,.85)); }
-      else { vec2 q=ru/2.6; c=texture(tSurf,vec3(q,14.)).rgb*(k<4.5?1.06:1.)*(.9+.2*rn.g); bn=texture(tSurfN,vec3(q,14.)).xyz; float tr=exp(-pow((au-.74)/.30,2.)); c*=mix(1.,1.10,tr); if(k>4.5){ float gs=(1.-smoothstep(.15,.42,au+(rf.r-.5)*.5)); c=mix(c,vec3(.36,.30,.15)*(.7+.6*rf.g),gs*.55); } bn=mix(bn,vec3(.5,.5,.9),tr*.7);
+      else { vec2 q=ru/2.6; c=texture(tSurf,vec3(q,14.)).rgb*(k<4.5?1.06:1.)*(.9+.2*rn.g); bn=texture(tSurfN,vec3(q,14.)).xyz; float tr=exp(-pow((au-.74)/.30,2.)); c*=mix(1.,1.10,tr); float dp=k>4.5?clamp((vR.w-5.)*2.5,0.,1.):0.; if(k>4.5){ float gs=(1.-smoothstep(.15,.42,au+(rf.r-.5)*.5)); c=mix(c,vec3(.36,.30,.15)*(.7+.6*rf.g),gs*.55*(1.-dp)); } bn=mix(bn,vec3(.5,.5,.9),tr*.7*(1.-dp));
+        if(dp>.01){ // deep and loose: pale, churned by wheels and hooves
+          vec2 q1=ru*vec2(.47,.33),q2=ru*vec2(1.31,1.07); vec2 e_=vec2(.012,0.); float h0=texture2D(uNoise,q1).r+.45*texture2D(uNoise,q2).g; vec2 g_=vec2(texture2D(uNoise,q1+e_.xy).r+.45*texture2D(uNoise,q2+e_.xy*2.).g-h0,texture2D(uNoise,q1+e_.yx).r+.45*texture2D(uNoise,q2+e_.yx*2.).g-h0);
+          c=mix(c,vec3(.625,.475,.315)*(.80+.34*h0),dp*.72); c*=1.-dp*(.13*exp(-pow((au-.74)/.20,2.))+.16*smoothstep(.95,.55,h0)); bn.xy=mix(bn.xy,clamp(vec2(.5)+g_*vec2(-2.6,2.6),0.,1.),dp*.8*(1.-smoothstep(14.,50.,D))); }
         // tyre marks: thin ones of motorbikes that wander, and a tractor's pair with its lugs
         float nr=1.-smoothstep(9.,42.,D); if(nr>0.){ float fw=max(fwidth(u),.004),tk=0.; for(int i=0;i<4;i++){ float f=float(i); vec4 w=texture2D(uNoise,vec2(v*.0062+f*.37,f*.173+.05)); float o=(w.r-.5)*hw*2.6+(f-1.5)*hw*.34,d=abs(u-o); tk+=(1.-smoothstep(.030,.045+fw,d))*(.55+.45*smoothstep(.3,.7,abs(fract(v*11.+d*16.)-.5)*2.))*smoothstep(.36,.52,w.b)*.8; }
-          float o=(texture2D(uNoise,vec2(v*.0035,.71)).g-.5)*hw*1.2,d=abs(abs(u-o)-.62),tw=1.-smoothstep(.12,.15+fw,d); float lg=smoothstep(.25,.6,abs(fract(v*5.2+d*3.4)-.5)*2.); tk+=tw*(.35+.65*lg)*smoothstep(.40,.58,texture2D(uNoise,vec2(v*.011,.33)).a)*.9; tk*=nr*(.55+.6*rf.b); c*=1.-.30*min(tk,1.); bn.xy=mix(bn.xy,vec2(.5+.18*sign(fract(v*5.2)-.5),.5),min(tk,1.)*.5); } }
+          float o=(texture2D(uNoise,vec2(v*.0035,.71)).g-.5)*hw*1.2,d=abs(abs(u-o)-.62),tw=1.-smoothstep(.12,.15+fw,d); float lg=smoothstep(.25,.6,abs(fract(v*5.2+d*3.4)-.5)*2.); tk+=tw*(.35+.65*lg)*smoothstep(.40,.58,texture2D(uNoise,vec2(v*.011,.33)).a)*.9; tk*=nr*(.55+.6*rf.b)*(1.-.45*dp); c*=1.-.30*min(tk,1.); bn.xy=mix(bn.xy,vec2(.5+.18*sign(fract(v*5.2)-.5),.5),min(tk,1.)*.5); } }
       alb=mix(alb,c,on); gN=mix(gN,vec3(bn.x*2.-1.,1.-bn.y*2.,1.),on); gUV=mix(gUV,ru/3.,step(.5,on)); }`
         : ''
     }
@@ -214,8 +228,10 @@ export function buildLand(scene, lite, waters) {
   // ground in squares, coarse when far
   const mat = groundMaterial(false, lite),
     G = new THREE.Group(),
-    n = 10,
-    S = EXT.size / n;
+    nx = 11,
+    nz = 10,
+    W = EXT.w / nx,
+    S = EXT.h / nz;
   const idx = (N, k) => {
     const I = [];
     for (let j = 0; j < N; j += k)
@@ -229,23 +245,23 @@ export function buildLand(scene, lite, waters) {
     return I;
   };
   // squares with a pond in them get twice the detail, so that the shore and the banks keep their shape
-  const I = n => new THREE.Uint16BufferAttribute(idx(...n), 1),
+  const I = q => new THREE.Uint16BufferAttribute(idx(...q), 1),
     plain = [I([40, 1]), I([40, 5])],
     shore = [I([80, 1]), I([80, 2])],
     box = waters.map(w => [0, 1].map(k => [Math.min(...w.p.map(p => p[k])) - 12, Math.max(...w.p.map(p => p[k])) + 12])),
     items = [];
-  for (let a = 0; a < n; a++)
-    for (let b = 0; b < n; b++) {
-      const x0 = EXT.x0 + a * S,
+  for (let a = 0; a < nx; a++)
+    for (let b = 0; b < nz; b++) {
+      const x0 = EXT.x0 + a * W,
         z0 = -EXT.y1 + b * S,
-        wet = box.some(([X, Y]) => X[0] < x0 + S && X[1] > x0 && Y[0] < -z0 && Y[1] > -z0 - S),
+        wet = box.some(([X, Y]) => X[0] < x0 + W && X[1] > x0 && Y[0] < -z0 && Y[1] > -z0 - S),
         step = wet ? 80 : 40,
         [fine, coarse] = wet ? shore : plain,
         P = [],
         N = [];
       for (let j = 0; j <= step; j++)
         for (let i = 0; i <= step; i++) {
-          const x = x0 + (i * S) / step,
+          const x = x0 + (i * W) / step,
             z = z0 + (j * S) / step,
             y = H(x, -z),
             e = 1.5,
@@ -277,7 +293,7 @@ export function buildLand(scene, lite, waters) {
       const m = lay(mk(fine), mat);
       m.name = 'land';
       m.renderOrder = 7;
-      m.userData = { f: m.geometry, c: mk(coarse), x: x0 + S / 2, z: z0 + S / 2 };
+      m.userData = { f: m.geometry, c: mk(coarse), x: x0 + W / 2, z: z0 + S / 2 };
       items.push(m);
       G.add(m);
     }
@@ -352,7 +368,7 @@ export function buildRoads(scene, roads, canals, lite) {
             q = Math.hypot(du, dh);
           P.push(c[0], c[1], c[2]);
           N.push((-dh / q) * nx, du / q, (dh / q) * ny);
-          R.push(c[3], p[3], hw, k);
+          R.push(c[3], p[3], hw, k + (p[5] || 0) * 0.4);
         });
       });
       for (let i = 0; i < seg.length - 1; i++)
@@ -384,7 +400,7 @@ export function buildRoads(scene, roads, canals, lite) {
       cam = k < 3 ? 0.05 : 0.02,
       lift = (6 - KIND[r.k]) * 0.006;
     strip(
-      r.p.map((p, i) => [p[0], p[1], r.y[i] + lift, r.s[i], onBridge(r, r.s[i])]).slice(i0, i1 + 1),
+      r.p.map((p, i) => [p[0], p[1], r.y[i] + lift, r.s[i], onBridge(r, r.s[i]), deepAt(r, r.s[i])]).slice(i0, i1 + 1),
       r.med ? 0.25 : k, // 0.25 = highway with two halves
       hw,
       (p, nx = 0, ny = 0) => {
@@ -400,9 +416,11 @@ export function buildRoads(scene, roads, canals, lite) {
             [hw + 0.9, 1],
             [e, 0],
           ];
+        if (r.deep) Q.splice(2, 3, ...[-1.3, -0.96, -0.74, -0.5, -0.24, 0, 0.24, 0.5, 0.74, 0.96, 1.3].map(u => [u, 1]));
+        const dp = p[5] ? p[5] * (0.85 + 0.3 * Math.sin(p[3] * 0.41) * Math.sin(p[3] * 0.17 + 1)) : 0;
         return Q.map(([u, t]) => [
           u,
-          t ? Math.max(p[2] - cam * Math.pow(Math.abs(u) / hw, 2) * (Math.abs(u) > hw ? 1.6 : 1), g(u) + 0.03) : g(u) - (depth(p[0] + nx * u * 2, p[1] + ny * u * 2) > 0 ? 0.9 : 0.22),
+          t ? dp * rut(u) + Math.max(p[2] - cam * Math.pow(Math.abs(u) / hw, 2) * (Math.abs(u) > hw ? 1.6 : 1), g(u) + 0.03) : g(u) - (depth(p[0] + nx * u * 2, p[1] + ny * u * 2) > 0 ? 0.9 : 0.22),
         ]);
       },
       6 - k,

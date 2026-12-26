@@ -589,6 +589,18 @@ export class Game {
       this.say('દૂધ ઢોળાય છે!', side > 0 && over <= 0 ? 'Turn more gently' : knock ? 'That bump spilled milk' : 'Slow down, the milk is spilling', 2.6);
     }
   }
+  // the bike fell over in the sand
+  fell() {
+    const j = this.on && this.s.job;
+    if (!j) return;
+    if (j.k === 'taxi' && this.foot.lift) j.miss += 2;
+    if (j.k !== 'milk' || !j.i || j.milk <= 0) return;
+    j.milk *= 0.6;
+    this.drops = this.drops || new Drops(this.scene);
+    this.drops.add(this.ride, 26);
+    this.told = performance.now();
+    this.say('દૂધ ઢોળાઈ ગયું!', 'The cans fell over. A lot of milk is gone', 3.5);
+  }
   // the way there along the lanes, looked up again now and then
   path() {
     const t = this.foot.lift ? this.foot.lift.stop : this.target(),

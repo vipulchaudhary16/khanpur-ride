@@ -15,6 +15,9 @@ const TELL = {
   enjoy: ['', 'શાંતિથી ફરો', 'Enjoy your ride'],
   auto: ['', 'આરામથી બેસો', 'Sit back. I will take you round the village'],
   end: ['', 'ફરી આવજો', 'That was the whole village. Come again'],
+  // the sandy road (sand.js)
+  sand: ['', 'ઊંડી રેતી', 'Deep sand ahead. Go slow, turn gently and stay in the wheel tracks'],
+  fell: ['', 'વાગ્યું તો નથી ને?', 'Not hurt? Come, pick up the bike'],
   // living here (game.js)
   g_hello: ['', 'રામ રામ!', 'You live in Khanpur now. Work, earn, and build a good life'],
   g_work: ['', 'આજે શું કામ?', 'Which work today? Choose one'],

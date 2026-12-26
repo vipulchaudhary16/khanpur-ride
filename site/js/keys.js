@@ -27,6 +27,7 @@ export const DO = [
     'Get down and walk',
     [
       ['off', 'off', 'Get down, or get on again', 'Slow down, then touch the white button. To get on, walk back to your vehicle: the small map shows it', 'F', ['KeyF']],
+      ['raise', 'raise', 'Pick up the fallen bike', 'In deep sand a bike falls when you go fast, turn hard or brake. Walk up to it and touch the yellow button', 'Q', ['KeyQ']],
       ['run', 'behind', 'Walk faster', 'Push the round knob all the way up', 'Shift + W'],
     ],
   ],

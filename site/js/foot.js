@@ -64,12 +64,14 @@ export class Foot {
       }
       return o;
     }
+    if (r.sand.fall) return o;
     if (r.mode === 'walk') {
+      if (r.sand.near()) return [{ id: 'raise', t: 'Pick up the ' + (r.park.m === 'bullet' ? 'Bullet' : 'scooter'), run: () => r.sand.raise() }];
       const b = this.bellNear();
       if (b) o.push({ id: 'bell', t: 'Ring the bell', run: () => this.ring(b) });
       else if (this.atStair()) o.push({ id: 'climb', t: 'Climb the tank', run: () => this.climb() });
       else if (this.nearTank() && !this.toTank) o.push({ id: 'climb', t: 'Climb the tank', run: () => this.toStair() });
-      if (r.park && Math.hypot(r.park.x - r.x, r.park.y - r.y) < SPEC[r.park.m].rad + 2) o.push({ id: 'on', t: 'Get on', run: () => this.getOn(), alt: 1 });
+      if (r.park && !r.park.down && Math.hypot(r.park.x - r.x, r.park.y - r.y) < SPEC[r.park.m].rad + 2) o.push({ id: 'on', t: 'Get on', run: () => this.getOn(), alt: 1 });
       return o;
     }
     const v = Math.abs(r.v);
@@ -138,7 +140,20 @@ export class Foot {
     r.park = null;
     r.mode = p.m;
     Object.assign(r, { x: p.x, y: p.y, h: p.h, ry: p.ry, pit: p.pit, rol: p.rol, v: 0, st: 0, lean: 0 });
+    if (this.lift && this.lift.off) this.seat();
     this.changed();
+  }
+  // the bike fell over: whoever sat behind stands beside it, and sits down again when you get on
+  thrown(side) {
+    const L = this.lift,
+      r = this.ride;
+    this.board = null;
+    if (!L) return;
+    const p = r.sand.next(r.park, side, 1.5, -1.1);
+    L.off = 1;
+    if (L.mesh) L.mesh.visible = false;
+    Object.assign(L.a, { x: p.x, y: p.y, h: this.roads.ground(p.x, p.y).y, ry: Math.atan2(r.x - p.x, p.y - r.y), clip: 'stand', rate: 0.16, road: null, fix: 1, board: 1 });
+    this.life.A.push(L.a);
   }
 
   /* ---------- the water tank ---------- */
@@ -446,6 +461,11 @@ export class Foot {
       m = r.mode === 'walk' ? r.park && r.park.m : r.mode;
     if (L.mesh) L.mesh.removeFromParent();
     if (!m) return;
+    if (L.off && r.mode !== 'walk') {
+      L.off = 0;
+      this.life.A.splice(this.life.A.indexOf(L.a), 1);
+      if (L.mesh) L.mesh.visible = true;
+    }
     if (!L.mesh) {
       L.mesh = new THREE.Mesh(bakePose(this.crowd[L.a.k], 'pillion', [L.a.c1, L.a.c2, L.a.c3]), r.bodyMat);
       L.mesh.castShadow = L.mesh.receiveShadow = true;
@@ -474,6 +494,7 @@ export class Foot {
       v = r.mode === 'walk' ? r.park : r,
       a = L.a;
     this.lift = null;
+    if (L.off) this.life.A.splice(this.life.A.indexOf(a), 1);
     if (L.mesh) {
       L.mesh.removeFromParent();
       L.mesh.geometry.dispose();

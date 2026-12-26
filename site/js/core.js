@@ -46,7 +46,7 @@ export { THREE };
 }
 // what this quality level switches on in the materials; set before they are made
 export const FX = { far: false };
-export const EXT = { x0: -1700, y0: -1250, x1: 1700, y1: 2150, size: 3400 }; // metres; x east, y north; three.js z = -y
+export const EXT = { x0: -2125, y0: -1250, x1: 1700, y1: 2150, w: 3825, h: 3400 }; // metres; x east, y north; three.js z = -y
 const V3 = THREE.Vector3;
 export const U = {
   uFog: { value: [new V3(), new V3(), new V3(), new V3(), new V3()] },
@@ -294,18 +294,20 @@ const roll = (x, y) =>
   0.55 * Math.sin(x / 71 + 1.3) * Math.cos(y / 93 + 0.4) + 0.3 * Math.sin((x + y) / 43 + 2.1) + 0.16 * Math.sin((x - 1.7 * y) / 27);
 // relief picture (map/ground.py): red = depth below the ground, green = how flat the land is
 let RL = null,
-  RN = 0;
+  RN = 0,
+  RM = 0;
 export function setRelief(image) {
   const [c, x] = cv(image.width, image.height);
   x.drawImage(image, 0, 0);
   const d = x.getImageData(0, 0, c.width, c.height).data;
   RN = c.width;
-  RL = new Uint8Array(RN * RN * 2);
-  for (let i = 0; i < RN * RN; i++) {
+  RM = c.height;
+  RL = new Uint8Array(RN * RM * 2);
+  for (let i = 0; i < RN * RM; i++) {
     RL[i * 2] = d[i * 4];
     RL[i * 2 + 1] = d[i * 4 + 1];
   }
-  const t = new THREE.DataTexture(new Uint8Array(d.buffer), RN, RN);
+  const t = new THREE.DataTexture(new Uint8Array(d.buffer), RN, RM);
   t.colorSpace = THREE.NoColorSpace;
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.generateMipmaps = false;
@@ -313,8 +315,8 @@ export function setRelief(image) {
   U.tRelief.value = once(t);
 }
 const rel = (x, y, k) => {
-  const u = Math.min(Math.max(((x - EXT.x0) / EXT.size) * RN - 0.5, 0), RN - 1.001),
-    v = Math.min(Math.max(((EXT.y1 - y) / EXT.size) * RN - 0.5, 0), RN - 1.001),
+  const u = Math.min(Math.max(((x - EXT.x0) / EXT.w) * RN - 0.5, 0), RN - 1.001),
+    v = Math.min(Math.max(((EXT.y1 - y) / EXT.h) * RM - 0.5, 0), RM - 1.001),
     i = u | 0,
     j = v | 0,
     a = u - i,
@@ -516,3 +518,16 @@ export class Sky {
     this.sun.target.updateMatrixWorld();
   }
 }
+// how far two rectangles { x, z, c, s, w, d } reach into each other, 0 if they do not
+export const into = (a, b) => {
+  const X = b.x - a.x,
+    Z = b.z - a.z,
+    U = [a, b].map(q => [[q.c, -q.s, q.w], [q.s, q.c, q.d]]);
+  let m = 1e9;
+  for (const [x, z] of U.flat()) {
+    const e = U.flat().reduce((t, [p, q, l]) => t + l * Math.abs(p * x + q * z), 0) - Math.abs(X * x + Z * z);
+    if (e <= 0) return 0;
+    m = Math.min(m, e);
+  }
+  return m;
+};

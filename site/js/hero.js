@@ -243,7 +243,7 @@ const frameOf = (m, clip, i = 0) => {
 // where every bone hangs on the one above it, at rest: the point that both move to the same place in all frames
 function jointsOf(m, M) {
   const F = [];
-  for (const [c, l] of Object.entries(m.clips)) if (!['hail', 'bell', 'pillion'].includes(c)) for (let i = 0; i < l; i++) F.push(frameOf(m, c, i));
+  for (const [c, l] of Object.entries(m.clips)) if (!['hail', 'bell', 'pillion', 'up'].includes(c)) for (let i = 0; i < l; i++) F.push(frameOf(m, c, i));
   const J = [null];
   for (let b = 1; b < 16; b++) {
     const a = UP[b];
@@ -358,6 +358,50 @@ const ALL = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 16, 17, 18, 19],
   },
   // a wave that rests a little at both ends, so a step lands instead of floating
   beat = a => Math.tanh(1.7 * Math.cos(a)) / Math.tanh(1.7);
+
+// after a fall: sits on the ground, then gets up, one frame after the other. still = makes the standing pose this ends in,
+// kneel = legs folded to one side, for a long skirt
+function rise(still, shoes, kneel) {
+  const N = 14;
+  return Array.from({ length: N }, (_, i) => {
+    const P = still().solve(),
+      u = i / (N - 1),
+      foot = [10, 13].map(h => [...P.at[h + 2]]),
+      hand = [6, 9].map(h => [...P.at[h]]),
+      hips = P.root[1],
+      down = 1 - ease(0.22, 1, u), // how low he sits
+      back = 1 - ease(0.12, 0.62, u), // how far his weight is behind the feet
+      push = ease(0.08, 0.42, u) * (1 - ease(0.55, 0.95, u)), // hands on the knees
+      prop = 1 - ease(0.05, 0.34, u); // hands on the ground
+    P.root = [P.root[0], hips + (0.15 - hips) * down, P.root[2] - (kneel ? 0.12 : 0.4) * back];
+    P.turn([0, 1, ...TORSO], X(-0.24 * (1 - ease(0, 0.3, u)) + 0.72 * push + 0.12 * down));
+    P.turn([3], X(0.2 * down - 0.4 * push));
+    P.solve();
+    for (const [n, h, S] of [
+      [0, 10, 1],
+      [1, 13, -1],
+    ]) {
+      const f = foot[n],
+        p = kneel ? [f[0] + 0.34 * back + 0.03 * S * back, f[1] + 0.02 * back, f[2] - (n ? 0.3 : 0.12) * back] : [f[0] + 0.05 * S * back, f[1], f[2] + (n ? 0.3 : 0.17) * back],
+        out = kneel ? [0.05 * S - 0.9 * back, 0.1, 1] : [(0.05 + 0.25 * back) * S, 0.05 + 1.1 * back, 1];
+      P.stand(h, p, out, shoes[n]);
+    }
+    for (const [n, a, h, S] of [
+      [0, 4, 10, 1],
+      [1, 7, 13, -1],
+    ]) {
+      const k = P.at[h + 1],
+        r = 1 - push - prop,
+        g = [P.root[0] + 0.3 * S, 0.05, P.root[2] - 0.2],
+        on = [k[0] + 0.02 * S, k[1] + 0.09, k[2] + 0.03],
+        t = [0, 1, 2].map(j => g[j] * prop + on[j] * push + (hand[n][j] + (j === 2 ? 0.1 * push : 0)) * r);
+      P.reach(a, t, [0.5 * S, 0.1, -1]);
+      P.R[a + 2] = [...P.R[a + 1]];
+    }
+    if (P.R[16]) for (const b of [16, 17, 18]) P.R[b] = [...P.R[2]];
+    return P;
+  });
+}
 
 // fingers fold towards the palm and close up, so the hands do not look like rakes
 function curl(M, J, a, by) {
@@ -794,6 +838,7 @@ function boy(cr) {
     P.R[9] = [...P.R[8]];
     clip('bell', [P.frame()]);
   }
+  clip('up', rise(() => still(0, 16), kicks).map(P => P.frame()));
   clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: -0.03, elbow: 0.12, back: -0.01 })]);
   clip('bullet', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.07, elbow: 0.12, back: -0.045 })]);
   clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: 0.03, elbow: 0.1, back: -0.02 })]);
@@ -1334,7 +1379,8 @@ function drape(P, { skirt, WAIST, HEM }, swish = () => [0, 0]) {
         const a = (b / RING) * TAU,
           q = p.at[19 + b],
           u = app(Y(yaw), [Math.cos(a), 0, Math.sin(a)]);
-        let D = -0.05;
+        // low over the ground the cloth spreads out flat
+        let D = q[1] - 0.03 < (WAIST - HEM) * 0.98 ? Math.acos(clamp((q[1] - 0.03) / (WAIST - HEM), 0, 1)) : -0.05;
         for (const [l, r] of L) {
           const d = q[1] - l[1];
           if (d < 0.2) continue;
@@ -1445,6 +1491,7 @@ function girl(cr) {
     P.R[9] = [...P.R[8]];
     clip('bell', drape([P], dress));
   }
+  clip('up', rise(() => still(0), mojari, 1).flatMap(P => drape([P], dress)));
   clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.1, down: 0.02, back: -0.075, elbow: 0.14 })]);
   clip('bullet', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.17, down: 0.02, back: -0.12, elbow: 0.14 })]);
   clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: 0.12, down: 0.02, back: -0.06 })]);
@@ -1463,4 +1510,4 @@ function girl(cr) {
 const made = {};
 export const hero = (who, crowd) => (made[who] = made[who] || ({ girl, uncle }[who] || boy)(Object.fromEntries(crowd.map(m => [m.name, m]))));
 // for uncle.js
-export { mul, app, add, sub, dot, cross, len, unit, mix, clamp, ease, about, X, Y, Z, open, top, share, dye, only, join, cut, finer, smooth, pack, seated, frameOf, jointsOf, Pose, seat, curl, fist, shoe, along, TORSO, LA, RA, TAU };
+export { mul, app, add, sub, dot, cross, len, unit, mix, clamp, ease, about, X, Y, Z, open, top, share, dye, only, join, cut, finer, smooth, pack, seated, frameOf, jointsOf, Pose, seat, rise, curl, fist, shoe, along, TORSO, LA, RA, TAU };

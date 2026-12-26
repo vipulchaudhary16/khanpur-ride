@@ -1,6 +1,8 @@
 // Starts everything, runs the frame loop and wires up the buttons.
 import { THREE, U, EXT, H, img, json, layers, withAlpha, picture, noiseTexture, setRelief, progress, Sky, patch, FX } from './core.js';
 import { buildVillage, archMaterial, Mesher, L } from './build.js';
+import { buildSides } from './farm.js';
+import { Sand } from './sand.js';
 import { HG, Roads, buildLand, buildRoads, buildWater, buildCrops, buildPlants, buildPoles, buildGlow } from './world.js';
 import { Life } from './life.js';
 import { Rider, Solids, SPEC } from './ride.js';
@@ -125,6 +127,7 @@ async function boot() {
   const fineParts = [],
     lamps = buildPoles(scene, village, V, roads),
     arch = archMaterial();
+  buildSides(scene, V, village, roads);
   for (const m of [...V.chunks.values(), rb.lining]) {
     const g = m.geometry();
     if (!g) continue;
@@ -181,6 +184,7 @@ async function boot() {
     solids = new Solids(V.solids, pl.trunks),
     ride = new Rider(scene, models, roads, solids, life, life.vmat, village.canals, V.feet.floors),
     sound = new Sound();
+  life.settle(solids);
   W = {
     R,
     scene,
@@ -208,6 +212,7 @@ async function boot() {
   W.talk = new Talk(sound, ride, say);
   W.foot = new Foot(scene, { talk: W.talk, homes: village.b, ride, life, roads, solids, sound, places: W.places, feet: V.feet, crowd: models.crowd, stopFor, say });
   W.foot.changed = shown;
+  W.sand = new Sand(scene, { ride, foot: W.foot, sound, say });
   W.game = new Game({
     ride,
     life,
@@ -229,6 +234,7 @@ async function boot() {
     here: () => W.here(),
     show: (page, d) => W.play && W.book.show(page, d),
   });
+  W.sand.fell = () => W.game.fell();
   W.book = new Book({ game: W.game, art, photo, sheet });
   ride.tread = (w, v) => (W.play || W.still) && sound.tread(w, v);
   // the bell that rings by itself at Goga Maharaj's temple swings too
@@ -238,7 +244,12 @@ async function boot() {
   W.beam = buildGlow(scene, lamps, roads);
   {
     const walls = [];
+    W.farParts = [];
     scene.traverse(o => {
+      if (['crop', 'road', 'arch'].includes(o.name) && o.frustumCulled) {
+        o.geometry.boundingSphere || o.geometry.computeBoundingSphere();
+        W.farParts.push(o);
+      }
       if (o.name === 'arch') walls.push(o.geometry);
       if (['arch', 'land', 'far', 'leaf', 'trunk'].includes(o.name) || o === S.dome || o.isLight) o.layers.enable(1); // seen in the water
     });
@@ -569,6 +580,7 @@ export function step(dt) {
     ride.pose(dt);
   }
   W.foot.update(dt);
+  W.sand.dust.update(dt);
   W.game.update(dt, !W.play || !!document.querySelector('.sheet.on'));
   {
     const b = W.beam,
@@ -602,6 +614,16 @@ export function step(dt) {
   for (const f of W.fineParts) {
     const c = f.userData.c;
     f.visible = Math.hypot(c.center.x - cam.position.x, c.center.z - cam.position.z) - c.radius < q.fine;
+  }
+  // crops, roads and houses so far off that they are a line in the haze are left out, looked at again every 15 metres
+  const all = cam.position.y > 80,
+    F = W.farParts;
+  if (F.all !== all || Math.hypot(F.x - cam.position.x, F.z - cam.position.z) > 15) {
+    Object.assign(F, { all, x: cam.position.x, z: cam.position.z });
+    for (const o of F) {
+      const c = o.geometry.boundingSphere;
+      o.visible = all || Math.hypot(c.center.x - F.x, c.center.z - F.z) - c.radius < q.treeFar;
+    }
   }
   const d = cam.getWorldDirection(F3);
   U.uFocus.value.set(cam.position.x + d.x * q.tuftSpan * 0.34, 0, cam.position.z + d.z * q.tuftSpan * 0.34);
@@ -752,7 +774,7 @@ function tickClock(dt) {
 }
 
 /* ---------- buttons, map and messages ---------- */
-const TOUR = ['shenal', 'parlour', 'goga', 'shiv', 'hanuman', 'school', 'dairy', 'naklang', 'vijay', 'chamunda', 'bapu', 'home', 'chowk'];
+const TOUR = ['shenal', 'parlour', 'goga', 'shiv', 'hanuman', 'school', 'dairy', 'naklang', 'vijay', 'chamunda', 'chowk', 'bapu', 'home'];
 const STOP = {
   canal: ['nh', 440, 1476],
   shenal: ['main', 290, 426],
@@ -773,7 +795,7 @@ const STOP = {
   naklang: ['naklang', -300, 308],
   pond: ['west', -272, 3],
   bapu: ['bapu', -462, -120],
-  home: ['farm', -545, 33],
+  home: ['farm', -1846, 322],
 };
 function stopFor(p) {
   const s = STOP[p.id],
@@ -787,7 +809,7 @@ function stopFor(p) {
   const o = r.pos(best.r, best.s);
   return { x: o.x, y: o.y, id: p.id, r: best.r.id, s: best.s };
 }
-const lookAt = i => (i === 'school' ? [-126, 104] : i === 'canal' ? [405, 1330] : i === 'chowk' ? W.village.banyan : i === 'home' ? [-541, 50] : i === 'pond' ? [-320, 110] : [W.places[i].x, W.places[i].y]);
+const lookAt = i => (i === 'school' ? [-126, 104] : i === 'canal' ? [405, 1330] : i === 'chowk' ? W.village.banyan : i === 'home' ? [-1812, 326] : i === 'pond' ? [-320, 110] : [W.places[i].x, W.places[i].y]);
 let msgT = 0;
 function say(big, small = '', t = 3.4) {
   $('msg').innerHTML = '';
@@ -879,7 +901,7 @@ function shown() {
 // what can be done right here: up to two buttons above the pedals
 let actK = '';
 // which key in keys.js belongs to a button; all others are the yellow button
-const KEYED = { lift: 'lift', drop: 'drop', off: 'off', on: 'off', bell: 'bell', climb: 'tank', down: 'tank', top: 'top' };
+const KEYED = { lift: 'lift', drop: 'drop', off: 'off', on: 'off', raise: 'raise', bell: 'bell', climb: 'tank', down: 'tank', top: 'top' };
 const goods = L => !W.ride.up && L.filter(a => !a.alt).length > 1 && L; // several to choose from
 function acts() {
   const L = W.game.acts(W.foot.acts()),
@@ -1048,8 +1070,6 @@ function hud(dt) {
 const mapI = new Image();
 mapI.src = './tex/map.webp';
 mapI.onerror = () => setTimeout(() => (mapI.src = './tex/map.webp?' + Date.now()), 3000);
-const mx = x => (x - EXT.x0) / EXT.size,
-  my = y => (EXT.y1 - y) / EXT.size;
 // how you travel, as 24 x 24 line icons
 const ICON = {
     scooter:
@@ -1090,6 +1110,7 @@ const ART = {
     // what you can do here
     lift: 'M7 11v9H3.500v-9zM7 11l4-8c1.700 0 2.600 1.200 2.200 2.800L12.500 9H18a2 2 0 0 1 2 2.400l-1.300 7a2 2 0 0 1-2 1.600H7',
     off: 'M11.700 4.200a1.800 1.800 0 1 1-3.600 0a1.800 1.800 0 0 1 3.600 0M9.700 8.500l-.9 5.500 3.200 2.800 1 4.700M8.800 14l-1 3.600-3 3.400M5 12.600l1.300-3.300 3.400-.8 2 3 2.600 1M19 7v9M16.500 13.500 19 16l2.500-2.500',
+    raise: 'M4 20.500h16M5.500 16.500a10 10 0 0 1 9-10M10.500 3.500l4.500 3-2.500 4.800',
     drop: 'M15 4.500a2.200 2.200 0 1 1-4.400 0a2.200 2.200 0 0 1 4.400 0M12.800 9v6M8.500 10.500l4.300-1.500 4.300 1.500M10.200 21l2.600-6 2.600 6M2.500 12h4M4.500 10l-2 2 2 2',
     bell: 'M12 3v2M6 17c1.400-1.500 1.500-3.500 1.500-6a4.500 4.500 0 0 1 9 0c0 2.500.1 4.500 1.500 6zM12 17v2.500M10.500 20.500h3M3 8.500c.3-1.700 1-3 2-4M21 8.500c-.3-1.700-1-3-2-4',
     climb: 'M5 3v18M13 3v18M5 7h8M5 12h8M5 17h8M19 17V8M16.500 10.500 19 8l2.500 2.500',
@@ -1217,7 +1238,7 @@ function mini() {
     S = $('mini').width,
     r = W.ride,
     z = 230,
-    k = mapI.width / EXT.size;
+    k = mapI.width / EXT.w;
   c.save();
   c.clearRect(0, 0, S, S);
   c.beginPath();
@@ -1226,7 +1247,7 @@ function mini() {
   c.translate(S / 2, S / 2);
   c.rotate(Math.PI + r.ry);
   if (mapI.complete && mapI.width)
-    c.drawImage(mapI, (mx(r.x) * EXT.size - z) * k, (my(r.y) * EXT.size - z) * k, 2 * z * k, 2 * z * k, -S * 0.75, -S * 0.75, S * 1.5, S * 1.5);
+    c.drawImage(mapI, (r.x - EXT.x0 - z) * k, (EXT.y1 - r.y - z) * k, 2 * z * k, 2 * z * k, -S * 0.75, -S * 0.75, S * 1.5, S * 1.5);
   // the vehicle you left, people waiting for a lift, and where the passenger gets down
   const f = S * 0.75 / z,
     mark = (x, y, col, R, icon) => {
@@ -1289,9 +1310,8 @@ function map() {
   c.height = h * D;
   const g = c.getContext('2d');
   g.scale(D, D);
-  const X = wide ? [-1300, 1650] : [-640, 350],
-    sc = Math.max(Math.min(w / (X[1] - X[0]), h / (wide ? 2900 : 780)), w / EXT.size, h / EXT.size),
-    k = mapI.width / EXT.size,
+  const X = wide ? [-2080, 1650] : [-640, 350],
+    sc = Math.max(Math.min(w / (X[1] - X[0]), h / (wide ? 2900 : 780)), w / EXT.w, h / EXT.h),
     keep = (v, a, b, half) => Math.min(Math.max(v, a + half), b - half),
     cx = keep((X[0] + X[1]) / 2, EXT.x0, EXT.x1, w / 2 / sc),
     cy = keep(wide ? 480 : 95, EXT.y0, EXT.y1, h / 2 / sc),
@@ -1300,7 +1320,7 @@ function map() {
   g.fillStyle = '#6d7443';
   g.fillRect(0, 0, w, h);
   g.imageSmoothingQuality = 'high';
-  g.drawImage(mapI, px(EXT.x0), py(EXT.y1), EXT.size * sc, EXT.size * sc);
+  g.drawImage(mapI, px(EXT.x0), py(EXT.y1), EXT.w * sc, EXT.h * sc);
   if (W.ride.park) {
     // the vehicle you got down from
     const p = W.ride.park;
@@ -1729,6 +1749,7 @@ function ui() {
     lift: () => does('lift'),
     drop: () => does('drop'),
     off: () => does('off', 'on'),
+    raise: () => does('raise'),
     bell: () => does('bell'),
     tank: () => does('climb', 'down'),
     top: () => does('top'),

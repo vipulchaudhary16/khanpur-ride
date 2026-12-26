@@ -495,6 +495,29 @@ export class Sound {
       o.stop(w + d + 0.02);
     }
   }
+  // a bike goes over in the sand: a dull blow, sand that slides, and loose metal
+  crash(m) {
+    if (!this.c || !this.on || this.c.state !== 'running') return;
+    const c = this.c,
+      t = c.currentTime + 0.34,
+      big = m === 'bullet' ? 1 : 0.75;
+    this.tone(t, 0.3, [[0, 92], [1, 38]], 0.42 * big, 0, 'sine', 0.2);
+    const s = c.createBufferSource(),
+      f = c.createBiquadFilter(),
+      g = this.voice(0, 0.3 * big, 0.2);
+    s.buffer = this.noise;
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(700, t - 0.3);
+    f.frequency.linearRampToValueAtTime(2400, t);
+    f.frequency.exponentialRampToValueAtTime(240, t + 0.6);
+    s.connect(f);
+    f.connect(g);
+    g.gain.setValueAtTime(0.0001, t - 0.3);
+    g.gain.exponentialRampToValueAtTime(0.35, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+    s.start(t - 0.3, rnd(0, 0.8), 1.1);
+    for (const [d, h, v] of [[0.01, 610, 0.09], [0.05, 987, 0.06], [0.13, 742, 0.05], [0.24, 1230, 0.03]]) this.tone(t + d, 0.16, [[0, h * big], [1, h * big * 0.97]], v, rnd(-0.3, 0.3), 'triangle', 0.6);
+  }
   horn(m) {
     if (!this.c || !this.on) return;
     const c = this.c,
