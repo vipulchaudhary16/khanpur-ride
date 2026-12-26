@@ -1,4 +1,4 @@
-// All sounds are made in the browser: engines, a light wind on foot, birds, peacock, cattle, temple bell, water, horn.
+// All sounds are made in the browser: engines, a light wind on foot, a dove, peacock, cattle, temple bell, water, horn.
 const rnd = (a, b) => a + Math.random() * (b - a);
 export class Sound {
   constructor() {
@@ -55,7 +55,7 @@ export class Sound {
     this.wind = this.hiss('lowpass', 420, 0.4);
     this.water = this.hiss('bandpass', 700, 0.6);
     this.cricket();
-    this.nb = c.currentTime + 1.5;
+    this.nb = c.currentTime + rnd(4, 9);
     this.np = c.currentTime + rnd(6, 14);
     this.nc = c.currentTime + rnd(4, 9);
     this.nt = 0;
@@ -297,64 +297,29 @@ export class Sound {
     o.stop(t + dur + 0.05);
     return o;
   }
+  // a dove far away, the only bird besides the peacock: quick high chirps got on people's nerves
   bird() {
     const t = this.c.currentTime + 0.05,
-      k = Math.random(),
       pan = rnd(-0.9, 0.9),
-      v = rnd(0.012, 0.04);
-    if (k < 0.5) {
-      const f = rnd(2900, 4300),
-        n = 2 + ((Math.random() * 5) | 0);
-      for (let i = 0; i < n; i++)
-        this.tone(
-          t + i * rnd(0.11, 0.15),
-          0.07,
-          [
-            [0, f * rnd(0.95, 1.1)],
-            [0.5, f * 1.25],
-            [1, f * 0.85],
-          ],
-          v,
-          pan,
-        );
-    } else if (k < 0.78) {
-      const f = rnd(480, 560);
-      for (const [a, d, m] of [
-        [0, 0.16, 1],
-        [0.24, 0.3, 1.12],
-        [0.62, 0.22, 1],
-        [0.9, 0.22, 0.97],
-      ])
-        this.tone(
-          t + a,
-          d,
-          [
-            [0, f * m],
-            [0.5, f * m * 1.05],
-            [1, f * m * 0.94],
-          ],
-          v * 1.5,
-          pan,
-        );
-    } else {
-      const f = rnd(1800, 2400);
-      for (const [a, m] of [
-        [0, 1],
-        [0.16, 1.3],
-        [0.3, 1.12],
-        [0.46, 1.45],
-      ])
-        this.tone(
-          t + a,
-          0.12,
-          [
-            [0, f * m],
-            [1, f * m * 0.92],
-          ],
-          v,
-          pan,
-        );
-    }
+      v = rnd(0.014, 0.034),
+      f = rnd(480, 560);
+    for (const [a, d, m] of [
+      [0, 0.16, 1],
+      [0.24, 0.3, 1.12],
+      [0.62, 0.22, 1],
+      [0.9, 0.22, 0.97],
+    ])
+      this.tone(
+        t + a,
+        d,
+        [
+          [0, f * m],
+          [0.5, f * m * 1.05],
+          [1, f * m * 0.94],
+        ],
+        v,
+        pan,
+      );
   }
   buzz(t, dur, f, vol, pan, form, q = 6) {
     const c = this.c,
@@ -628,7 +593,7 @@ export class Sound {
     if (n) n.pd = n.d;
     if (t > this.nb) {
       this.bird();
-      this.nb = t + rnd(0.7, 4.2) * (1 + dusk * 5);
+      this.nb = t + rnd(12, 30) * (1 + dusk * 5);
     }
     if (t > this.np) {
       const p = L.A.filter(a => a.mor && Math.hypot(a.x - R.x, a.y - R.y) < 260);
