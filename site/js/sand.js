@@ -28,7 +28,8 @@ export class Dust {
         transparent: true,
         depthWrite: false,
         uniforms: { uSkyUp: U.uSkyUp, uDusk: U.uDusk, uH: { value: 700 } },
-        vertexShader: 'attribute vec3 aS; uniform float uH; varying float vA; void main(){ float t=clamp(aS.y/aS.z,0.,1.); vA=(1.-t)*(1.-t)*smoothstep(0.,.08,t); vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uH*aS.x*(.45+1.6*t)/max(-p.z,.3),uH*.6); }',
+        vertexShader:
+          'attribute vec3 aS; uniform float uH; varying float vA; void main(){ float t=clamp(aS.y/aS.z,0.,1.); vA=(1.-t)*(1.-t)*smoothstep(0.,.08,t); vec4 p=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*p; gl_PointSize=min(uH*aS.x*(.45+1.6*t)/max(-p.z,.3),uH*.6); }',
         fragmentShader:
           'uniform vec3 uSkyUp; uniform float uDusk; varying float vA; void main(){ vec2 q=gl_PointCoord*2.-1.; float r=dot(q,q); if(r>1.||vA<.01) discard; gl_FragColor=vec4(vec3(.72,.55,.37)*mix(1.,.16,uDusk),(1.-r)*(1.-r)*vA*.42);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
       }),
@@ -88,7 +89,10 @@ export class Sand {
     const r = this.r,
       v = Math.abs(r.v),
       d = this.bike ? this.deep : 0;
-    let to = d * (0.16 + 0.34 * Math.max(0, v - 3.3) + 1.5 * Math.abs(r.st) * Math.min(1, v / 3) + 0.4 * (I.stop || 0) * Math.min(1, v / 5)) * (r.mode === 'scooter' ? 1.08 : 0.92);
+    let to =
+      d *
+      (0.16 + 0.34 * Math.max(0, v - 3.3) + 1.5 * Math.abs(r.st) * Math.min(1, v / 3) + 0.4 * (I.stop || 0) * Math.min(1, v / 5)) *
+      (r.mode === 'scooter' ? 1.08 : 0.92);
     if (r.auto) to = Math.min(to, 0.62); // it knows the road
     this.w += (to - this.w) * Math.min(1, dt * (to > this.w ? 1.15 : 1.7));
     if (this.w < 0.01) return 0;
@@ -107,7 +111,16 @@ export class Sand {
     if (d > 0.3 && v > 0.8 && Math.random() < dt * 26 * Math.min(1, v / 4)) {
       const s = Math.sin(r.ry),
         c = -Math.cos(r.ry);
-      this.dust.puff(r.x - s * 0.72, r.h + 0.06, -(r.y - c * 0.72), -s * v * 0.3 + (Math.random() - 0.5) * 0.6, 0.5 + Math.random() * 0.7, c * v * 0.3 + (Math.random() - 0.5) * 0.6, 0.22 + Math.random() * 0.2, 0.7 + Math.random() * 0.5);
+      this.dust.puff(
+        r.x - s * 0.72,
+        r.h + 0.06,
+        -(r.y - c * 0.72),
+        -s * v * 0.3 + (Math.random() - 0.5) * 0.6,
+        0.5 + Math.random() * 0.7,
+        c * v * 0.3 + (Math.random() - 0.5) * 0.6,
+        0.22 + Math.random() * 0.2,
+        0.7 + Math.random() * 0.5,
+      );
     }
     if (this.w > 1 && v > 1.2) this.tip();
     return this.w * go * 0.15 * Math.sin(this.t * 6.3 + 0.7);
@@ -172,7 +185,21 @@ export class Sand {
     const r = this.r,
       v = r.v;
     F.hit = F.t;
-    r.park = { m: F.m, x: r.x, y: r.y, h: r.h, ry: r.ry, pit: 0, rol: 0, st: -F.side * 0.5, road: r.road, s: r.s, lat: r.latr, down: F.side * FLAT, lift: LIFT[F.m] };
+    r.park = {
+      m: F.m,
+      x: r.x,
+      y: r.y,
+      h: r.h,
+      ry: r.ry,
+      pit: 0,
+      rol: 0,
+      st: -F.side * 0.5,
+      road: r.road,
+      s: r.s,
+      lat: r.latr,
+      down: F.side * FLAT,
+      lift: LIFT[F.m],
+    };
     r.mode = 'walk';
     const p = this.next(r.park, F.side, 1.2, 0.45);
     r.x = p.x;
@@ -184,7 +211,16 @@ export class Sand {
     for (let i = 0; i < 46; i++) {
       const a = Math.random() * 6.283,
         q = 0.3 + Math.random() * 1.7;
-      this.dust.puff(r.park.x + Math.cos(a) * 0.5, r.h + 0.08 + Math.random() * 0.2, -r.park.y + Math.sin(a) * 0.5, Math.cos(a) * q + Math.sin(r.ry) * v * 0.3, 0.3 + Math.random() * 1.2, Math.sin(a) * q - -Math.cos(r.ry) * v * 0.3, 0.45 + Math.random() * 0.75, 0.9 + Math.random() * 1.1);
+      this.dust.puff(
+        r.park.x + Math.cos(a) * 0.5,
+        r.h + 0.08 + Math.random() * 0.2,
+        -r.park.y + Math.sin(a) * 0.5,
+        Math.cos(a) * q + Math.sin(r.ry) * v * 0.3,
+        0.3 + Math.random() * 1.2,
+        Math.sin(a) * q - -Math.cos(r.ry) * v * 0.3,
+        0.45 + Math.random() * 0.75,
+        0.9 + Math.random() * 1.1,
+      );
     }
     navigator.vibrate?.([70, 40, 110]);
     this.foot.thrown(F.side);
@@ -208,7 +244,15 @@ export class Sand {
   }
   raise() {
     const r = this.r;
-    this.fall = { t: 0, m: r.park.m, up: LIFTS[r.park.m], side: Math.sign(r.park.down), to: this.next(r.park, Math.sign(r.park.down), 0.95, 0.1), x: r.x, y: r.y };
+    this.fall = {
+      t: 0,
+      m: r.park.m,
+      up: LIFTS[r.park.m],
+      side: Math.sign(r.park.down),
+      to: this.next(r.park, Math.sign(r.park.down), 0.95, 0.1),
+      x: r.x,
+      y: r.y,
+    };
     r.v = r.st = 0;
     this.foot.changed();
   }
@@ -230,7 +274,7 @@ export class Sand {
     delete k.down;
     delete k.lift;
     this.fall = null;
-    this.sound.tread('boy', 2);
+    this.sound.tread(this.r, 2);
     this.foot.changed();
     this.say('ચાલો, બેસી જાઓ', 'Get on. Slowly here, in the wheel tracks', 4);
   }

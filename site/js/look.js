@@ -6,15 +6,33 @@ const { Vector2: V2, Vector3: V3, Vector4: V4, Matrix4: M4 } = THREE;
 export const ORDER = ['low', 'medium', 'high', 'ultra'];
 /* dpr = sharpest picture, shadow and span = size of the near shadow picture and the metres it covers, far = size of the far one,
    small = half-size textures, post = glow, soft corners (ao = looks per pixel) and sun rays, mirror = size of water reflections,
-   the rest = how much grass, stones, trees and people, and how far they go */
+   the rest = how much grass, stones, trees, people and traffic, how far they go, and up to where houses are drawn in full (houseNear).
+   roofs = how far tanks and stair heads on roofs are drawn, vehicles = where their plainer shapes begin */
+// prettier-ignore
 export const LEVELS = {
-  low: { dpr: 1, shadow: 1024, span: 34, far: 0, top: 512, small: 1, normals: 256, aniso: 2, skip: 2, post: 0, ao: 0, mirror: 0, tufts: 46, tuftSpan: 38, stones: 0, treeNear: 40, treeMax: 16, treeFar: 950, lifeRange: 100, crowdNear: 11, fine: 48, parkRange: 55 },
-  medium: { dpr: 1.35, shadow: 1536, span: 42, far: 1024, top: 512, small: 0, normals: 256, aniso: 4, skip: 2, post: 0, ao: 0, mirror: 0, tufts: 62, tuftSpan: 46, stones: 700, treeNear: 48, treeMax: 24, treeFar: 1200, lifeRange: 130, crowdNear: 17, fine: 70, parkRange: 90 },
-  high: { dpr: 1.6, shadow: 2048, span: 50, far: 2048, top: 1024, small: 0, normals: 512, aniso: 8, skip: 1, post: 1, ao: 9, mirror: 0.5, tufts: 86, tuftSpan: 56, stones: 1500, treeNear: 62, treeMax: 40, treeFar: 1500, lifeRange: 170, crowdNear: 28, fine: 100, parkRange: 150 },
-  ultra: { dpr: 2, shadow: 4096, span: 62, far: 4096, top: 1024, small: 0, normals: 512, aniso: 16, skip: 1, post: 2, ao: 16, mirror: 0.75, tufts: 126, tuftSpan: 74, stones: 3200, treeNear: 84, treeMax: 64, treeFar: 1900, lifeRange: 230, crowdNear: 42, fine: 150, parkRange: 220 },
+  low: {
+    dpr: 1, shadow: 1024, span: 34, far: 0, top: 512, small: 1, normals: 256, aniso: 2, skip: 2, post: 0, ao: 0, mirror: 0,
+    tufts: 46, tuftSpan: 38, bits: 28, bitSpan: 16, stones: 0, treeNear: 40, treeMax: 16, treeFar: 950, bushFar: 260, farPlants: 8000, shades: 50, cropFar: 380,
+    houseNear: 90, roofs: [120, 550], fine: 30, lifeRange: 100, crowdNear: 9, people: 30, vehicles: [16, 54], cars: 12, carFar: 400, parkRange: 55,
+  },
+  medium: {
+    dpr: 1.35, shadow: 1536, span: 42, far: 1024, top: 512, small: 0, normals: 256, aniso: 4, skip: 2, post: 0, ao: 0, mirror: 0,
+    tufts: 62, tuftSpan: 46, bits: 40, bitSpan: 20, stones: 700, treeNear: 48, treeMax: 24, treeFar: 1200, bushFar: 340, farPlants: 12000, shades: 75, cropFar: 540,
+    houseNear: 110, roofs: [150, 800], fine: 44, lifeRange: 125, crowdNear: 13, people: 42, vehicles: [24, 78], cars: 16, carFar: 460, parkRange: 85,
+  },
+  high: {
+    dpr: 1.6, shadow: 2048, span: 50, far: 2048, top: 1024, small: 0, normals: 512, aniso: 8, skip: 1, post: 1, ao: 9, mirror: 0.5,
+    tufts: 80, tuftSpan: 55, bits: 58, bitSpan: 26, stones: 1500, treeNear: 62, treeMax: 40, treeFar: 1700, bushFar: 520, farPlants: 20000, shades: 120, cropFar: 900,
+    houseNear: 170, roofs: [230, 1300], fine: 80, lifeRange: 170, crowdNear: 26, people: 70, vehicles: [42, 130], cars: 24, carFar: 620, parkRange: 150,
+  },
+  ultra: {
+    dpr: 2, shadow: 4096, span: 62, far: 4096, top: 1024, small: 0, normals: 512, aniso: 16, skip: 1, post: 2, ao: 16, mirror: 0.75,
+    tufts: 120, tuftSpan: 72, bits: 80, bitSpan: 34, stones: 3200, treeNear: 84, treeMax: 60, treeFar: 2000, bushFar: 700, farPlants: 30000, shades: 180, cropFar: 1200,
+    houseNear: 210, roofs: [320, 1800], fine: 115, lifeRange: 220, crowdNear: 36, people: 88, vehicles: [60, 180], cars: 30, carFar: 760, parkRange: 200,
+  },
 };
 // Work for one picture, in thousand million sums: [whatever its size, for each million pixels]. Measured on an M4 Mac, where
-// probe() says 1.5 (how: see CLAUDE.md). BRAIN = how fast the processor must be, 1 = that Mac.
+// probe() says 1.5 (how: see CONTRIBUTING.md). BRAIN = how fast the processor must be, 1 = that Mac.
 const NEED = { low: [3.3, 0.4], medium: [3, 1.5], high: [3.5, 3.9], ultra: [4.6, 4.8] },
   BRAIN = { low: 0.05, medium: 0.12, high: 0.2, ultra: 0.42 };
 
@@ -145,9 +163,32 @@ export const riderMaterial = side =>
   );
 
 /* ---------- soft shade where feet and wheels touch the ground ---------- */
-const FOOT = { cow: [0.42, 0.95], buffalo: [0.5, 1.1], camel: [0.5, 1.2], goat: [0.24, 0.5], dog: [0.18, 0.42], mor: [0.2, 0.3], kid: [0.26, 0.26], bike: [0.3, 1], scooter: [0.32, 0.95], bullet: [0.3, 1.1], tractor: [1, 1.9], trolley: [1.1, 1.6], car: [0.95, 2], jeep: [0.98, 2.1], bus: [1.35, 5], truck: [1.3, 4.4], cart: [1, 1.5] };
+const FOOT = {
+  cow: [0.42, 0.95],
+  buffalo: [0.5, 1.1],
+  camel: [0.5, 1.2],
+  goat: [0.24, 0.5],
+  dog: [0.18, 0.42],
+  mor: [0.2, 0.3],
+  kid: [0.26, 0.26],
+  bike: [0.3, 1],
+  scooter: [0.32, 0.95],
+  bullet: [0.3, 1.1],
+  tractor: [1, 1.9],
+  trolley: [1.1, 1.6],
+  car: [0.95, 2],
+  jeep: [0.98, 2.1],
+  bus: [1.35, 5],
+  truck: [1.3, 4.4],
+  cart: [1, 1.5],
+  rick: [0.65, 1.3],
+  chhakdo: [0.75, 1.6],
+  van: [0.8, 1.8],
+  pickup: [0.9, 2.3],
+  sitter: [0.4, 0.4],
+};
 export class Contact {
-  constructor(scene, strength, cap = 300) {
+  constructor(scene, strength, cap = 500) {
     const g = new THREE.InstancedBufferGeometry(),
       mk = s => {
         const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * s), s);
@@ -169,7 +210,8 @@ export class Contact {
         polygonOffsetUnits: -6,
         vertexShader:
           'attribute vec4 aA; attribute vec2 aB; varying vec2 q_; varying float f_; void main(){ q_=position.xz; float c=cos(aA.w),s=sin(aA.w); vec2 p=position.xz*(aB*1.35+.12); vec4 w=vec4(aA.x+p.x*c+p.y*s,aA.y+.025,aA.z-p.x*s+p.y*c,1.); f_=1.-smoothstep(45.,90.,distance(w.xyz,cameraPosition)); gl_Position=projectionMatrix*viewMatrix*w; }',
-        fragmentShader: 'uniform float uK; varying vec2 q_; varying float f_; void main(){ float r=length(q_); gl_FragColor=vec4(.02,.013,.006,uK*f_*pow(1.-smoothstep(.0,1.,r),1.2)); }',
+        fragmentShader:
+          'uniform float uK; varying vec2 q_; varying float f_; void main(){ float r=length(q_); gl_FragColor=vec4(.02,.013,.006,uK*f_*pow(1.-smoothstep(.0,1.,r),1.2)); }',
       }),
     );
     m.frustumCulled = false;
@@ -248,9 +290,11 @@ const flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
   };
 
 /* ---------- shadows far from the rider, and shade on the ground beside walls ---------- */
-// Drawn only now and then, when you have moved on or the sun has. Buildings and walls only: trees have their own soft shade.
+// Drawn only now and then, when you have moved on, the sun has, or houses have come or gone. Buildings and walls only: trees have
+// their own soft shade. The houses built in full change all the time, so town.casts is asked each time; the plain ones further off are
+// drawn with a material of their own.
 export class Wide {
-  constructor(R, parts, size, top) {
+  constructor(R, town, size, top) {
     this.R = R;
     this.span = 230;
     this.x = this.z = 1e9;
@@ -258,14 +302,16 @@ export class Wide {
     this.scene = new THREE.Scene();
     this.scene.matrixWorldAutoUpdate = false;
     const mk = (side, frag) =>
-      new THREE.ShaderMaterial({ side, vertexShader: 'attribute vec2 aL; varying float vY; void main(){ vY=aL.y; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', fragmentShader: 'varying float vY; ' + frag });
+      new THREE.ShaderMaterial({
+        side,
+        vertexShader: 'attribute vec2 aL; varying float vY; void main(){ vY=aL.y; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }',
+        fragmentShader: 'varying float vY; ' + frag,
+      });
     this.deep = mk(THREE.BackSide, 'void main(){ gl_FragColor=vec4(1.); }');
     this.over = mk(THREE.DoubleSide, 'void main(){ if(vY<.3) discard; gl_FragColor=vec4(1.); }'); // steps and floors make no shade
-    for (const g of parts) {
-      const m = new THREE.Mesh(g, this.deep);
-      m.matrixAutoUpdate = false;
-      this.scene.add(m);
-    }
+    this.town = town;
+    this.own = new Map(); // a house square -> its twin in this scene
+    this.t = 0;
     this.cam = new THREE.OrthographicCamera(-this.span, this.span, this.span, -this.span, 1, 900);
     this.topCam = new THREE.OrthographicCamera(-this.span, this.span, this.span, -this.span, 1, 400);
     if (size) {
@@ -276,13 +322,49 @@ export class Wide {
       U.tFarSh.value = d;
       U.uFarN.value = size;
     }
-    this.tp = new THREE.WebGLRenderTarget(top, top, { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    this.tp = new THREE.WebGLRenderTarget(top, top, {
+      format: THREE.RedFormat,
+      depthBuffer: false,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+    });
     U.tTop.value = this.tp.texture;
   }
+  // takes over the houses that are there now
+  gather() {
+    const now = new Set(this.town.casts);
+    for (const [m, w] of this.own)
+      if (!now.has(m)) {
+        this.scene.remove(w);
+        this.own.delete(m);
+      }
+    for (const m of now)
+      if (this.own.has(m))
+        this.own.get(m).geometry = m.geometry; // a house can be rebuilt, see khanpur/ghar.js
+      else {
+        const w = new THREE.Mesh(m.geometry, this.deep);
+        w.matrixAutoUpdate = false;
+        w.onBeforeRender = m.onBeforeShadow; // without what stands inside the houses
+        w.onAfterRender = m.onAfterShadow;
+        this.scene.add(w);
+        this.own.set(m, w);
+      }
+    for (const m of this.town.shapes.all)
+      if (!this.plain?.has(m)) {
+        (this.plain ||= new Map()).set(m, new THREE.Mesh(m.geometry, m.customDepthMaterial));
+        this.plain.get(m).matrixAutoUpdate = false;
+        this.scene.add(this.plain.get(m));
+      }
+  }
   update(p, dir, force) {
-    const far = Math.hypot(p.x - this.x, p.z - this.z) > 34,
+    const t = performance.now(),
+      fresh = this.town.stamp !== this.stamp && t - this.t > 500,
+      far = fresh || Math.hypot(p.x - this.x, p.z - this.z) > 34,
       turned = this.sun.dot(dir) < 0.99996;
     if (!far && !turned && !force) return false;
+    this.t = t;
+    this.stamp = this.town.stamp;
+    this.gather();
     const { R } = this,
       s = this.span,
       rt = R.getRenderTarget(),
@@ -297,7 +379,8 @@ export class Wide {
       c.up.set(0, 1, 0);
       c.lookAt(p.x, 0, p.z);
       c.updateMatrixWorld();
-      this.scene.children.forEach(m => (m.material = this.deep));
+      for (const w of this.own.values()) w.material = this.deep;
+      for (const [m, w] of this.plain) w.visible = m.visible;
       R.setRenderTarget(this.rt);
       R.clear();
       R.render(this.scene, c);
@@ -309,7 +392,8 @@ export class Wide {
       c.up.set(0, 0, -1);
       c.lookAt(p.x, 0, p.z);
       c.updateMatrixWorld();
-      this.scene.children.forEach(m => (m.material = this.over));
+      for (const w of this.own.values()) w.material = this.over;
+      for (const w of this.plain.values()) w.visible = false; // that far off nobody sees it
       const col = R.getClearColor(new THREE.Color()),
         al = R.getClearAlpha();
       R.setClearColor(0, 0);
@@ -332,7 +416,7 @@ export class Mirror {
     this.box = ponds.map(m => new THREE.Box3().setFromObject(m));
     this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
     this.cam = new THREE.PerspectiveCamera();
-    this.cam.layers.set(1);
+    this.cam.layers.set(2);
     this.fr = new THREE.Frustum();
     U.tMirror.value = this.rt.texture;
   }
@@ -405,7 +489,7 @@ float lz(vec2 u){ float z=textureLod(tD,u,0.).r; return uNF.x*uNF.y/(uNF.y-z*(uN
 void main(){ float D=lz(uv_),s=0.,w=0.; for(int y=0;y<4;y++) for(int x=0;x<4;x++){ vec2 u=uv_+(vec2(x,y)-1.5)*uPx; float k=max(1.-abs(lz(u)-D)/(.05*D+.05),0.)+1e-3; s+=textureLod(tA,u,0.).r*k; w+=k; } gl_FragColor=vec4(vec3(s/w),1.); }`,
   BRIGHT = `
 uniform sampler2D tC; uniform vec2 uPx; varying vec2 uv_;
-vec3 g(vec2 o){ vec3 c=min(texture2D(tC,uv_+o*uPx).rgb,vec3(40.)); float l=max(c.r,max(c.g,c.b)); return c*(smoothstep(1.1,3.2,l)+.035)/(1.+l*.08); }
+vec3 g(vec2 o){ vec3 c=min(texture2D(tC,uv_+o*uPx).rgb,vec3(40.)); float l=max(c.r,max(c.g,c.b)); if(!(l>=0.)) return vec3(0.); return c*(smoothstep(1.1,3.2,l)+.035)/(1.+l*.08); }
 void main(){ gl_FragColor=vec4((g(vec2(-1.,-1.))+g(vec2(1.,-1.))+g(vec2(-1.,1.))+g(vec2(1.,1.)))*.25,1.); }`,
   DOWN = `
 uniform sampler2D tC; uniform vec2 uPx; varying vec2 uv_;
@@ -453,7 +537,15 @@ export class Post {
     this.up = full({ tC: { value: null }, tB: { value: null }, uPx: px() }, UP);
     this.rays = full({ tD: D, uSunAt: px(), uAsp: { value: 1 } }, RAYS);
     this.last = full(
-      { tC: C, tA: { value: this.b.texture }, tB: { value: this.w[0].texture }, tR: { value: this.r.texture }, uPx: px(), uK: { value: new V4(1, 0.09, 0, 0.32) }, uSunC: { value: new V3() } },
+      {
+        tC: C,
+        tA: { value: this.b.texture },
+        tB: { value: this.w[0].texture },
+        tR: { value: this.r.texture },
+        uPx: px(),
+        uK: { value: new V4(1, 0.09, 0, 0.32) },
+        uSunC: { value: new V3() },
+      },
       LAST,
       q.post > 1 ? { SHARP: 1 } : {},
     );

@@ -20,14 +20,35 @@ export const DO = [
     'Give a lift',
     [
       ['lift', 'lift', 'Take someone along', 'People with a raised hand are white dots on the small map. Stop beside one, then touch the hand', 'G', ['KeyG']],
-      ['drop', 'drop', 'Let them get off', 'Stop where they asked and they get off by themselves. To let them off earlier, stop and touch the button', 'X', ['KeyX']],
+      [
+        'drop',
+        'drop',
+        'Let them get off',
+        'Stop where they asked and they get off by themselves. To let them off earlier, stop and touch the button',
+        'X',
+        ['KeyX'],
+      ],
     ],
   ],
   [
     'Get down and walk',
     [
-      ['off', 'off', 'Get down, or get on again', 'Slow down, then touch the white button. To get on, walk back to your vehicle: the small map shows it', 'F', ['KeyF']],
-      ['raise', 'raise', 'Pick up the fallen bike', 'In deep sand a bike falls when you go fast, turn hard or brake. Walk up to it and touch the yellow button', 'Q', ['KeyQ']],
+      [
+        'off',
+        'off',
+        'Get down, or get on again',
+        'Slow down, then touch the white button. To get on, walk back to your vehicle: the small map shows it',
+        'F',
+        ['KeyF'],
+      ],
+      [
+        'raise',
+        'raise',
+        'Pick up the fallen bike',
+        'In deep sand a bike falls when you go fast, turn hard or brake. Walk up to it and touch the yellow button',
+        'Q',
+        ['KeyQ'],
+      ],
       ['run', 'behind', 'Walk faster', 'Push the round knob all the way up', 'Shift + W'],
     ],
   ],

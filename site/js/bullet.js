@@ -21,7 +21,7 @@ const PAINT = [[15, 15, 18], 52, 60, 0],
 // where things turn, for the rider's code
 export const BULLET = { rear: [0.325, -0.67], front: [0.325, 0.7], R: [0.326, 0.326], pivot: [0.8, 0.451], ax: [0, 0.885, -0.465] };
 
-class Part {
+export class Part {
   constructor() {
     this.P = [];
     this.N = [];
@@ -29,7 +29,8 @@ class Part {
     this.M = [];
     this.I = [];
   }
-  add(g, [c, rough, metal, light], m) {
+  // a fifth number says who chooses the colour: 0 = as given, 1 or 2 = one of the vehicle's own two paints
+  add(g, [c, rough, metal, light, own = 0], m) {
     if (m) g.applyMatrix4(m);
     if (!g.getAttribute('normal')) g.computeVertexNormals();
     const p = g.getAttribute('position').array,
@@ -40,7 +41,7 @@ class Part {
       this.N.push(n[i]);
     }
     for (let i = 0; i < p.length / 3; i++) {
-      this.C.push(...c, 0);
+      this.C.push(...c, own);
       this.M.push(rough, metal, light);
     }
     // every triangle faces the way its normals point
@@ -119,7 +120,10 @@ class Part {
       I = [];
     Q.forEach(([p, n], i) => {
       const d = Q[Math.min(i + 1, Q.length - 1)][0].clone().sub(Q[Math.max(i - 1, 0)][0]),
-        s = d.cross(n).normalize().multiplyScalar(w / 2),
+        s = d
+          .cross(n)
+          .normalize()
+          .multiplyScalar(w / 2),
         o = p.clone().addScaledVector(n, 0.0022);
       P.push(...o.clone().add(s).toArray(), ...o.sub(s).toArray());
       N.push(...n.toArray(), ...n.toArray());
@@ -167,7 +171,14 @@ class Part {
   }
   wheel(y, z, tyre, drum) {
     const k = 0.284;
-    this.add(new THREE.TorusGeometry(k, 0.042, 10, 40), RUBBER, new Matrix4().makeRotationY(Math.PI / 2).premultiply(new Matrix4().makeScale(tyre, 1, 1)).setPosition(0, y, z));
+    this.add(
+      new THREE.TorusGeometry(k, 0.042, 10, 40),
+      RUBBER,
+      new Matrix4()
+        .makeRotationY(Math.PI / 2)
+        .premultiply(new Matrix4().makeScale(tyre, 1, 1))
+        .setPosition(0, y, z),
+    );
     this.turn(
       [
         [0.262, -0.036],
@@ -203,7 +214,15 @@ class Part {
         f = (i / 36) * Math.PI * 2,
         h = f + (i % 4 < 2 ? 0.75 : -0.75),
         r = s < 0 ? drum * 0.94 : 0.05;
-      this.bar(v(s * 0.034, y + r * Math.sin(h), z + r * Math.cos(h)), v(s * 0.008, y + 0.246 * Math.sin(f), z + 0.246 * Math.cos(f)), 0.0024, CHROME, 0.0024, 4, true);
+      this.bar(
+        v(s * 0.034, y + r * Math.sin(h), z + r * Math.cos(h)),
+        v(s * 0.008, y + 0.246 * Math.sin(f), z + 0.246 * Math.cos(f)),
+        0.0024,
+        CHROME,
+        0.0024,
+        4,
+        true,
+      );
     }
     this.bar(v(-0.09, y, z), v(0.09, y, z), 0.009, ALU);
   }
@@ -222,7 +241,9 @@ const section = (S, u) => {
       i = Math.min(Math.floor(q), S.length - 2),
       t = q - i,
       [a, b, c, d] = [S[Math.max(i - 1, 0)], S[i], S[i + 1], S[Math.min(i + 2, S.length - 1)]];
-    return b.map((_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t));
+    return b.map(
+      (_, k) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t),
+    );
   },
   skin = ([z, y, w, up, dn, k], a) => {
     const c = Math.cos(a),
@@ -398,7 +419,16 @@ export function bulletGeo() {
 
   /* exhaust on the right: bent chrome pipe and the long silencer that makes the sound */
   body.tube(
-    [v(-0.035, 0.665, ez + 0.09), v(-0.045, 0.655, ez + 0.165), v(-0.075, 0.58, ez + 0.225), v(-0.105, 0.44, ez + 0.215), v(-0.128, 0.31, ez + 0.15), v(-0.138, 0.262, ez + 0.03), v(-0.142, 0.256, -0.1), v(-0.146, 0.258, -0.24)],
+    [
+      v(-0.035, 0.665, ez + 0.09),
+      v(-0.045, 0.655, ez + 0.165),
+      v(-0.075, 0.58, ez + 0.225),
+      v(-0.105, 0.44, ez + 0.215),
+      v(-0.128, 0.31, ez + 0.15),
+      v(-0.138, 0.262, ez + 0.03),
+      v(-0.142, 0.256, -0.1),
+      v(-0.146, 0.258, -0.24),
+    ],
     0.0195,
     CHROME,
     46,
@@ -424,8 +454,18 @@ export function bulletGeo() {
   body.bar(v(0.075, 0.33, -0.24), v(0.075, 0.25, rz + 0.03), 0.012, PAINT, 0.012, 10);
 
   /* leg guard in front of the engine, as on most Bullets here */
-  body.tube([v(0, 0.63, 0.445), v(-0.13, 0.63, 0.43), v(-0.285, 0.58, 0.39), v(-0.315, 0.47, 0.36), v(-0.26, 0.36, 0.33), v(-0.1, 0.3, 0.29), v(0, 0.295, 0.285)], 0.012, CHROME, 40);
-  body.tube([v(0, 0.63, 0.445), v(0.13, 0.63, 0.43), v(0.285, 0.58, 0.39), v(0.315, 0.47, 0.36), v(0.26, 0.36, 0.33), v(0.1, 0.3, 0.29), v(0, 0.295, 0.285)], 0.012, CHROME, 40);
+  body.tube(
+    [v(0, 0.63, 0.445), v(-0.13, 0.63, 0.43), v(-0.285, 0.58, 0.39), v(-0.315, 0.47, 0.36), v(-0.26, 0.36, 0.33), v(-0.1, 0.3, 0.29), v(0, 0.295, 0.285)],
+    0.012,
+    CHROME,
+    40,
+  );
+  body.tube(
+    [v(0, 0.63, 0.445), v(0.13, 0.63, 0.43), v(0.285, 0.58, 0.39), v(0.315, 0.47, 0.36), v(0.26, 0.36, 0.33), v(0.1, 0.3, 0.29), v(0, 0.295, 0.285)],
+    0.012,
+    CHROME,
+    40,
+  );
 
   /* back: deep mudguard, lamp, number plate, grab rail, stand */
   body.guard(ry, rz, 0.392, 0.086, 38, 196, PAINT, true);
@@ -437,7 +477,20 @@ export function bulletGeo() {
     body.bar(v(s * 0.03, 0.655, -0.93), v(s * 0.13, 0.658, -0.93), 0.007, CHROME);
     body.ball(s * 0.145, 0.658, -0.93, 0.026, AMBER, 1, 1, 0.9, 10);
   }
-  body.tube([v(-0.125, 0.79, -0.6), v(-0.135, 0.855, -0.76), v(-0.09, 0.88, -0.87), v(0, 0.885, -0.89), v(0.09, 0.88, -0.87), v(0.135, 0.855, -0.76), v(0.125, 0.79, -0.6)], 0.009, CHROME, 34);
+  body.tube(
+    [
+      v(-0.125, 0.79, -0.6),
+      v(-0.135, 0.855, -0.76),
+      v(-0.09, 0.88, -0.87),
+      v(0, 0.885, -0.89),
+      v(0.09, 0.88, -0.87),
+      v(0.135, 0.855, -0.76),
+      v(0.125, 0.79, -0.6),
+    ],
+    0.009,
+    CHROME,
+    34,
+  );
   body.bar(v(0.08, 0.3, -0.14), v(0.13, 0.17, -0.36), 0.009, FRAME);
 
   /* fork, headlamp, bars, front mudguard: all turn with the bars */
@@ -463,12 +516,16 @@ export function bulletGeo() {
   steer.ball(0, 0.925, 0.566, 0.092, LENS, 1, 1, 0.34, 24);
   steer.bar(v(0, 0.995, 0.43), v(0, 1.012, 0.422), 0.042, CHROME, 0.04, 24);
   steer.bar(v(0, 1.012, 0.422), v(0, 1.0135, 0.4213), 0.036, DIAL, 0.036, 24);
-  steer.bar(v(0, 1.0145, 0.421), v(-0.022, 1.0195, 0.435), 0.0016, TAIL, 0.0016, 4);
   for (const s of [-1, 1]) {
     steer.ball(s * 0.077, 0.997, 0.53, 0.02, CHROME, 1, 1, 1.1, 12);
     steer.ball(s * 0.077, 0.997, 0.541, 0.0165, LENS, 1, 1, 0.9, 12);
     // bars, grips, levers, mirrors, indicators
-    steer.tube([v(0, 0.985, 0.375), v(s * 0.06, 0.988, 0.375), v(s * 0.13, 1.02, 0.37), v(s * 0.2, 1.036, 0.345), v(s * 0.27, 1.03, 0.317), v(s * 0.36, 1.018, 0.283)], 0.011, CHROME, 26);
+    steer.tube(
+      [v(0, 0.985, 0.375), v(s * 0.06, 0.988, 0.375), v(s * 0.13, 1.02, 0.37), v(s * 0.2, 1.036, 0.345), v(s * 0.27, 1.03, 0.317), v(s * 0.36, 1.018, 0.283)],
+      0.011,
+      CHROME,
+      26,
+    );
     steer.bar(v(s * 0.235, 1.034, 0.331), v(s * 0.368, 1.017, 0.28), 0.0165, RUBBER, 0.0165, 12);
     steer.tube([v(s * 0.205, 1.035, 0.352), v(s * 0.25, 1.03, 0.385), v(s * 0.35, 1.014, 0.352)], 0.005, CHROME, 12, 6);
     steer.bar(v(s * 0.19, 1.04, 0.35), v(s * 0.25, 1.17, 0.345), 0.005, CHROME, 0.005, 6);
@@ -500,5 +557,9 @@ Part.prototype.fin = function (x, y, z, w, d, h, t) {
   s.quadraticCurveTo(-w, d, -w, d - r);
   s.lineTo(-w, -d + r);
   s.quadraticCurveTo(-w, -d, -w + r, -d);
-  this.add(new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 3 }), t, new Matrix4().makeRotationX(-Math.PI / 2).setPosition(x, y - h / 2, z));
+  this.add(
+    new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: false, curveSegments: 3 }),
+    t,
+    new Matrix4().makeRotationX(-Math.PI / 2).setPosition(x, y - h / 2, z),
+  );
 };

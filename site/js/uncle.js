@@ -1,6 +1,43 @@
 // The uncle: white full-sleeve shirt worn loose over dark trousers, brown leather shoes, short hair combed back, a thick moustache.
 import {
-  mul, app, add, sub, dot, cross, len, unit, mix, clamp, ease, X, Y, Z, open, top, share, dye, only, join, cut, smooth, pack, seated, frameOf, jointsOf, Pose, seat, rise, milking, curl, fist, shoe, along, TORSO, LA, RA, TAU,
+  mul,
+  app,
+  add,
+  sub,
+  dot,
+  cross,
+  len,
+  unit,
+  mix,
+  clamp,
+  ease,
+  X,
+  Y,
+  Z,
+  open,
+  top,
+  share,
+  dye,
+  only,
+  join,
+  cut,
+  smooth,
+  pack,
+  seated,
+  frameOf,
+  jointsOf,
+  Pose,
+  seat,
+  rise,
+  milking,
+  curl,
+  fist,
+  shoe,
+  along,
+  TORSO,
+  LA,
+  RA,
+  TAU,
 } from './hero.js';
 
 const SHIRT = [238, 235, 231],
@@ -188,7 +225,14 @@ function body(man) {
   const P = only(M, (a, b, c) => is(2)(a, b, c) && Math.min(a.p[1], b.p[1], c.p[1]) < 0.93),
     old = v => v.dark && v.p[1] > 1.525 && top(v) === 3,
     hairy = (a, b, c) => [a, b, c].every(old) && !(Math.max(a.p[1], b.p[1], c.p[1]) < 1.62 && Math.min(a.p[2], b.p[2], c.p[2]) > 0.11),
-    H = only(M, (a, b, c) => [a, b, c].every(v => v.g === 0) && (!hairy(a, b, c) || [a, b, c].every(ear)) && ![a, b, c].every(v => [12, 15].includes(top(v))) && ![a, b, c].every(v => v.dark && v.p[1] < 1.56));
+    H = only(
+      M,
+      (a, b, c) =>
+        [a, b, c].every(v => v.g === 0) &&
+        (!hairy(a, b, c) || [a, b, c].every(ear)) &&
+        ![a, b, c].every(v => [12, 15].includes(top(v))) &&
+        ![a, b, c].every(v => v.dark && v.p[1] < 1.56),
+    );
   for (const v of H.v) if (v.dark && ear(v)) v.c = [138, 92, 68];
   const neckOval = (x, z, g = 0) => Math.hypot(x / (0.067 + g), (z - 0.03) / (0.066 + g)) - 1;
   // what shows of the shoulders beside the neck becomes shirt
@@ -203,12 +247,14 @@ function body(man) {
       }
     const rim = new Set();
     for (const [e, n] of E) if (n === 1) e.split('|').forEach(a => rim.add(a));
-    S.v.map((v, i) => [v, k(i)]).forEach(([v, a]) => {
-      if (!rim.has(a) || v.p[1] < 1.36 || Math.abs(v.p[0]) > 0.16) return;
-      const g = Math.atan2(v.p[0], v.p[2] - 0.03),
-        f = ease(0.2, 1, Math.cos(g));
-      v.p = [Math.sin(g) * 0.063, mix([1.458], [1.405], f)[0], 0.03 + Math.cos(g) * 0.06 + 0.008 * f];
-    });
+    S.v
+      .map((v, i) => [v, k(i)])
+      .forEach(([v, a]) => {
+        if (!rim.has(a) || v.p[1] < 1.36 || Math.abs(v.p[0]) > 0.16) return;
+        const g = Math.atan2(v.p[0], v.p[2] - 0.03),
+          f = ease(0.2, 1, Math.cos(g));
+        v.p = [Math.sin(g) * 0.063, mix([1.458], [1.405], f)[0], 0.03 + Math.cos(g) * 0.06 + 0.008 * f];
+      });
   }
   round(S);
   // below the belly the shirt is made anew: it hangs from there in soft folds to a curved hem, higher at the sides
@@ -232,9 +278,23 @@ function body(man) {
           return !seen.has(k) && seen.add(k);
         }),
       big = [Math.max(...edge.map(v => Math.abs(v.p[0]))), Math.max(...edge.map(v => v.p[2])) - 0.03, 0.03 - Math.min(...edge.map(v => v.p[2]))],
-      SIDE = [[0.83, 0.199], [0.88, 0.196], [0.96, 0.184], [WAIST, big[0]]],
-      FRONT = [[0.83, big[1] + 0.001], [0.95, big[1] + 0.003], [WAIST, big[1]]],
-      BACK = [[0.83, 0.163], [0.9, 0.163], [0.97, 0.142], [WAIST, big[2]]],
+      SIDE = [
+        [0.83, 0.199],
+        [0.88, 0.196],
+        [0.96, 0.184],
+        [WAIST, big[0]],
+      ],
+      FRONT = [
+        [0.83, big[1] + 0.001],
+        [0.95, big[1] + 0.003],
+        [WAIST, big[1]],
+      ],
+      BACK = [
+        [0.83, 0.163],
+        [0.9, 0.163],
+        [0.97, 0.142],
+        [WAIST, big[2]],
+      ],
       hem = g => 0.832 + 0.042 * Math.abs(Math.sin(g)) ** 4,
       spot = (v, y, o = 0) => {
         const g = v.g_,
@@ -283,7 +343,10 @@ function body(man) {
       L,
       v => {
         const [x, y, z] = v.p;
-        if (L === H) return (top(v) === 3 && y > 1.46) || (z > 0.05 && Math.abs(x) < 0.05) ? -1 : Math.min(neckOval(x, z, 0.004), 1.466 - y, y - 1.2) * (y > 1.3 && y < 1.5 && Math.abs(x) < 0.2 ? 1 : 0) - 1e-5;
+        if (L === H)
+          return (top(v) === 3 && y > 1.46) || (z > 0.05 && Math.abs(x) < 0.05)
+            ? -1
+            : Math.min(neckOval(x, z, 0.004), 1.466 - y, y - 1.2) * (y > 1.3 && y < 1.5 && Math.abs(x) < 0.2 ? 1 : 0) - 1e-5;
         return z < 0.02 || y < 1.3 ? -1 : (y > 1.386 ? 0.03 : 0.42 * (y - 1.366)) - Math.abs(x);
       },
       () => (L === H ? SHIRT : [146, 100, 75]),
@@ -337,7 +400,12 @@ function body(man) {
             y = 1.296 - r * 0.1 - 0.012 * (1 - Math.abs(u)) * r,
             s = chest(x, y),
             edge = Math.abs(u) === 1 || r === 1;
-          return { p: add(s.p, s.n[2] < 0 ? [0, 0, 1] : s.n, edge ? 0 : r === 0 ? 0.006 : 0.0045), c: Math.abs(u) > 0.9 || r > 0.9 || r === 0.15 ? SEAM : SHIRT, g: 0, w: s.w };
+          return {
+            p: add(s.p, s.n[2] < 0 ? [0, 0, 1] : s.n, edge ? 0 : r === 0 ? 0.006 : 0.0045),
+            c: Math.abs(u) > 0.9 || r > 0.9 || r === 0.15 ? SEAM : SHIRT,
+            g: 0,
+            w: s.w,
+          };
         }),
       );
     parts.push(turned(sheet(rows)));
@@ -400,7 +468,20 @@ function body(man) {
       ].map(([u, k, c]) =>
         Array.from({ length: 20 }, (_, i) => {
           const g = (i / 20) * TAU;
-          return { p: add(add(add(J[a], n, last + u), mid), add(e.map(q => q * Math.cos(g)), f, Math.sin(g)), r * k), c, g: 0, w: { [a]: 0.9, [a + 1]: 0.1 } };
+          return {
+            p: add(
+              add(add(J[a], n, last + u), mid),
+              add(
+                e.map(q => q * Math.cos(g)),
+                f,
+                Math.sin(g),
+              ),
+              r * k,
+            ),
+            c,
+            g: 0,
+            w: { [a]: 0.9, [a + 1]: 0.1 },
+          };
         }),
       );
     const o = sheet(rows, 1);
@@ -421,11 +502,13 @@ function body(man) {
       }
     const rim = new Set();
     for (const [e, n] of E) if (n === 1) e.split('|').forEach(a => rim.add(a));
-    P.v.map((v, i) => [v, k(i)]).forEach(([v, a]) => {
-      const f = v.p[2] - J[12][2];
-      if (rim.has(a) && v.p[1] < 0.2) v.p[1] = 0.048 + 0.16 * Math.max(f - 0.01, 0);
-      else if (v.p[1] < 0.2) v.p[1] = Math.max(v.p[1], 0.075 + 0.16 * Math.max(f - 0.01, 0));
-    });
+    P.v
+      .map((v, i) => [v, k(i)])
+      .forEach(([v, a]) => {
+        const f = v.p[2] - J[12][2];
+        if (rim.has(a) && v.p[1] < 0.2) v.p[1] = 0.048 + 0.16 * Math.max(f - 0.01, 0);
+        else if (v.p[1] < 0.2) v.p[1] = Math.max(v.p[1], 0.075 + 0.16 * Math.max(f - 0.01, 0));
+      });
   }
   parts.push(P, H);
   // the pressed line: a narrow ridge down the front of each leg
@@ -445,7 +528,9 @@ function body(man) {
     }
   }
   parts.push(...headHair(H));
-  const shoes = [12, 15].map(b => shoe(J[b], b, { z0: -0.082, z1: 0.212, wide: 0.05, high: 0.084, sole: 0.02, col: LEATHER, base: SOLE, sock: [30, 26, 25], up: [0.044, 0.05, 0.12] }));
+  const shoes = [12, 15].map(b =>
+    shoe(J[b], b, { z0: -0.082, z1: 0.212, wide: 0.05, high: 0.084, sole: 0.02, col: LEATHER, base: SOLE, sock: [30, 26, 25], up: [0.044, 0.05, 0.12] }),
+  );
   for (const s of shoes) for (const v of s.v) if (v.c === LEATHER && v.p[1] < 0.03) v.c = mix(LEATHER, SOLE, 0.45).map(Math.round);
   for (const p of parts) smooth(p);
   return { M: join(...parts, ...shoes.map(smooth)), J, hands, shoes };
@@ -575,7 +660,12 @@ export function uncle(cr) {
       ]) {
         const p = foot[i][h + 2];
         P.turn([h + 2], Y(0.24 * S));
-        P.stand(h, [p[0] + Jm[h + 2][0] * 0.05, p[1], along(foot, i, a0, h) * 0.96], add(sub(foot[i][h + 1], foot[i][h]), [0.05 * S, 0, 0.1]), shoes[h === 10 ? 0 : 1]);
+        P.stand(
+          h,
+          [p[0] + Jm[h + 2][0] * 0.05, p[1], along(foot, i, a0, h) * 0.96],
+          add(sub(foot[i][h + 1], foot[i][h]), [0.05 * S, 0, 0.1]),
+          shoes[h === 10 ? 0 : 1],
+        );
       }
       return P.frame();
     }),
@@ -607,7 +697,10 @@ export function uncle(cr) {
       }
       return P;
     };
-  clip('stand', Array.from({ length: 16 }, (_, i) => still(i, 16).frame()));
+  clip(
+    'stand',
+    Array.from({ length: 16 }, (_, i) => still(i, 16).frame()),
+  );
   {
     const P = still(0, 16, false);
     P.R[7] = mul(mul(Z(0.12), X(-2.5)), base.R[7]);
@@ -615,8 +708,14 @@ export function uncle(cr) {
     P.R[9] = [...P.R[8]];
     clip('bell', [P.frame()]);
   }
-  clip('up', rise(() => still(0, 16, false), shoes).map(P => P.frame()));
-  clip('doh', milking(() => still(0, 16, false), shoes).map(P => P.frame()));
+  clip(
+    'up',
+    rise(() => still(0, 16, false), shoes).map(P => P.frame()),
+  );
+  clip(
+    'doh',
+    milking(() => still(0, 16, false), shoes).map(P => P.frame()),
+  );
   clip('ride', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.0, elbow: 0.08, back: -0.03 })]);
   clip('bullet', [seat(J, frameOf(man, 'ride'), Jm, { lean: 0.1, elbow: 0.08, back: -0.07 })]);
   clip('drive', [seat(J, frameOf(dada, 'drive'), Jd, { lean: 0.05, elbow: 0.08, back: -0.03 })]);

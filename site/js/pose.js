@@ -114,7 +114,12 @@ export function morePoses(crowd) {
         const f = frame('stand', i % m.clips.stand),
           w = Math.sin((i / 10) * 2 * Math.PI),
           u = Math.cos((i / 10) * 2 * Math.PI);
-        for (const [L, k] of m.name === 'woman' ? [] : [[LEG, 10], [RLEG, 13]]) {
+        for (const [L, k] of m.name === 'woman'
+          ? []
+          : [
+              [LEG, 10],
+              [RLEG, 13],
+            ]) {
           bend(f, L, joint(m, f, 0, k), 'x', -0.16);
           bend(f, [k + 1, k + 2], joint(m, f, k, k + 1), 'x', 0.3);
         }
@@ -136,7 +141,10 @@ export function morePoses(crowd) {
           w = Math.sin((i / 10) * 2 * Math.PI);
         bend(f, TOP, joint(m, f, 0, 1), 'x', 0.3 - 0.1 * w);
         bend(f, TOP.slice(1), joint(m, f, 1, 2), 'x', 0.3 - 0.06 * w);
-        for (const [A, c, l, e] of [[LARM, 4, 5, 1], [ARM, 7, 8, -1]]) {
+        for (const [A, c, l, e] of [
+          [LARM, 4, 5, 1],
+          [ARM, 7, 8, -1],
+        ]) {
           bend(f, A, joint(m, f, 2, c), 'x', -0.95 - 0.2 * w);
           bend(f, A, joint(m, f, 2, c), 'y', -0.3 * e);
           bend(f, [l, l + 1], joint(m, f, c, l), 'x', -0.55);
@@ -150,7 +158,10 @@ export function morePoses(crowd) {
       Array.from({ length: 12 }, (_, i) => {
         const f = frame('stand', i % m.clips.stand),
           w = Math.sin((i / 12) * 2 * Math.PI);
-        for (const [A, c, l, e, a] of [[LARM, 4, 5, 1, w], [ARM, 7, 8, -1, -w]]) {
+        for (const [A, c, l, e, a] of [
+          [LARM, 4, 5, 1, w],
+          [ARM, 7, 8, -1, -w],
+        ]) {
           bend(f, A, joint(m, f, 2, c), 'x', -0.85 - 0.35 * a);
           bend(f, A, joint(m, f, 2, c), 'y', -0.2 * e);
           bend(f, [l, l + 1], joint(m, f, c, l), 'x', -0.8 + 0.3 * a);
@@ -189,7 +200,57 @@ export function morePoses(crowd) {
     }
     const Q = new Int16Array(q.length + add.length * 192);
     Q.set(q);
-    add.forEach((f, i) => Q.set(f.map(v => Math.max(-32767, Math.min(32767, Math.round(v * S)))), q.length + i * 192));
+    add.forEach((f, i) =>
+      Q.set(
+        f.map(v => Math.max(-32767, Math.min(32767, Math.round(v * S)))),
+        q.length + i * 192,
+      ),
+    );
     m.q = Q;
   }
+}
+
+// a woman who sits, as a shape of its own: bones cannot fold a long skirt, so the seated pose is worked out once, corner by corner
+export function sitting(m) {
+  let f = 0;
+  for (const [c, l] of Object.entries(m.clips)) {
+    if (c === 'pillion') break;
+    f += l;
+  }
+  const T = m.q.subarray(f * 192, (f + 1) * 192),
+    one = new Int16Array(192),
+    shape = g => {
+      const p = b64(g.p, Int16Array),
+        n = b64(g.n, Int8Array),
+        k = b64(g.k, Uint8Array),
+        w = b64(g.w, Uint8Array),
+        P = new Int16Array(p.length),
+        N = new Int8Array(n.length),
+        W = new Uint8Array(w.length);
+      for (let i = 0; i < p.length; i += 3) {
+        const a = [0, 0, 0],
+          b = [0, 0, 0];
+        for (let j = 0; j < 3; j++) {
+          const v = w[i + j] / 255 / S,
+            o = k[i + j] * 12;
+          for (let r = 0; r < 3; r++) {
+            const e = o + r * 4;
+            a[r] += v * ((T[e] * p[i] + T[e + 1] * p[i + 1] + T[e + 2] * p[i + 2]) * g.s + T[e + 3]);
+            b[r] += v * (T[e] * n[i] + T[e + 1] * n[i + 1] + T[e + 2] * n[i + 2]);
+          }
+        }
+        // the arms stay as they are, the rest folds at the hips
+        if (![0, 1, 2].some(j => k[i + j] > 3 && k[i + j] < 10 && w[i + j] > 90)) seatSkirt(a, b);
+        else a[1] -= 0.25;
+        const l = Math.hypot(...b) || 1;
+        for (let r = 0; r < 3; r++) {
+          P[i + r] = Math.round(a[r] / g.s);
+          N[i + r] = Math.round((b[r] / l) * 127);
+        }
+        W[i] = 255;
+      }
+      return { ...g, p: P, n: N, k: new Uint8Array(k.length), w: W };
+    };
+  for (let b = 0; b < 16; b++) one[b * 12] = one[b * 12 + 5] = one[b * 12 + 10] = S;
+  return { ...shape(m), name: 'sitter', lo: shape(m.lo), m: one, q: null, clips: { sit: 1 } };
 }
