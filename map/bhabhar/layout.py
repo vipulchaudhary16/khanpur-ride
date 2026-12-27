@@ -67,6 +67,10 @@ def seen_roads(reach):
     for q in KNOWN[:]:
         d, _, r = min((LineString(r['p']).distance(Point(q['x'], q['y'])), i, r) for i, r in enumerate(R))
         if d < reach:
+            if q.get('gone'):
+                R[:] = [a for a in R if a is not r]
+                KNOWN.remove(q)
+                continue
             r['seen'] = {k: q[k] for k in ('k', 'w', 'kerb') if k in q}
             if 'to' in q:  # cut in two there; what lies beyond is another road
                 g = LineString(r['p'])
@@ -366,6 +370,7 @@ mark(
 mark('sub', 'subst', -512, -1068, 'Power substation', 'વીજ સબસ્ટેશન', w=52, d=40, face=['nhs'], clear_=0)
 mark('pump', 'pump', 1372, 611, 'Petrol pump', 'પેટ્રોલ પંપ', w=26, d=20, sg='pump', face=['nhe'], clear_=3, front=5)
 mark('apmc', 'toran2', 742, 350, 'Market yard (APMC)', 'માર્કેટ યાર્ડ', w=12, d=2.2, sg='apmc', face=['nh'], clear_=0.5)
+mark('latigate', 'stonegate', -82.2, 170, w=8.6, d=1.6, r=angle(0, 1), sg='latigate', clear_=0.5)  # seen in Street View, its board is made up
 mark('bus', 'busst', 836, 465.5, 'Bus stand', 'બસ સ્ટેન્ડ', w=30, d=12, sg='bus', face=['nh'], clear_=2, front=17)
 mark('vishram', 'vishram', -797.5, 236, w=8.8, d=4.4, r=angle(-1, 0), clear_=0.5)  # waiting shelter, seen in Street View
 mark('cow', 'cowcirc', *CIRCLE, 'Cow circle', 'ગાય સર્કલ', w=5.6, d=5.6, r=0.0, clear_=12)
@@ -381,20 +386,26 @@ B = [b for b in B if b.keep or side.intersection(b.poly()).area < 0.12 * b.area]
 YARDS.append([[1722, -588], [1738, -548], [1764, -535], [1800, -508], [1836, -504], [1786, -672], [1768, -668], [1762, -622]])
 # names people use for parts of the bazaar, from the addresses in the open place data
 place('tirupati', 'Tirupati Market', 'તિરુપતિ માર્કેટ', -133, 56)
+# seen in Street View: one market in three blocks round an earth square; the middle one points at the bazaar road. How deep they go is a GUESS
+mark('tmkt1', 'mktblk', -149.5, 55, w=9.5, d=23, r=angle(1, 0), f=2, clear_=0.5, cut=[2.8, 2.8], sh='flr')
+mark('tmkt2', 'mktblk', -150, 85.5, w=22, d=24, r=angle(0, -1), f=2, clear_=0.3, cut=[3.4, 0], sh='fr')
+mark('tmkt3', 'mktblk', -146.2, 23.8, w=25, d=22.4, r=angle(0, 1), f=2, clear_=0.3, cut=[0, 6], sh='fl')
+mark('mast3', 'mast2', -163.5, 33, w=3.4, d=3.4, r=0.2, clear_=0.3)
 place('soni', 'Soni bazaar', 'સોની બજાર', 50, -205)
 place('lati', 'Lati bazaar', 'લાટી બજાર', -91, 163)
 place('azad', 'Azad Chowk', 'આઝાદ ચોક', 39, -1)
 # Sanva. Real spots: gram panchayat, high school, pond. The rest of the village's landmarks are still to come from its people.
-mark('panch', 'panchayat', -6478, -852, 'Sanva gram panchayat', 'સનવા ગ્રામ પંચાયત', w=12.4, d=11, apart=1)  # its board stands beside it, off the road
+mark('panch', 'panch2', -6460, -865.5, 'Sanva gram panchayat', 'સનવા ગ્રામ પંચાયત', w=12.4, d=11, f=2, r=angle(-1, 0.05))  # seen in Street View
 mark('vidya', 'sch', -6572, -1640, 'Sarvoday Vidyalay, Sanva', 'સર્વોદય વિદ્યાલય, સનવા', sg='vidya', f=1)
 mark('vidya2', 'sch', -6602, -1609, f=1)
-# GUESS: a small shrine by the pond and a bus shelter at the turn-off, as most villages here have
+# GUESS: a small shrine by the pond
 mark('deri', 'dehri', -6398, -748, w=9.4, d=9.0, r=angle(-1, 0.1))
-mark('turn', 'shelter', -6318, -1489, 'Sanva turn-off', 'સનવા પાટિયું', w=9.5, d=4.6, face=['morwada'], sg='patiyu')
-# GUESS: what every village here has and no open map shows. The ground they stand on is really open, beside the main road.
-mark('vmandir', 'mandir', -6457, -1066.5, 'Temple', 'મંદિર', w=7.2, d=9, r=angle(-0.55, -0.83), c=1)
-mark('chab', 'chabutaro', -6449.5, -1086, w=3.2, d=3.2, r=0.4)
-mark('havado', 'havado', -6452, -1104.5, w=6.4, d=2.4, r=angle(-0.86, -0.5))
+place('turn', 'Sanva turn-off', 'સનવા પાટિયું', -6331, -1512)
+# seen in Street View: the Mahadev temple by the pond, the round water tank and the phone mast
+mark('vmandir', 'mahadev', -6466, -804.4, 'Mahadev temple', 'મહાદેવ મંદિર', w=10.6, d=14.4, r=angle(-0.45, -0.9))
+mark('tanki', 'tanki', -6525, -801, w=3.6, d=3.6, r=0.0)
+mark('mast', 'mast2', -6464.5, -877, w=3.4, d=3.4, r=0.3, clear_=0.8)
+# GUESS: the milk co-operative; Street View shows no board of it
 mark('dudh', 'mandali', -6445.2, -1177.3, 'Milk co-operative', 'દૂધ મંડળી', w=9.6, d=6.2, face=['r20'], sg='mandali', front=7)
 print('landmarks', len(LM))
 
@@ -573,7 +584,16 @@ def compound(id, x0, y0, x1, y1, r, gate, h=1.6, c=(214, 196, 170), k=None):
 
 
 compound('vidya', -6640, -1668, -6540, -1572, 0.05, (1, 60, 5))
-compound('panch', -6494, -874, -6464, -842, 0.09, None, h=1.1)
+# the painted wall between the road and the pond of Sanva: yellow, with blue edges
+for p, q, sg in (
+    ((-6511, -763), (-6505.5, -771.5), 'bhint2'),
+    ((-6505.5, -771.5), (-6500, -780), 'bhint1'),
+    ((-6500, -780), (-6494, -788), 'bhint2'),
+    ((-6494, -788), (-6487, -795.5), 'bhint1'),
+    ((-6487, -795.5), (-6480, -803), 'bhint2'),
+    ((-6480, -803), (-6476.5, -809.5), 'bhint1'),
+):
+    WALLS.append(dict(p=[list(p), list(q)], h=1.55, c=[246, 200, 40], sg=sg))
 compound('model', -180, -1392, 0, -1290, 0.0, (3, 40, 6))
 compound('sub', -545, -1096, -480, -1040, 0.05, None, h=2.2, c=(190, 186, 178))
 compound('chc', -770, 70, -690, 135, 0.1, (3, 30, 6))
@@ -611,12 +631,14 @@ size = np.clip(hh / kind_h[sp] * (0.92 + 0.18 * w), 0.36, 1.26)
 TREES = np.c_[t[:, :2], sp, size]
 
 # ground that has been seen: nothing else is guessed there, but it has trees and bushes of its own, as many as seen.py says
-spot = STRtree([Point(q['x'], q['y']).buffer(3.4) for q in STANDS] + [p.buffer(1.6) for p in AP] + [g.buffer(r['w'] / 2 + 2.4) for g, r in zip(ALLG, R)])
+spots = {}  # where nothing may grow, by the distance to the roads
+for e in {g.get('edge', 2.4) for g in LAND}:
+    spots[e] = STRtree([Point(q['x'], q['y']).buffer(3.4) for q in STANDS] + [p.buffer(1.6) for p in AP] + [g.buffer(r['w'] / 2 + e) for g, r in zip(ALLG, R)])
 
 
 def grow(g, ring, many, apart, k):
     """so many places on 100 square metres, not nearer to each other than apart"""
-    rng, o = dice(*ring.centroid.coords[0], k), []
+    rng, o, spot = dice(*ring.centroid.coords[0], k), [], spots[g.get('edge', 2.4) if many == 'bushes' else 2.4]
     x0, y0, x1, y1 = ring.bounds
     for _ in range(round(ring.area * g.get(many, 0) / 100) * 4):
         p = x0 + (x1 - x0) * rng.random(), y0 + (y1 - y0) * rng.random()
@@ -673,31 +695,9 @@ for v in ('sanva', 'vaghpura', 'abala'):
 P = Y.share([i for i in HOME if B[i].zone == 'farm'], margin((6, 2, 3, 3), (12, 7, 8, 8)))
 Y.fence(P, hedge([('thorn', 0.40, 0.30), ('mud', 0.13, 0.05), ('brick', 0.03, 0.05), ('block', 0.06, 0.16), ('plaster', 0.0, 0.08)]))
 Y.furnish(P)
-# Sanva's square, set by hand: the big tree with its platform, benches, a hand pump by the trough, two sellers, a game
-CHOWK = unary_union(
-    [Polygon([(-6476, -1083), (-6463, -1060), (-6452, -1050), (-6438, -1066), (-6440, -1092), (-6462, -1098)]), Point(-6452, -1104.5).buffer(10)]
-)
-big_ = min((p for p in TREES if p[3] > 0.7), key=lambda p: math.hypot(p[0] + 6466, p[1] + 1084))
-print('tree of the square', [round(float(v), 1) for v in big_[:2]])
-bx, by_ = float(big_[0]), float(big_[1])
-for t, x, y, a, q in [
-    ('otlo', bx, by_, 0.6, 1),
-    ('bench', bx + 4.6, by_ - 3.4, 0.9, 3),
-    ('bench', -6446.5, -1079, -1.4, 5),
-    ('laari', -6471.5, -1092.5, -0.75, 6),
-    ('umbrella', -6467.6, -1097.4, -0.75, 9),
-    ('pump', -6445.2, -1106.5, 0.4, 2),
-    ('cattle', -6454.5, -1110.5, 0.5, 2),
-    ('goats', -6443.5, -1097.5, 1.0, 1),
-    ('vehicle', -6474.5, -1086.5, 0.9, 7),
-    ('vehicle', -6461.5, -1100.5, 2.3, 40),
-    ('khatlo', bx - 3.9, by_ + 2.2, 1.1, 2),
-    ('litter', -6448, -1094, 0, 60),
-]:
-    Y.add(t, x, y, a, q)
-Y.shade([(p[0], p[1], p[2], p[3]) for p in TREES if math.hypot(p[0] - bx, p[1] - by_) > 9], [ZONE['sanva'], ZONE['vaghpura'], ZONE['abala'], TOWN])
+Y.shade([(p[0], p[1], p[2], p[3]) for p in TREES], [ZONE['sanva'], ZONE['vaghpura'], ZONE['abala'], TOWN])
 for v in ('sanva', 'vaghpura', 'abala'):
-    free = Y.open(ZONE[v].buffer(8), 1.3, 1.1, 2.2).difference(CHOWK)
+    free = Y.open(ZONE[v].buffer(8), 1.3, 1.1, 2.2)
     if v == 'sanva':
         free = Y.games(free, 1)
     Y.scatter(
@@ -1242,7 +1242,7 @@ V = dict(
     },
 )
 for b in LM:
-    if b['t'] in ('cowcirc', 'toran2'):
+    if b['t'] in ('cowcirc', 'toran2', 'stonegate'):
         continue
     q = Box(b['x'], b['y'], b['w'], b['d'], b['r'], 4).poly()
     for j in ALLT.query(q.buffer(8)):

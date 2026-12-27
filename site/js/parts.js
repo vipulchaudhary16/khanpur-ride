@@ -878,6 +878,7 @@ export const STONE = [
   { a: [250, 240, 220], b: [206, 74, 48], c: [252, 226, 188] }, // cream and red
   { a: [252, 246, 236], b: [226, 120, 40], c: [250, 222, 160] }, // white and saffron
   { a: [248, 238, 228], b: [222, 160, 132], c: [250, 224, 206] }, // white with pink stone
+  { a: [232, 194, 152], b: [204, 160, 118], c: [242, 212, 176] }, // tan sandstone
 ];
 // leaves of a shrub or a climber, loose triangles in a ball R wide and h high round x, y, z (y: the middle)
 export const leaves = (m, r, { x = 0, y = 0, z = 0, R = 1, h = 1, n = 100, big = 0.3, tones }) => {

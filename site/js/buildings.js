@@ -532,6 +532,7 @@ T.mandir = (m, b, r, S, F) => {
     { a, b: e, c } = STONE[b.c || 0],
     p = 0.85,
     st = 1.1 * k;
+  const nandi = b.c === 3 || b.nandi; // of Shiva, with his bull before it
   const slim = !b.c, // the temple in the square: a straight stone tower and a dark red railing, from the photo
     RR = slim ? [146, 40, 46] : [176, 44, 38];
   m.box(-w, w, 0, p, -d, d, L.plaster, slim ? [132, 96, 82] : [168, 96, 76], { ao0: 0.62, lt: L.floor, tt: [240, 234, 224] });
@@ -568,7 +569,7 @@ T.mandir = (m, b, r, S, F) => {
     });
   };
   const o = 0.12;
-  if (b.c !== 3) {
+  if (!nandi) {
     rail(-w + o, d - o, -st, d - o);
     rail(st, d - o, w - o, d - o);
     rail(w - o, d - o, w - o, -d + o);
@@ -702,7 +703,7 @@ T.mandir = (m, b, r, S, F) => {
     for (const z of [zf - 0.12, zm + 0.3]) stop(m, g * (q - 0.12) - 0.17, g * (q - 0.12) + 0.17, z - 0.17, z + 0.17, { thin: 1 });
   }
   stop(m, -w, w, -d, -d + 0.18, { thin: 1 });
-  if (b.c === 3) stop(m, -0.42, 0.42, d - 1.95, d - 0.55, { thin: 1 });
+  if (nandi) stop(m, -0.42, 0.42, d - 1.95, d - 0.55, { thin: 1 });
   bell(m, 0, top, zf - 0.55, p + 0.3 + 1.98, 0.8 + 0.25 * k);
 };
 T.dehri = (m, b, r, S) => {

@@ -4,6 +4,7 @@
 import { L, WHITE, pick, dim } from '../js/mesher.js';
 import {
   IRON,
+  shutter,
   CEM,
   windowAt,
   doorAt,
@@ -515,6 +516,315 @@ T.toran2 = (m, b, r, S) => {
 };
 SOLID.toran2 = (b, solid) => {
   for (const s of [-1, 1]) solid(1.7, 1.7, s * (b.w / 2 - 0.75), 0);
+};
+
+// carved sandstone: two round-cut pillars in steps, a beam with a dark plaque, on top two small gables and an open scalloped arch
+T.stonegate = (m, b, r, S) => {
+  const w = b.w / 2,
+    A = [214, 160, 138],
+    B = [192, 136, 116],
+    C = [226, 176, 152],
+    h = 6.4;
+  for (const s of [-1, 1]) {
+    const x = s * (w - 0.6),
+      ring = (y, t, k, c = B) => m.box(x - k, x + k, y, y + t, -k, k, L.plaster, c, { ao0: 0.75 });
+    ring(0, 0.5, 0.75);
+    ring(0.5, 0.9, 0.62, A);
+    ring(1.4, 0.14, 0.7);
+    ring(1.54, 0.5, 0.52, C);
+    ring(2.04, 0.12, 0.62);
+    m.lathe(
+      [
+        [0.46, 2.16],
+        [0.4, 2.4],
+        [0.42, 3.5],
+        [0.5, 3.66],
+        [0.5, 3.74],
+      ],
+      x,
+      0,
+      8,
+      L.plaster,
+      A,
+    );
+    ring(3.74, 0.16, 0.68);
+    ring(3.9, 0.3, 0.5, C);
+    m.lathe(
+      [
+        [0.44, 4.2],
+        [0.38, 4.4],
+        [0.38, 5.1],
+        [0.5, 5.3],
+      ],
+      x,
+      0,
+      8,
+      L.plaster,
+      A,
+    );
+    ring(5.3, 0.14, 0.62);
+    ring(5.44, 0.3, 0.74, C);
+    ring(5.74, 0.3, 0.9);
+    ring(6.04, 0.36, 1.05, A);
+    // the step from the pillar out under the beam
+    m.box(s > 0 ? x - 1.5 : x + 0.7, s > 0 ? x - 0.7 : x + 1.5, h - 0.4, h, -0.4, 0.4, L.plaster, C);
+    // little pavilion at the end of the beam
+    m.box(x - 0.5, x + 0.5, h + 0.75, h + 1.75, -0.4, 0.4, L.plaster, B);
+    m.box(x - 0.8, x + 0.8, h + 1.75, h + 1.9, -0.75, 0.75, L.plaster, C);
+    // stepped gable
+    for (const [k, y] of [
+      [0.75, 0],
+      [0.55, 0.22],
+      [0.34, 0.44],
+      [0.14, 0.66],
+    ])
+      m.box(s * w * 0.55 - k, s * w * 0.55 + k, h + 2.1 + y, h + 2.32 + y, -0.3, 0.3, L.plaster, y ? A : B);
+  }
+  m.box(-w - 0.35, w + 0.35, h, h + 0.22, -0.8, 0.8, L.plaster, B);
+  m.box(-w, w, h + 0.22, h + 0.75, -0.55, 0.55, L.plaster, A);
+  m.box(-w + 0.2, w - 0.2, h + 0.75, h + 1.9, -0.4, 0.4, L.plaster, A);
+  m.box(-w - 0.1, w + 0.1, h + 1.9, h + 2.1, -0.7, 0.7, L.plaster, C);
+  // the open arch on top, scalloped
+  const n = 9,
+    R = 1.05;
+  for (let i = 0; i < n; i++) {
+    const a = (i / (n - 1)) * Math.PI,
+      x = -Math.cos(a) * R,
+      y = h + 2.25 + Math.sin(a) * 1.15,
+      k = i % 2 ? 0.2 : 0.27;
+    m.box(x - k, x + k, y - k, y + k, -0.18, 0.18, L.plaster, i % 2 ? C : A);
+  }
+  kalash(m, 0, 0, h + 3.65, 0.45);
+  const W = Math.min(b.w - 3, 4.6);
+  for (const g of [0, Math.PI]) m.sub(0, 0, 0, g, () => S(b.sg, 0, h + 1.33, 0.42, W, W * 0.2, m));
+};
+// the gram panchayat of Sanva: two floors of faded pink plaster, an outside stair with a solid parapet, a low painted wall and a big
+// grey board with the works of the village before it
+T.panch2 = (m, b, r, S) => {
+  const w = b.w / 2,
+    d = b.d / 2,
+    P = [250, 204, 188],
+    E = [234, 172, 152],
+    h = 3.25,
+    X0 = -w + 1.2,
+    zf = d - 4.2; // front of the house
+  const q = [hole(2.6, 0.3, 1.1, 2.1), hole(4.6, 1.2, 1.2, 1.2), hole(-3.6, h + 0.25, 1, 2.1), hole(3.6, h + 1.0, 1.4, 1.5)];
+  m.wall(X0, w, 0, h * 2, zf, L.plaster, P, q, { shade: 0.86, eave: 0.2 });
+  q.forEach((o, i) =>
+    (i % 2 ? windowAt : doorAt)(m, (o.x0 + o.x1) / 2, o.y0, o.x1 - o.x0, o.y1 - o.y0, zf, r, {
+      wall: P,
+      col: i === 3 ? [214, 140, 40] : [112, 62, 44],
+      shade: false,
+    }),
+  );
+  for (const o of [q[2], q[3]]) m.box(o.x0 - 0.3, o.x1 + 0.3, o.y1 + 0.12, o.y1 + 0.24, zf, zf + 0.65, L.plaster, E);
+  const hz = (zf + d) / 2;
+  m.sub(w, 0, (zf - d) / 2, Math.PI / 2, () => m.wall(-hz, hz, 0, h * 2, 0, L.plaster, P));
+  m.sub(X0, 0, (zf - d) / 2, -Math.PI / 2, () => m.wall(-hz, hz, 0, h * 2, 0, L.plaster, P));
+  m.sub(0, 0, -d, Math.PI, () => m.wall(-w, -X0, 0, h * 2, 0, L.plaster, P));
+  m.box(X0 - 0.06, w + 0.06, h - 0.1, h + 0.06, zf, zf + 0.08, L.plaster, E);
+  m.box(X0, w, h * 2, h * 2 + 0.12, -d, zf, L.concrete, CEM);
+  parapet(m, X0, w, -d, zf, h * 2 + 0.12, 0.55, P, E, r);
+  // the stair climbs along the front, from the middle to the landing on the left
+  const n = 14,
+    x1 = 1.4,
+    x0 = -2.9,
+    z0 = zf + 0.05,
+    z1 = zf + 1.25;
+  for (let i = 0; i < n; i++) {
+    const a = x1 - ((x1 - x0) * (i + 1)) / n,
+      y = ((i + 1) * (h + 0.2)) / n;
+    m.box(a, a + (x1 - x0) / n, 0, y, z0, z1, L.concrete, [206, 178, 164], { skip: 'd' });
+    m.box(a, a + (x1 - x0) / n, 0, y + 0.85, z1, z1 + 0.14, L.plaster, P, { skip: 'd', ao0: 0.7 });
+  }
+  m.box(X0, x0, h, h + 0.2, z0, z1, L.concrete, CEM);
+  m.box(X0, x0, h - 0.05, h + 1.1, z1, z1 + 0.14, L.plaster, P);
+  m.box(X0 - 0.14, X0, h - 0.05, h + 1.1, z0, z1 + 0.14, L.plaster, P);
+  m.box(X0 - 0.14, X0 + 0.2, 0, h, z1 - 0.1, z1 + 0.14, L.plaster, E);
+  // low wall along the road, a painted line on it
+  const W = [238, 212, 184];
+  m.box(-w + 1.6, w, 0, 1.15, d - 0.2, d, L.plaster, W, { ao0: 0.6 });
+  m.box(-w + 1.55, w + 0.05, 1.15, 1.22, d - 0.25, d + 0.05, L.plaster, E);
+  m.box(w - 0.2, w, 0, 1.15, zf, d - 0.2, L.plaster, W, { ao0: 0.6 });
+  for (const x of [-3.2, -0.6]) S('sutra', x, 0.78, d + 0.02, 2.3, 0.25, m);
+  // the board on three posts
+  for (const x of [1.0, 3.6, 6.1]) m.pole([x, 0, d + 0.5], [x, 3.1, d + 0.5], 0.045, L.flat, [120, 116, 112], 5);
+  m.box(0.8, 6.3, 1.05, 3.1, d + 0.52, d + 0.57, L.flat, [70, 70, 74], { skip: 'f' });
+  S('yojna', 3.55, 2.07, d + 0.59, 5.5, 1.95, m);
+  // a tin kiosk on legs at the corner
+  m.box(-w - 0.4, -w + 1.4, 0.5, 2.0, d - 1.6, d - 0.1, L.tin, [150, 108, 88], { ao0: 0.8 });
+  m.box(-w - 0.6, -w + 1.6, 2.0, 2.08, d - 1.8, d + 0.2, L.tin, [168, 150, 136]);
+  for (const x of [-w - 0.3, -w + 1.3]) for (const z of [d - 1.5, d - 0.2]) m.box(x - 0.05, x + 0.05, 0, 0.5, z - 0.05, z + 0.05, L.flat, IRON);
+};
+// a temple of Shiva in tan sandstone; a tin roof on steel posts goes round it, so that people can walk in the shade
+T.mahadev = (m, b, r, S, F) => {
+  T.mandir(m, { ...b, w: 8.4, d: 12, c: 4, nandi: 1, sg: 'shiv' }, r, S, F);
+  const w = b.w / 2,
+    d = b.d / 2,
+    i = 2.1,
+    lo = 3.05,
+    hi = 3.6,
+    G = [176, 180, 182];
+  for (const s of [0, 1, 2, 3]) {
+    const [a, e] = s % 2 ? [d, w] : [w, d];
+    m.sub(0, 0, 0, (s * Math.PI) / 2, () => {
+      m.quad([-a, lo, e], [a, lo, e], [a - i, hi, e - i], [i - a, hi, e - i], L.tin, G);
+      m.quad([a, lo - 0.03, e], [-a, lo - 0.03, e], [i - a, hi - 0.03, e - i], [a - i, hi - 0.03, e - i], L.tin, [128, 130, 130], 0.6);
+      for (const x of [-a + 0.15, -1.3, 1.3, a - 0.15]) m.pole([x, 0, e - 0.15], [x, lo, e - 0.15], 0.045, L.flat, STEEL, 6);
+    });
+  }
+};
+SOLID.mahadev = (b, solid) => solid(8.4, 12, 0, 0, 1);
+// a round water tank of dark concrete on a brick ring, with a rail on top
+T.tanki = m => {
+  m.lathe(
+    [
+      [1.35, 0],
+      [1.35, 2.1],
+    ],
+    0,
+    0,
+    14,
+    L.brick,
+    [170, 120, 100],
+    { ao: y => 0.7 + y * 0.1 },
+  );
+  m.lathe(
+    [
+      [1.6, 2.1],
+      [1.75, 2.25],
+      [1.75, 5.3],
+      [1.85, 5.35],
+      [1.85, 5.5],
+      [0, 5.75],
+    ],
+    0,
+    0,
+    18,
+    L.concrete,
+    [104, 98, 94],
+  );
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * 2 * Math.PI,
+      b = ((i + 1) / 9) * 2 * Math.PI,
+      p = (a, y) => [Math.sin(a) * 1.65, y, Math.cos(a) * 1.65];
+    m.pole(p(a, 5.5), p(a, 6.3), 0.025, L.flat, IRON, 4);
+    m.pole(p(a, 6.28), p(b, 6.28), 0.025, L.flat, IRON, 4);
+  }
+};
+// a phone mast of steel lattice
+T.mast2 = m => {
+  const H = 32,
+    n = 13,
+    G = [176, 180, 184],
+    q = i => 1.3 - (0.9 * i) / n,
+    C = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ];
+  for (let j = 0; j < 4; j++) {
+    const [a, b] = C[j],
+      [c, e] = C[(j + 1) % 4];
+    m.pole([a * q(0), 0, b * q(0)], [a * q(n), H, b * q(n)], 0.07, L.flat, G, 4);
+    for (let i = 0; i < n; i++) {
+      const u = i % 2 ? [a, b, c, e] : [c, e, a, b];
+      m.pole([u[0] * q(i), (i * H) / n, u[1] * q(i)], [u[2] * q(i + 1), ((i + 1) * H) / n, u[3] * q(i + 1)], 0.035, L.flat, G, 3);
+    }
+  }
+  for (const [y, a] of [
+    [29, 0.3],
+    [29, 2.4],
+    [29, 4.5],
+    [25.5, 1.2],
+  ])
+    m.sub(0, 0, 0, a, () => m.box(-0.16, 0.16, y, y + 2, 0.7, 0.85, L.flat, [236, 236, 232]));
+  m.box(-1.5, 1.5, 0, 0.3, -1.5, 1.5, L.concrete, CEM);
+};
+// Tirupati Market: two rows of shutters one above the other, over them a cream wall that stands out, with small windows.
+// cut = how much is cut off the front corners [right, left]; sh = the sides with shops (f r l)
+T.mktblk = (m, b, r, S) => {
+  const w = b.w / 2,
+    d = b.d / 2,
+    [cr, cl] = b.cut,
+    P = [240, 222, 172],
+    E = [214, 192, 146],
+    h = 3.05,
+    y2 = h * 2,
+    top = 8.1,
+    o = 1.1;
+  const ring = [];
+  if (cl) ring.push([-w, d - cl, -w + cl, d, 'c']);
+  ring.push([-w + cl, d, w - cr, d, 'f']);
+  if (cr) ring.push([w - cr, d, w, d - cr, 'c']);
+  ring.push([w, d - cr, w, -d, 'r'], [w, -d, -w, -d, 'b'], [-w, -d, -w, d - cl, 'l']);
+  for (const [x0, z0, x1, z1, k] of ring) {
+    const n = Math.hypot(x1 - x0, z1 - z0) / 2;
+    m.sub((x0 + x1) / 2, 0, (z0 + z1) / 2, Math.atan2(z0 - z1, x1 - x0), () => {
+      if (k !== 'c' && !b.sh.includes(k)) return m.wall(-n, n, 0, top, 0, L.oldplaster, P);
+      const N = Math.max(1, Math.round((n * 2) / 3.3)),
+        q = (n * 2) / N,
+        z = -o;
+      for (let i = 0; i < N; i++) {
+        const a = -n + i * q + 0.22,
+          e = a + q - 0.44;
+        shutter(
+          m,
+          a,
+          e,
+          0.35,
+          h - 0.55,
+          z,
+          pick(r, [
+            [122, 104, 84],
+            [150, 132, 104],
+            [112, 116, 116],
+          ]),
+        );
+        shutter(m, a, e, h + 0.12, y2 - 0.45, z, [214, 168, 66]);
+        // the board of the shop, plain: what stands on the real ones is not ours to copy
+        const B = pick(r, [
+          [236, 238, 238],
+          [58, 112, 176],
+          [232, 196, 60],
+          [214, 226, 214],
+          [60, 74, 120],
+        ]);
+        m.box(a, e, h - 0.5, h + 0.02, 0.02, 0.08, L.flat, B, { skip: 'f' });
+      }
+      for (let i = 0; i <= N; i++) {
+        const x = Math.min(Math.max(-n + i * q, 0.2 - n), n - 0.2);
+        m.box(x - 0.2, x + 0.2, 0, y2, z - 0.1, z + 0.12, L.oldplaster, P, { ao0: 0.6 });
+      }
+      m.quad([-n, h - 0.55, z], [n, h - 0.55, z], [n, h, z], [-n, h, z], L.plaster, P, 0.6);
+      m.quad([-n, y2 - 0.45, z], [n, y2 - 0.45, z], [n, y2, z], [-n, y2, z], L.plaster, P, 0.6);
+      m.box(-n, n, 0, 0.35, z - 0.1, -0.1, L.concrete, [170, 160, 146], { ao0: 0.6 });
+      // the gallery with its rail, then the wall that stands out
+      m.box(-n, n, h - 0.08, h + 0.1, z - 0.1, 0, L.concrete, E);
+      m.box(-n, n, h + 0.95, h + 1.0, -0.06, -0.01, L.flat, [120, 84, 66]);
+      m.box(-n, n, h + 0.52, h + 0.56, -0.05, -0.02, L.flat, [120, 84, 66]);
+      for (let i = 0; i <= N * 2; i++) m.box((i * q) / 2 - n - 0.02, (i * q) / 2 - n + 0.02, h, h + 0.96, -0.05, -0.01, L.flat, [120, 84, 66]);
+      m.quad([-n, y2, z], [n, y2, z], [n, y2, 0], [-n, y2, 0], L.plaster, E, 0.5);
+      const W =
+        k === 'c'
+          ? []
+          : Array.from({ length: Math.max(1, Math.round((n * 2) / 4.2)) }, (_, i, a) =>
+              hole(-n + ((i + 0.5) * n * 2) / Math.round(Math.max(1, (n * 2) / 4.2)), y2 + 0.75, 1.1, 0.75),
+            );
+      m.wall(-n, n, y2, top, 0, L.oldplaster, P, W);
+      for (const u of W) windowAt(m, (u.x0 + u.x1) / 2, u.y0, 1.1, 0.75, 0, r, { wall: P, shade: false });
+      m.box(-n, n, y2 - 0.06, y2 + 0.2, 0, 0.06, L.plaster, E);
+      if (k === 'f' && n > 5) S('tmkt', 0, y2 + 0.46, 0.08, 4.4, 0.45, m);
+    });
+  }
+  // the roof: one quad, and one more where the corners are cut
+  const zc = d - Math.max(cr, cl);
+  m.quad([-w, top - 0.35, zc], [w, top - 0.35, zc], [w, top - 0.35, -d], [-w, top - 0.35, -d], L.concrete, CEM);
+  m.quad([-w + cl, top - 0.35, d], [w - cr, top - 0.35, d], [w, top - 0.35, zc], [-w, top - 0.35, zc], L.concrete, CEM);
+};
+SOLID.stonegate = (b, solid) => {
+  for (const s of [-1, 1]) solid(1.5, 1.5, s * (b.w / 2 - 0.6), 0);
 };
 
 /* ---------- bus stand ---------- */
@@ -1321,7 +1631,7 @@ export function roadside(data, roads, add) {
 
 /* ---------- from far away ---------- */
 // these can be seen from a long way off, so they are always there in full
-export const ALWAYS = ['esr', 'derasar', 'temple', 'mandir', 'cowcirc', 'toran2', 'pump', 'chabutaro'];
+export const ALWAYS = ['esr', 'derasar', 'temple', 'mandir', 'cowcirc', 'toran2', 'stonegate', 'pump', 'chabutaro', 'mahadev', 'mast2', 'tanki'];
 // the others are plain blocks then: height of one floor, height of what is on top, kind of front (see Shapes in town.js)
 export const FAR = {
   govt: [3.3, 1.45, 0],
@@ -1329,10 +1639,12 @@ export const FAR = {
   busst: [4.6, 0.8, 3],
   station: [4.6, 0.9, 3, [250, 226, 176]],
   panchayat: [4, 0.6, 0],
+  mktblk: [3.05, 1.99, 0, [240, 222, 172]],
+  panch2: [3.25, 0.7, 0, [232, 158, 136]],
   shelter: [3, 1, 4],
   vishram: [3.1, 0.4, 4],
   mandali: [3.8, 0.6, 2],
   dehri: [1.4, 0, 5],
   subst: [1, 0, 5],
 };
-export const OPEN = ['cowcirc', 'toran2']; // no buildings: left out of the map
+export const OPEN = ['cowcirc', 'toran2', 'stonegate']; // no buildings: left out of the map

@@ -18,7 +18,7 @@ export const STARTS = {
 };
 // places in the order they are met
 const TOWN = ['cow', 'jalaram', 'lati', 'tirupati', 'ramji', 'soni', 'derasar', 'nagar', 'azad', 'tank', 'post', 'bus', 'station'],
-  VILLAGE = ['turn', 'dudh', 'vmandir', 'panch', 'talav'];
+  VILLAGE = ['turn', 'dudh', 'panch', 'vmandir', 'talav'];
 // the nearer half first, then over to the other one
 export const tourFrom = x => (x < -3000 ? [...VILLAGE, ...TOWN] : [...TOWN, ...VILLAGE]);
 
@@ -35,8 +35,9 @@ export const STOP = {
   azad: { at: [93, -83], look: [128, -63] },
   ramji: { at: [11, -208] },
   jalaram: { look: [-181, 462] },
-  turn: { at: [-6329, -1500], look: [-6318, -1489] },
-  vmandir: { at: [-6478, -1094], look: [-6457, -1070] },
+  panch: { at: [-6470, -865], look: [-6460, -865] },
+  turn: { at: [-6331, -1500], look: [-6331, -1512] },
+  vmandir: { at: [-6470, -837], look: [-6466, -804], tilt: -0.1 },
   talav: { at: [-6499, -815], look: [-6458, -725] },
   library: { at: [-48, 571] },
   sarvodayb: { at: [-249, -23] },

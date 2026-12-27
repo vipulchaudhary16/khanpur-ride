@@ -212,6 +212,16 @@ office('vidya', 'સર્વોદય વિદ્યાલય – સનવા
 office('station', 'ભાભર   भाभर', 'BHABHAR', '#ffd400', '#111', '#111', 50, extra='border:5px solid #111;')
 office('pump', 'પેટ્રોલ પંપ', '', '#1e6e82', '#fff', '#fff', 58, 'Baloo', '')
 office('apmc', 'ખેતીવાડી ઉત્પન્ન બજાર સમિતિ', 'માર્કેટ યાર્ડ – ભાભર', '#b34e38', '#fff4d6', '#ffe27a', 36)
+s('bhint1', 620, 118, '#f8c81e', [('પાણી બચાવો, જીવન બચાવો', 50, '#b3261e', 'Baloo', '')], 'border:7px solid #1c4a8c;')
+s('bhint2', 620, 118, '#f8c81e', [('વૃક્ષો વાવો, ગામ શોભાવો', 50, '#1c4a8c', 'Baloo', '')], 'border:7px solid #1c4a8c;')
+s('sutra', 512, 56, '#c9d8ea', [('સ્વચ્છ ગામ  •  સ્વસ્થ ગામ', 32, '#1c4a8c', 'Hind', '')], 'border:4px solid #a5483a;')
+bars = '<rect width="620" height="220" fill="#45454a"/>'
+for b in range(11):
+    for a, n in ((24, 200), (260, 130), (420, 170)):
+        bars += f'<rect x="{a}" y="{78 + b * 12}" width="{n - (b * 53 + a) % 70}" height="4" fill="#c9c9c6"/>'
+s('yojna', 620, 220, svg(620, 220, bars), [('ગામ વિકાસની યોજનાઓ', 42, '#f2f2ee', 'Baloo', 'transform:translateY(-74px);')])
+s('tmkt', 620, 64, '#f3e6c0', [('તિરુપતિ માર્કેટ', 44, '#7a4a2a', 'Baloo', '')])
+office('latigate', 'લાટી બજાર', 'ભાભર', '#2b2320', '#f1d48a', '#f1d48a', 50, 'Rasa', 'border:4px solid #b98a72;')
 office('bus', 'ભાભર બસ સ્ટેશન', '', '#f6f2e4', '#c4161c', '#1c4a8c', 56, extra='border:5px solid #c4161c;')
 office('harigau', 'શ્રી હરિધામ ગૌશાળા', 'ગાય માતાની સેવા', '#fff3d6', '#b3261e', '#0b6b3a', 46, 'Mogra', 'border:5px solid #b3261e;')
 office('jalgau', 'શ્રી જલારામ ગૌશાળા', 'ગૌસેવા એ જ પ્રભુસેવા', '#ffe9b0', '#a3261b', '#1c4a8c', 46, 'Mogra', 'border:5px solid #a3261b;')
