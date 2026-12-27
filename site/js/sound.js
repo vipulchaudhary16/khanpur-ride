@@ -63,20 +63,9 @@ const CUT = {
     [0.5, 0.45],
     [1, 0.45],
   ],
-  sparrow: [
-    [0, 0.42],
-    [0.45, 0.42],
-    [0.9, 0.42],
-    [1.35, 0.42],
-    [1.8, 0.42],
-    [2.25, 0.42],
-    [2.7, 0.42],
-    [3.15, 0.42],
-  ],
 };
 // birds: how often in the bazaar, among yards and in the fields; loudness; how far off they sit
 const BIRDS = {
-  sparrow: { at: [5, 8, 2], vol: 0.3, far: [5, 26], gap: [0.25, 1.1], n: [2, 9] },
   crow: { at: [2.4, 2.4, 1.2], vol: 0.5, far: [16, 70], rate: [1.06, 1.2] },
   lapwing: { at: [0, 0.5, 2.6], vol: 0.45, far: [30, 90] },
 };
@@ -205,14 +194,12 @@ export class Sound {
     this.echo.gain.value = 0.3;
     this.rev.connect(this.echo);
     this.echo.connect(this.out);
-    this.scooter = this.loop(this.engine(25, [96, 210, 415, 800], [0.9, 0.7, 0.45, 0.25], 0.03, 0.5));
-    this.tractor = this.loop(this.engine(11, [52, 104, 190, 420], [1.0, 0.8, 0.5, 0.28], 0.05, 0.7));
+    this.scooter = this.loop(this.engine(25, [96, 210, 415, 800], [0.9, 0.7, 0.45, 0.25], 0.03, 0.05));
+    this.tractor = this.loop(this.engine(11, [52, 104, 190, 420], [1.0, 0.8, 0.5, 0.28], 0.05, 0.25));
     this.thumper();
     this.wind = this.hiss('lowpass', 420, 0.4);
     this.leaf = this.hiss('bandpass', 2600, 0.5); // wind in leaves and dry stalks
-    this.rush = this.hiss('bandpass', 900, 0.5);
-    this.tyre = this.hiss('lowpass', 260, 0.7);
-    this.grit = this.hiss('bandpass', 3400, 0.6); // sand and gravel under the wheels
+    this.water = this.hiss('bandpass', 700, 0.6); // the tube well
     this.hum();
     this.kit();
     this.slots = [];
@@ -450,7 +437,7 @@ export class Sound {
             0.85 * ring(t, f1 * 1.72, 0.027, 0.5) +
             0.7 * ring(t, f1 * 2.9, 0.018, 0.1) +
             0.42 * ring(t, f1 * 4.7, 0.011, 0.8) +
-            lp * (0.9 + hard * 1.5) * Math.exp(-t / (0.008 + hard * 0.012));
+            lp * (0.22 + hard * 0.9) * Math.exp(-t / (0.008 + hard * 0.012));
           return Math.tanh(v * (1.5 + hard)) * Math.min(1, t / 0.0012);
         });
     let lp = 0,
@@ -843,25 +830,202 @@ export class Sound {
       w.s && w.s.disconnect();
     };
   }
-  // a foot comes down: on sand, a hard floor or the iron stair of the tank. The boy's shoe is heavy, the girl's anklets chime
+  /* ---------- made in the browser: coins, water, fodder, milk in the pail, a fall in the sand ---------- */
+  voice(pan, vol, wet) {
+    const c = this.c,
+      g = c.createGain();
+    g.gain.value = 0;
+    let o = g;
+    if (c.createStereoPanner) {
+      const p = c.createStereoPanner();
+      p.pan.value = pan;
+      g.connect(p);
+      o = p;
+    }
+    const v = c.createGain();
+    v.gain.value = vol;
+    o.connect(v);
+    v.connect(this.out);
+    if (wet) v.connect(this.rev);
+    return g;
+  }
+  tone(t, dur, f, vol, pan, type = 'sine', wet = 1) {
+    const c = this.c,
+      o = c.createOscillator(),
+      g = this.voice(pan, vol, wet);
+    o.type = type;
+    f.forEach(([k, v], i) => (i ? o.frequency.exponentialRampToValueAtTime(v, t + k * dur) : o.frequency.setValueAtTime(v, t)));
+    o.connect(g);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(1, t + Math.min(0.02, dur * 0.2));
+    g.gain.setValueAtTime(1, t + dur * 0.7);
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+    return o;
+  }
+  // a dove far away, the bird people here like best
+  dove() {
+    const t = this.c.currentTime + 0.05,
+      pan = rnd(-0.9, 0.9),
+      v = rnd(0.014, 0.034),
+      f = rnd(480, 560);
+    for (const [a, d, m] of [
+      [0, 0.16, 1],
+      [0.24, 0.3, 1.12],
+      [0.62, 0.22, 1],
+      [0.9, 0.22, 0.97],
+    ])
+      this.tone(
+        t + a,
+        d,
+        [
+          [0, f * m],
+          [0.5, f * m * 1.05],
+          [1, f * m * 0.94],
+        ],
+        v,
+        pan,
+      );
+  }
+  // a cow says that she has had enough
+  moo(d = 1) {
+    this.play('cow3', { vol: 0.5 * d, must: 1, rate: rnd(0.82, 0.95) });
+  }
+  // money or goods change hands
+  coin() {
+    if (!this.c || !this.on || this.c.state !== 'running') return;
+    const t = this.c.currentTime;
+    [1318, 1976, 2637].forEach((f, i) =>
+      this.tone(
+        t + i * 0.075,
+        i === 2 ? 0.34 : 0.12,
+        [
+          [0, f],
+          [1, f * 0.995],
+        ],
+        0.06,
+        0.1,
+        'triangle',
+        1,
+      ),
+    );
+  }
+  // short noise through a band: milk into the pail, water, dry straw
+  splash(t, dur, f0, f1, vol, q = 1.2) {
+    const c = this.c,
+      s = c.createBufferSource(),
+      f = c.createBiquadFilter(),
+      g = this.voice(0, vol, 0.1);
+    s.buffer = this.noise;
+    f.type = 'bandpass';
+    f.Q.value = q;
+    f.frequency.setValueAtTime(f0, t);
+    f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    s.connect(f);
+    f.connect(g);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(1, t + dur * 0.18);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    s.start(t, rnd(0, 1.2), dur + 0.05);
+  }
+  // one pull: the stream rings on the bare pail and sounds deeper and softer as it fills
+  squirt(full, k) {
+    if (!this.c || !this.on || this.c.state !== 'running') return;
+    const t = this.c.currentTime;
+    this.splash(t, 0.2, 3800 - 2300 * full, 2300 - 1500 * full, 0.3 * (0.35 + 0.65 * k), 1.6);
+    if (full < 0.3)
+      this.tone(
+        t,
+        0.16,
+        [
+          [0, 1150 - 900 * full],
+          [1, 1080 - 900 * full],
+        ],
+        0.035 * (1 - full * 3),
+        0,
+        'triangle',
+        0.3,
+      );
+  }
+  // fodder is lifted and laid down, or water runs into the bucket
+  rustle(water) {
+    if (!this.c || !this.on || this.c.state !== 'running') return;
+    const t = this.c.currentTime;
+    if (water) for (let i = 0; i < 4; i++) this.splash(t + i * 0.13, 0.3, 900 + 200 * i, 1500 + 260 * i, 0.16, 1.4);
+    else for (const d of [0, 0.09, 0.21]) this.splash(t + d, 0.16, 5200, 3200, 0.14, 0.7);
+  }
+  // a bike goes over in the sand: a dull blow, sand that slides, and loose metal
+  crash(m) {
+    if (!this.c || !this.on || this.c.state !== 'running') return;
+    const c = this.c,
+      t = c.currentTime + 0.34,
+      big = m === 'bullet' ? 1 : 0.75;
+    this.tone(
+      t,
+      0.3,
+      [
+        [0, 92],
+        [1, 38],
+      ],
+      0.42 * big,
+      0,
+      'sine',
+      0.2,
+    );
+    const s = c.createBufferSource(),
+      f = c.createBiquadFilter(),
+      g = this.voice(0, 0.3 * big, 0.2);
+    s.buffer = this.noise;
+    f.type = 'lowpass';
+    f.frequency.setValueAtTime(700, t - 0.3);
+    f.frequency.linearRampToValueAtTime(2400, t);
+    f.frequency.exponentialRampToValueAtTime(240, t + 0.6);
+    s.connect(f);
+    f.connect(g);
+    g.gain.setValueAtTime(0.0001, t - 0.3);
+    g.gain.exponentialRampToValueAtTime(0.35, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+    s.start(t - 0.3, rnd(0, 0.8), 1.1);
+    for (const [d, h, v] of [
+      [0.01, 610, 0.09],
+      [0.05, 987, 0.06],
+      [0.13, 742, 0.05],
+      [0.24, 1230, 0.03],
+    ])
+      this.tone(
+        t + d,
+        0.16,
+        [
+          [0, h * big],
+          [1, h * big * 0.97],
+        ],
+        v,
+        rnd(-0.3, 0.3),
+        'triangle',
+        0.6,
+      );
+  }
+  // a foot comes down: on sand, a hard floor or the iron stair of the tank. The boy's shoe is heavy, the uncle's softer, the girl's anklets chime
   tread(R, v) {
     if (!this.c || !this.on || this.c.state !== 'running') return;
     const c = this.c,
-      boy = R.who === 'boy',
+      boy = R.who !== 'girl',
+      soft = R.who === 'uncle' ? 0.7 : 1,
       stair = R.up?.on === 'stair',
       floor = this.inside || !!R.floorAt?.(R.x, R.y),
       name = stair ? 'metal' : R.up || floor || ['hwy', 'rural', 'cc'].includes(R.kind) ? 'hard' : 'sand',
       k = 0.7 + 0.3 * Math.min(1, v / 2);
     this.side = -(this.side || 1);
     this.play(name, {
-      vol: { metal: 0.3, hard: floor ? 0.1 : 0.2, sand: 0.22 }[name] * (boy ? 1 : 0.75) * k * rnd(0.8, 1.1),
+      vol: { metal: 0.3, hard: floor ? 0.1 : 0.2, sand: 0.22 }[name] * (boy ? soft : 0.75) * k * rnd(0.8, 1.1),
       pan: 0.12 * this.side,
       rate: rnd(0.92, 1.08) * (boy ? 1 : 1.08),
       wet: floor || stair ? 0.8 : 0.15,
       must: 1,
     });
     const t = c.currentTime + 0.01,
-      w = this.way({ vol: (boy ? 0.12 : 0.028) * k, wet: boy ? 0 : 1, f: 16000 });
+      w = this.way({ vol: (boy ? 0.12 * soft : 0.028) * k, wet: boy ? 0 : 1, f: 16000 });
     let last;
     // the boy: one low thump. The girl: a handful of tiny bells, not quite together
     for (let i = 0; i < (boy ? 1 : 7); i++) {
@@ -1020,10 +1184,6 @@ export class Sound {
     }
     const rough = playing ? R.rough || 0 : 0,
       drives = m !== 'walk' && m !== 'none';
-    this.set(this.tyre.g.gain, drives ? Math.min(0.2, v * 0.012 * (rough || 0.3)) : 0);
-    this.set(this.grit.g.gain, drives && rough > 0.45 ? Math.min(0.05, v * 0.005 * rough) : 0);
-    this.set(this.rush.g.gain, playing ? Math.min(0.16, v * v * 0.00075) : 0);
-    this.set(this.rush.f.frequency, 500 + v * 55);
     // rattles over holes and stones
     if (drives && rough > 0.35 && v > 1.5 && this.due('jolt', 0.25 / rough, 2.4 / rough))
       this.tap('rattle', { vol: 0.05 * Math.min(1, v / 6) * (m === 'tractor' ? 2 : 1), pan: rnd(-0.2, 0.2), rate: m === 'tractor' ? 0.6 : rnd(0.9, 1.2) });
@@ -1046,9 +1206,16 @@ export class Sound {
     const g = 0.5 + 0.28 * Math.sin(t * 0.31) + 0.16 * Math.sin(t * 0.83 + 1.3) + 0.1 * Math.sin(t * 0.127 + 4),
       open = 1 - 0.65 * this.dense,
       high = playing && W.ride.up?.on === 'roof' ? 2.4 : 1;
-    this.set(this.wind.g.gain, (0.012 + 0.034 * g) * open * high, 0.5);
+    // only on foot: on a vehicle any steady hiss (wind, tyres, air) sounds like a radio between two stations
+    const foot = playing && W.ride.mode === 'walk' ? 1 : 0,
+      flow = W.life.flow,
+      f = foot && flow ? this.where(flow.x, flow.y) : null;
+    this.set(this.wind.g.gain, (0.008 + 0.024 * g) * open * high * foot, 0.5);
     this.set(this.wind.f.frequency, 260 + 260 * g, 0.5);
-    this.set(this.leaf.g.gain, 0.008 * Math.max(0, g - 0.25) * open * high, 0.6);
+    this.set(this.leaf.g.gain, 0.008 * Math.max(0, g - 0.25) * open * high * foot, 0.6);
+    // the tube well in the field
+    this.set(this.water.g.gain, f ? 0.09 * Math.max(0, 1 - f.d / 22) ** 2 : 0, 0.3);
+    if (f?.d < 30 && this.water.p.pan) this.set(this.water.p.pan, f.pan, 0.3);
     // crickets come with the dark
     const vol = dusk > 0.15 ? 0.055 * dusk * (1 - 0.6 * this.dense) : 0;
     this.bed('cr1', 'crickets', { vol, pan: -0.6, f: 9000, t: 0.8 });
@@ -1230,7 +1397,8 @@ export class Sound {
         this.peacock(a.x, a.y);
       }
     }
-    // birds: which ones depends on the place
+    if (this.zi === 2 && this.due('dove', 12, 30 * (1 + dusk * 5))) this.dove();
+    // birds: which ones depends on the place. No sparrows: quick high chirps got on people's nerves
     if (this.zi !== undefined && this.due('bird', 0.5, 2.6 * (1 + dusk * 5))) {
       const L = Object.entries(BIRDS),
         s = L.reduce((s, [, b]) => s + b.at[this.zi], 0);
@@ -1239,12 +1407,7 @@ export class Sound {
         a = rnd(0, 6.28),
         d = rnd(...b.far),
         o = { x: this.x + Math.sin(a) * d, y: this.y + Math.cos(a) * d, vol: b.vol * rnd(0.6, 1), r: 10 };
-      if (b.n) {
-        // sparrows chatter in turn
-        const n = Math.round(rnd(...b.n));
-        for (let i = 0, t = 0; i < n; i++, t += rnd(...b.gap) * 0.6)
-          this.play(name, { ...o, x: o.x + rnd(-4, 4), y: o.y + rnd(-4, 4), vol: o.vol * rnd(0.5, 1), after: t, rate: rnd(0.95, 1.06) });
-      } else this.play(name, { ...o, rate: rnd(...(b.rate || [0.97, 1.03])) });
+      this.play(name, { ...o, rate: rnd(...(b.rate || [0.97, 1.03])) });
     }
   }
   /* ---------- people ---------- */

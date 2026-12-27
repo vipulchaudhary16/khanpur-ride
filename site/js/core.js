@@ -580,3 +580,19 @@ export class Sky {
     return test(A.r, A.a) && test(A.up, A.b);
   }
 }
+// how far two rectangles { x, z, c, s, w, d } reach into each other, 0 if they do not
+export const into = (a, b) => {
+  const X = b.x - a.x,
+    Z = b.z - a.z,
+    U = [a, b].map(q => [
+      [q.c, -q.s, q.w],
+      [q.s, q.c, q.d],
+    ]);
+  let m = 1e9;
+  for (const [x, z] of U.flat()) {
+    const e = U.flat().reduce((t, [p, q, l]) => t + l * Math.abs(p * x + q * z), 0) - Math.abs(X * x + Z * z);
+    if (e <= 0) return 0;
+    m = Math.min(m, e);
+  }
+  return m;
+};

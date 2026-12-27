@@ -100,6 +100,21 @@ export class Town {
       for (const f of list) f(m, signer(rects, st));
       if (m.n) this.show(pack(m, st));
     }
+    // long things along the roads that only this village has
+    this.sides = [];
+    if (place.sides) {
+      const at = new Map(),
+        V = {
+          solids: this.solids,
+          get(x, y) {
+            const k = Math.floor(x / 160) + ',' + Math.floor(y / 160);
+            at.has(k) || at.set(k, new Mesher(2048));
+            return at.get(k);
+          },
+        };
+      place.sides(scene, V, data, roads);
+      for (const m of at.values()) if (m.n) this.sides.push(...this.show(pack(m)).parts.filter(p => p.name === 'arch'));
+    }
     if (data.rail) {
       // the railway: its bank and rails are one long shape, the rest comes with the squares
       this.line = new Line(data.rail, roads);
@@ -311,6 +326,10 @@ export class Town {
       }
     }
     this.shapes.blocks.update(x, y);
+    for (const m of this.sides) {
+      const { center: c, radius } = m.geometry.boundingSphere;
+      m.visible = high || Math.hypot(c.x - x, c.z + y) - radius < q.treeFar;
+    }
     if (sky) for (const m of this.casts) m.castShadow = sky.reaches(m.geometry.boundingBox);
     if (high || this.high) this.shapes.shadows(high ? sky : null);
     this.high = high;

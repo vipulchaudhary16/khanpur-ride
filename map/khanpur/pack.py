@@ -98,5 +98,9 @@ write(
         canals=V['canals'],
         walls=V['walls'],
         herd=V['herd'],
+        banks=V['banks'],
+        mesh=V['mesh'],
+        nets=V['nets'],
+        work=V['work'],
     ),
 )

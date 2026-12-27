@@ -602,11 +602,44 @@ export const overhead = (m, { y, R, B, Y, cols }) => {
     FEET.tank = { x, z, X, Z, y: m.y, top, N, turn, ry: m.ry + ry, D, R: R - 0.5 };
   }
 };
+// one leaf of a gate made of upright bars with points on top, from 0 to n along x; low = sheet iron up to this height
+export const barLeaf = (m, n, h, c, low = 0) => {
+  const N = Math.max(3, Math.round(n / 0.135)),
+    k = c.map(v => v * 0.82);
+  for (const x of [0.03, n - 0.03]) m.box(x - 0.03, x + 0.03, 0.08, h, -0.025, 0.025, L.flat, c);
+  for (const y of [0.1, h * 0.5, h - 0.2]) m.box(0, n, y, y + 0.05, -0.022, 0.022, L.flat, k);
+  if (low) m.box(0.04, n - 0.04, 0.12, low, -0.008, 0.008, L.metal, c);
+  for (let i = 1; i < N; i++) {
+    const x = (i * n) / N;
+    m.box(x - 0.012, x + 0.012, low || 0.12, h - 0.02, -0.012, 0.012, L.flat, c, { skip: 'tu' });
+    m.fine(() => {
+      for (const s of [0, Math.PI]) m.sub(x, h - 0.02, 0, s, () => m.tri([-0.028, 0, 0], [0.028, 0, 0], [0, 0.11, 0], L.flat, c));
+    });
+  }
+};
+export const sack = (m, x, z, s, t) =>
+  m.lathe(
+    [
+      [0.2 * s, 0],
+      [0.27 * s, 0.12 * s],
+      [0.27 * s, 0.42 * s],
+      [0.2 * s, 0.58 * s],
+      [0.06 * s, 0.64 * s],
+      [0.11 * s, 0.72 * s],
+      [0, 0.73 * s],
+    ],
+    x,
+    z,
+    9,
+    L.lipan,
+    t,
+    { ao: h => 0.6 + 0.4 * Math.min(h / 0.3, 1) },
+  );
 /* ---------- small temples: plinth with a railing, open porch, tower ---------- */
 // what people on foot can use: floors {y at the back edge .. y at the front edge, ceiling}, walls only they meet, bells, the tank's stair
 export const FEET = {};
 export const newFeet = () => Object.assign(FEET, { floors: [], walls: [], bells: [], tank: null });
-const place = (m, x0, x1, z0, z1) => {
+export const place = (m, x0, x1, z0, z1) => {
   const [x, , z] = m.w((x0 + x1) / 2, 0, (z0 + z1) / 2);
   return { x, z, c: m.c, s: m.s, w: (x1 - x0) / 2, d: (z1 - z0) / 2 };
 };

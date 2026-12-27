@@ -18,7 +18,8 @@ Plain ES modules and three.js r170 (`site/lib`). No packages, no build step. Mos
 | File | Holds |
 | --- | --- |
 | `place.js` | where you start (`STARTS`), the tour (`tourFrom`), where it stops and looks (`STOP`: `at`, `look`, `tilt`), the edge of the map (`LIMITS`), names on the map (`RANK`, `ALWAYS_NAMED`, `WINDOWS`), people who ask for a lift and where they go (`WAIT`, `goals`), what a spot without a name is called (`zoneName`), how people live there (`zone`: `town`, `farm` or `gaushala`), the view from the tank (`TANK`), the icon of each place in the list (`KIND`), what the guide says only here (`TELL`), temples with a bell (`BELLS`) |
-| `build.js` | landmarks that only this place has: one builder per type in `T`, what blocks the way there in `SOLID`, boards and other things beside the roads (`roadside`), what is seen from far away (`ALWAYS`, `FAR`), what is no building (`OPEN`) |
+| `build.js` | landmarks that only this place has: one builder per type in `T`, what blocks the way there in `SOLID`, boards and other things beside the roads (`roadside`), what is seen from far away (`ALWAYS`, `FAR`), what is no building (`OPEN`), long things along the roads that are built once (`sides`) |
+| `live.js` | only Khanpur: the village game "Live here" and the work in the fields, loaded through `LIVE` in `place.js`. Where it is missing, the button does not show |
 | `people.js` | who stands around the landmarks, and what is parked there |
 | `about.html` | what is real and what is guessed, shown in the settings |
 | `village.json` | the layout: roads, houses, landmarks, trees, fields, ponds. Written by a script in `map/`; long lists are packed as base64 numbers |
@@ -55,14 +56,17 @@ A village on a map that is already there needs only step 3 and a start in `START
 | `roadside.js` | things beside the roads: boards on posts, milestones, kerbs, bridges |
 | `train.js` | track, platform, gates, trains (only where the layout has a `rail`) |
 | `chart.js` | draws the map |
-| `life.js` | people, animals, traffic, birds. Crowd and traffic move along with the rider |
+| `life.js` | people, animals, traffic, birds. Crowd and traffic move along with the rider. `settle` (only where `place.js` says `SETTLE`) moves every parked vehicle, person and animal at the landmarks to the nearest free place, so that nothing stands inside something else; give `in: 1` to somebody who belongs inside (the shopkeeper). `free` is for a vehicle on no road |
 | `ride.js` | speeds and handling (`SPEC`), collisions (`Solids`), finding the way (`Ways`), self-riding (`steerAuto`), way out of a yard on foot (`toWay`), cameras |
-| `hero.js` | the boy and the girl who ride and walk: shape, clothes, walk (`cyc` = metres per stride, `pace` = walking speed) and how they sit on each vehicle. `setWho` in `ride.js` puts them on. They wear no helmet, so that you can see them. The girl's cloth is made in `girlBody` (`skirt`, `odhni`, `over`, then her ornaments); `drape` swings the ghaghro on its own ten bones and keeps the legs inside, `seat` is its shape on a vehicle, and `away` marks the sleeves left out in "Rider's eyes" |
+| `hero.js` | the boy and the girl who ride and walk: shape, clothes, walk (`cyc` = metres per stride, `pace` = walking speed) and how they sit on each vehicle. `setWho` in `ride.js` puts them on. They wear no helmet, so that you can see them. The girl's cloth is made in `girlBody` (`skirt`, `odhni`, `over`, then her ornaments); `drape` swings the ghaghro on its own ten bones and keeps the legs inside. `seat` is the shape on a vehicle, with the hands closed round the grips (`fist`), `away` marks the sleeves left out in "Rider's eyes", and `holding` bends the arms so that the hands stay on the bars at any turn |
 | `foot.js` | getting down and on, bells, the tank climb (`toStair` walks there by itself, then `climb`, `aloft`, `descend`), the view from above (`topView`, `zoomTop`), lifts. `acts()` lists the buttons that fit right now |
 | `dash.js` | speedometers, the tractor's gauges and the mirrors in the driver's view. Mirrors show the road only on High and Ultra |
-| `bullet.js`, `auto.js`, `pose.js` | shapes of the Bullet, auto-rickshaw and chhakdo; extra poses for people |
+| `keys.js` | every action: its name, how it is done by touch, its key. The page "What you can do" (`#keysS`) and the keyboard both read this list; what a key does is in `RUN` in `ui.js`, under the same id. A new action needs a line here, an entry in `RUN`, and one in `KEYED` if it is a button above the pedals |
+| `sand.js` | deep sand: how shaky the bike gets (`shake`), falling (`tip`, `thrown`), lifting it (`raise`, `lifting`), dust (`Dust`). `deep` in `SPEC` (`ride.js`) is the fastest speed in it, `deepAt` in `world.js` says how deep it is, `rise` in `hero.js` makes the clip `up` (getting up from the ground). About 14 km/h is safe, 18 is not. The tractor, walkers and "Ride for me" never fall |
+| `uncle.js` | the uncle: made from the villager `man` (shape in `body`, hair and moustache in `headHair`), with the tools of `hero.js`. The shirt below the waist is made anew (`spot`, `hem`) and moves with the legs under it. Add another person the same way: a file that returns `pack(...)`, one name in `hero` in `hero.js` and in `WHO` in `ui.js`, buttons `data-w` (two places), `ui/<who>.webp` and `ui/walk-<who>.webp`, footsteps in `tread`, and the voices `ask_<who>` and `thanks_<who>` (`calls` in `foot.js`) |
+| `bullet.js`, `auto.js`, `pose.js` | shapes of the Bullet, auto-rickshaw and chhakdo; extra poses for people: raised hand, ringing, sitting behind, weeding, digging, picking. A new pose must also go into the list of left-out poses in `jointsOf` in `hero.js`, or the riders' joints go wrong |
 | `talk.js` | who talks and when: the guide (`start`, `near`) and people who want a lift (`person`). Recordings lie in `site/<world>/voice/<man, dada, woman or guide>/<line>.m4a`; `list.json` there says which exist. A missing one stays silent. The rest of the sound goes quieter meanwhile (`duck`) |
-| `sound.js` | every other sound |
+| `sound.js` | every other sound. No steady hiss on a vehicle (air, tyres, wind) and little noise in the engines: Vipul heard it as radio noise. No chirping small birds either, he found them too noisy: only a soft dove now and then (`dove`) |
 
 Directions:
 
@@ -108,7 +112,10 @@ Serve `site/` (see `README.md`) and add these to the address:
 - A change in the engine touches all villages: look at all three.
 - After moving roads or buildings, let the full tour run once by scooter, Bullet, tractor and on foot, in Bhabhar's world from both starts, and check that nobody gets stuck.
 - After changing a temple, the station or a tank, walk in and out, ring the bell, climb up and down once, and open "Top view".
-- After changing the boy or the girl, look at both on every vehicle, from behind and in "Rider's eyes".
+- After changing the deep sand: ride through it at 14 km/h (must be safe) and at full speed (must fall), with each person, on scooter and Bullet, with a passenger and with milk, then lift the bike and ride on.
+- After changing an action or a key: press each one, also where it is not possible (then it must tell how), and open the page at 320 x 454 and 1440 x 900.
+- After changing the game: one job of each kind by hand (the buffalo job with each person, and look at the hands and the bucket while milking), end the day, close the page in the middle of a job and continue, open a sent link on a device that has a game and on one that has none, and check that the free ride looks as before. Old saves must still open: when the save changes, raise `v` and let `clean` read the old one.
+- After changing the boy, the girl, the uncle, a handlebar or the tractor's steering wheel, look at all of them on every vehicle, from behind and in "Rider's eyes", with the bars straight and turned fully both ways: the hands must stay on the grips.
 - Keep a phone view under about 180 draw calls and 800,000 triangles (`KH.R.info.render`; on High and Ultra `KH.post.info`). Bhabhar's bazaar comes closest to that. The number leaves out the shadows, which cost up to 250,000 more.
 
 ## Real and guessed

@@ -32,6 +32,7 @@ export class Foot {
     this.crowd = Object.fromEntries(crowd.map(m => [m.name, m]));
     this.tank = feet.tank;
     if (this.tank) this.mid = middle(homes, this.tank.X, -this.tank.Z); // for the view from above
+    this.max = 1e9; // how far away people want to go
     this.lift = null; // the passenger: { a, to, mesh }
     this.board = null; // someone walking up to the seat
     this.gone = [];
@@ -64,12 +65,15 @@ export class Foot {
       }
       return o;
     }
+    if (r.sand.fall) return o;
     if (r.mode === 'walk') {
+      if (r.sand.near()) return [{ id: 'raise', t: 'Pick up the ' + (r.park.m === 'bullet' ? 'Bullet' : 'scooter'), run: () => r.sand.raise() }];
       const b = this.bellNear();
       if (b) o.push({ id: 'bell', t: 'Ring the bell', run: () => this.ring(b) });
       else if (this.atStair()) o.push({ id: 'climb', t: 'Climb the tank', run: () => this.climb() });
       else if (this.nearTank() && !this.toTank) o.push({ id: 'climb', t: 'Climb the tank', run: () => this.toStair() });
-      if (r.park && Math.hypot(r.park.x - r.x, r.park.y - r.y) < SPEC[r.park.m].rad + 2) o.push({ id: 'on', t: 'Get on', run: () => this.getOn(), alt: 1 });
+      if (r.park && !r.park.down && Math.hypot(r.park.x - r.x, r.park.y - r.y) < SPEC[r.park.m].rad + 2)
+        o.push({ id: 'on', t: 'Get on', run: () => this.getOn(), alt: 1 });
       return o;
     }
     const v = Math.abs(r.v);
@@ -138,7 +142,30 @@ export class Foot {
     r.park = null;
     r.mode = p.m;
     Object.assign(r, { x: p.x, y: p.y, h: p.h, ry: p.ry, pit: p.pit, rol: p.rol, v: 0, st: 0, lean: 0 });
+    if (this.lift && this.lift.off) this.seat();
     this.changed();
+  }
+  // the bike fell over: whoever sat behind stands beside it, and sits down again when you get on
+  thrown(side) {
+    const L = this.lift,
+      r = this.ride;
+    this.board = null;
+    if (!L) return;
+    const p = r.sand.next(r.park, side, 1.5, -1.1);
+    L.off = 1;
+    if (L.mesh) L.mesh.visible = false;
+    Object.assign(L.a, {
+      x: p.x,
+      y: p.y,
+      h: this.roads.ground(p.x, p.y).y,
+      ry: Math.atan2(r.x - p.x, p.y - r.y),
+      clip: 'stand',
+      rate: 0.16,
+      road: null,
+      fix: 1,
+      board: 1,
+    });
+    this.life.A.push(L.a);
   }
 
   /* ---------- the water tank ---------- */
@@ -395,7 +422,12 @@ export class Foot {
   }
   take(a) {
     const r = this.ride,
-      far = this.place.goals(r.x).filter(i => this.places[i] && Math.hypot(this.places[i].x - r.x, this.places[i].y - r.y) > 170);
+      way = i => Math.hypot(this.places[i].x - r.x, this.places[i].y - r.y),
+      all = this.place
+        .goals(r.x)
+        .filter(i => this.places[i] && way(i) > 170)
+        .sort((a, b) => way(a) - way(b)),
+      far = all.filter((i, n) => n < 3 || way(i) < this.max);
     this.board = { a, t: 0, to: this.places[pick(far)], back: { road: a.road, clip: a.clip, rate: a.rate } };
     a.board = 1;
     a.road = null;
@@ -452,6 +484,11 @@ export class Foot {
       m = r.mode === 'walk' ? r.park && r.park.m : r.mode;
     if (L.mesh) L.mesh.removeFromParent();
     if (!m) return;
+    if (L.off && r.mode !== 'walk') {
+      L.off = 0;
+      this.life.A.splice(this.life.A.indexOf(L.a), 1);
+      if (L.mesh) L.mesh.visible = true;
+    }
     if (!L.mesh) {
       L.mesh = new THREE.Mesh(bakePose(this.crowd[L.a.k], 'pillion', [L.a.c1, L.a.c2, L.a.c3]), r.bodyMat);
       L.mesh.castShadow = L.mesh.receiveShadow = true;
@@ -481,6 +518,7 @@ export class Foot {
       v = r.mode === 'walk' ? r.park : r,
       a = L.a;
     this.lift = null;
+    if (L.off) this.life.A.splice(this.life.A.indexOf(a), 1);
     if (L.mesh) {
       L.mesh.removeFromParent();
       L.mesh.geometry.dispose();
@@ -492,8 +530,14 @@ export class Foot {
     this.gone.push(a);
     this.dropped = performance.now();
     this.changed();
-    this.talk.person(a, there ? 'thanks_' + r.who : 'walk');
+    this.talk.person(a, there ? this.calls(a, 'thanks_') : 'walk');
     there ? this.say('આભાર! રામ રામ', 'Dropped at ' + L.to.en + '. They say thank you', 4) : this.say('ભલે, અહીંથી ચાલી જઈશ', 'They will walk from here', 3);
+    if (there && this.paid) this.paid();
+  }
+  // which recording: people say "bhai", "ben" or "kaka". The old man has no "kaka", he says "bhai" to the uncle
+  calls(a, id) {
+    const w = this.ride.who;
+    return id + (w === 'uncle' && !this.talk.has(a.k, id + w) ? 'boy' : w);
   }
   left() {
     const L = this.lift,
@@ -531,7 +575,8 @@ export class Foot {
       a.clip = call ? 'hail' : 'stand';
       a.rate = call ? 0.8 : 0.16;
       a.ry += wrap((call ? Math.atan2(r.x - a.x, a.y - r.y) : s.ry) - a.ry) * Math.min(1, dt * 4);
-      if (call && d < 24 && !r.auto && performance.now() - (a.asked || -1e9) > 25000 && this.talk.person(a, 'ask_' + r.who, 1)) a.asked = performance.now();
+      if (call && d < 24 && !r.auto && performance.now() - (a.asked || -1e9) > 25000 && this.talk.person(a, this.calls(a, 'ask_'), 1))
+        a.asked = performance.now();
       if (call && d < 26 && !this.told && !r.auto) {
         this.told = 1;
         this.say('લિફ્ટ જોઈએ છે', 'Stop beside the person with a raised hand to give a lift', 4.5);

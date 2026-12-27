@@ -1,7 +1,7 @@
 // Starts everything: the first screen with the villages, loading one of them, and the frame loop.
 import { THREE, U, H, img, json, text, layers, withAlpha, picture, numbers, noiseTexture, setExt, setRelief, progress, Sky } from './core.js';
 import { VILLAGES, load } from './villages.js';
-import { W, $, Q, say, sheet, store } from './app.js';
+import { W, $, Q, say, sheet, store, touch } from './app.js';
 import { LV, q, tune, resize, gauge, less } from './quality.js';
 import { Wide, Mirror, Post, stones } from './look.js';
 import { HG, Roads, buildLand, buildRoads, buildWater, buildCrops, buildPlants, buildGlow } from './world.js';
@@ -12,10 +12,12 @@ import { Life } from './life.js';
 import { Rider, Solids } from './ride.js';
 import { Talk } from './talk.js';
 import { Foot } from './foot.js';
+import { Sand } from './sand.js';
 import { Sound } from './sound.js';
 import { Dash } from './dash.js';
 import { begin, setAuto, stopFor } from './go.js';
-import { ui, hud, mode, shown, view, setHour, tickClock, hourThere } from './ui.js';
+import { art, photo } from './icons.js';
+import { ui, hud, mode, shown, view, setHour, tickClock, hourThere, live, got } from './ui.js';
 
 /* ---------- loading ---------- */
 // what all villages use; it starts to load while people are still choosing one
@@ -28,6 +30,20 @@ shared.catch(() => {}); // told when a village is opened
 progress.total = 19;
 progress.cb = p => ($('bar').style.width = 6 + p * 80 + '%');
 
+// where nobody can live yet, this stands in for the game (khanpur/game.js)
+const NO_GAME = {
+  on: false,
+  doh: null,
+  milk: null,
+  acts: L => L,
+  target: () => null,
+  path: () => null,
+  can: () => true,
+  kept: () => null,
+  update() {},
+  save() {},
+  fell() {},
+};
 const breathe = () => new Promise(r => setTimeout(r, 0)),
   stage = async (t, p) => {
     $('say').textContent = t;
@@ -54,6 +70,7 @@ async function boot(id, back) {
     ]);
   await stage('Laying out the roads', 88);
   setExt(village.ext);
+  W.live = place.LIVE ? await place.LIVE() : null; // the village game
   const R = new THREE.WebGLRenderer({ canvas: $('view'), antialias: !q.post, powerPreference: 'high-performance' });
   R.outputColorSpace = THREE.SRGBColorSpace;
   R.toneMapping = THREE.CustomToneMapping; // see core.js
@@ -104,6 +121,22 @@ async function boot(id, back) {
     sound = new Sound(),
     places = Object.fromEntries(village.places.map(p => [p.id, p]));
   solids.life = life;
+  let khet = null,
+    ghar = null;
+  if (W.live) {
+    khet = new W.live.Khet(scene, village, life, town.arch, q);
+    ghar = new W.live.Ghar(scene, village, life, town.arch); // the home of the game
+    ghar.small.layers.set(1);
+    ghar.mesh.layers.enable(2);
+    town.fines.push(ghar.small);
+    town.casts.push(ghar.mesh);
+    // the house was rebuilt: its shade too
+    (ghar.swapped = () => {
+      ghar.mesh.geometry.computeBoundingBox();
+      town.stamp++;
+    })();
+  }
+  if (place.SETTLE) life.settle(solids);
   Object.assign(W, {
     R,
     scene,
@@ -119,6 +152,8 @@ async function boot(id, back) {
     ride,
     rail,
     solids,
+    khet,
+    ghar,
     sound,
     village,
     env,
@@ -149,6 +184,37 @@ async function boot(id, back) {
     say,
   });
   W.foot.changed = shown;
+  W.sand = new Sand(scene, { ride, foot: W.foot, sound, say });
+  W.game = NO_GAME;
+  W.here = here;
+  if (W.live) {
+    W.game = new W.live.Game({
+      ride,
+      life,
+      roads,
+      solids,
+      sound,
+      scene,
+      village,
+      houses: town.houses,
+      touch,
+      store,
+      say,
+      stopFor,
+      setHour,
+      mode,
+      setAuto,
+      foot: W.foot,
+      home: ghar,
+      talk: W.talk,
+      places,
+      changed: shown,
+      here,
+      show: (page, d) => W.play && W.book.show(page, d),
+    });
+    W.sand.fell = () => W.game.fell();
+    W.book = new W.live.Book({ game: W.game, art, photo, sheet });
+  }
   ride.tread = v => (W.play || W.still) && sound.tread(ride, v);
   W.dash = new Dash(ride, q.post > 0);
   life.gates = ride.gates = rail ? rail.gates : [];
@@ -203,7 +269,9 @@ async function boot(id, back) {
     }, 60);
   }
   W.ready = true;
-  if (location.hash.startsWith('#try')) history.replaceState(null, '', location.pathname + location.search); // see lost() in index.html
+  const sent = W.live && new URLSearchParams(location.hash.slice(1)).get('game');
+  if (location.hash.startsWith('#try')) history.replaceState(null, '', location.pathname + location.search + (sent ? '#game=' + sent : '')); // see lost() in index.html
+  if (sent && !W.play && !W.still) await got(sent);
 }
 
 /* ---------- which village ---------- */
@@ -241,15 +309,25 @@ function reopen(o) {
   } catch {}
   location.reload();
 }
-function again() {
+// where you are, to come back to the same spot
+function here() {
   const { ride } = W,
     { park: p, up } = ride,
     T = W.town.feet.tank,
     at = up ? { x: T.x, y: -T.z - 2 } : ride; // from the top of the tank you come back at its foot
-  reopen({ at: W.from, x: at.x, y: at.y, r: ride.ry, m: ride.mode, h: W.hour, now: W.now, v: ride.view, play: W.play, p: p && { ...p, road: 0 } });
+  return { x: at.x, y: at.y, r: ride.ry, m: ride.mode, h: W.hour, now: W.now, v: ride.view, play: W.play, p: p && { ...p, road: 0 } };
+}
+function again() {
+  W.game.save();
+  reopen({ at: W.from, ...here(), live: W.game.on });
 }
 function restore(o) {
   const { ride } = W;
+  if (o.live && W.game.kept()) {
+    view(o.v | 0);
+    addEventListener('pointerdown', () => W.sound.start(), { once: true });
+    return live(W.game.kept());
+  }
   mode(o.m);
   ride.place(o.x, o.y, o.r);
   if (o.p) ride.park = { ...o.p, road: null };
@@ -265,7 +343,8 @@ function restore(o) {
 }
 // from one village to another: a short jump on the same map, or loading the other map. Without a name: back to the first screen
 function visit(id) {
-  if (VILLAGES[id]?.world !== W.place.world) return reopen({ at: id });
+  W.game.save();
+  if (VILLAGES[id]?.world !== W.place.world || W.game.on) return reopen({ at: id });
   if (W.ride.up) return say('પહેલા નીચે ઊતરો', 'Climb down from the tank first');
   sheet(null);
   setAuto(false);
@@ -318,6 +397,8 @@ export function step(dt) {
   }
   W.dash.update(dt);
   W.foot.update(dt);
+  W.sand.dust.update(dt);
+  W.game.update(dt, !W.play || !!document.querySelector('.sheet.on'));
   W.rail?.update(dt, ride, W.play);
   {
     const b = W.beam,
@@ -347,6 +428,7 @@ export function step(dt) {
     own: ride.mode === 'walk' ? ride.park && [ride.park.m, ride.park.x, ride.park.h, ride.park.y, ride.park.ry] : [ride.mode, ride.x, ride.h, ride.y, ride.ry],
     avatar: W.play || W.still ? ride.avatar : null,
   });
+  W.khet?.update(dt, e, W.play || W.still ? ride : null, U.uNight.value.w < 0.95);
   pl.update(e.x, e.y, false, cam.position.y > 80);
   land.update(cam.position, W.still);
   W.rb.update(e.x, e.y);
@@ -420,9 +502,10 @@ const show = (id, back) =>
   });
 {
   const b = store.get('back', null),
-    back = b && Date.now() - b.t < 20000 ? b : { at: Q.get('at') };
+    back = b && Date.now() - b.t < 20000 ? b : { at: Q.get('at') || (location.hash.includes('game=') && 'khanpur') };
   store.set('back', null);
   choose();
-  addEventListener('popstate', () => location.reload()); // the browser's back and forward buttons
+  addEventListener('popstate', () => location.hash.includes('game=') || location.reload()); // the browser's back and forward buttons
+  addEventListener('hashchange', () => location.hash.includes('game=') && location.reload()); // a game sent as a link
   if (VILLAGES[back.at]) show(back.at, back);
 }

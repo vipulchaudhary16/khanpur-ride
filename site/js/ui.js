@@ -5,10 +5,12 @@ import { LV } from './quality.js';
 import { autoTo, setAuto, begin } from './go.js';
 import { me, mini, map, openMap, placeList } from './maps.js';
 import { art, photo, tip } from './icons.js';
+import { BY, DO, ROW } from './keys.js';
 
-// a boy or a girl on the seat and on foot
+// who sits on the seat and walks
+const WHO = { boy: 'Boy', girl: 'Girl', uncle: 'Uncle' };
 function who(w) {
-  w = w === 'girl' ? w : 'boy';
+  if (!WHO[w]) w = 'boy';
   W.ride.setWho(w);
   store.set('who', w);
   for (const b of document.querySelectorAll('[data-w]')) b.setAttribute('aria-pressed', b.dataset.w === w);
@@ -17,7 +19,7 @@ function who(w) {
 export function mode(m) {
   if (m === 'walk' && W.foot.lift) W.foot.drop();
   W.ride.setMode(m);
-  store.set('mode', m);
+  if (!W.game.on) store.set('mode', m);
   shown();
 }
 // the buttons that belong to how you travel now
@@ -25,8 +27,11 @@ export function shown() {
   const m = W.ride.mode;
   if (W.foot.lift) W.foot.seat();
   document.body.dataset.mode = m;
-  document.body.classList.toggle('lift', !!W.foot.lift);
-  for (const b of document.querySelectorAll('[data-m]')) b.setAttribute('aria-pressed', b.dataset.m === m);
+  trip();
+  for (const b of document.querySelectorAll('[data-m]')) {
+    b.setAttribute('aria-pressed', b.dataset.m === m);
+    b.disabled = !W.game.can(b.dataset.m); // living here, you ride what you own
+  }
   const w = m === 'walk';
   if ($('ride')) {
     // gone in ?still
@@ -39,16 +44,23 @@ export function shown() {
 
 // what can be done right here: up to two buttons above the pedals
 let actK = '';
+// which key in keys.js belongs to a button; all others are the yellow button
+const KEYED = { lift: 'lift', drop: 'drop', off: 'off', on: 'off', raise: 'raise', bell: 'bell', climb: 'tank', down: 'tank', top: 'top' };
+const goods = L => !W.ride.up && L.filter(a => !a.alt).length > 1 && L; // several to choose from: goods, or the fodder
 function acts() {
-  const L = W.foot.acts(),
+  const L = W.game.acts(W.foot.acts()),
     k = L.map(a => a.id + a.t).join();
   if (k === actK) return;
   actK = k;
   const box = $('acts');
   box.innerHTML = '';
+  const pick = goods(L);
+  document.body.classList.toggle('pick', !!pick);
+  document.body.classList.toggle('two', !!pick && L.length === 2);
   L.forEach((a, i) => {
-    const b = document.createElement('button');
-    b.innerHTML = art(a.id === 'on' ? W.ride.park.m : a.id) + tip(a.t);
+    const b = document.createElement('button'),
+      key = pick ? L.length - i : (ROW[KEYED[a.id] || 'yes'].key || '')[0]; // the first of the goods is on the right
+    b.innerHTML = (a.id === 'on' ? art(W.ride.park.m) : art(a.id)) + tip(a.t) + `<kbd aria-hidden="true">${key}</kbd>`;
     b.setAttribute('aria-label', a.t);
     b.dataset.a = a.id;
     b.className = a.alt ? 'ic alt' : 'ic';
@@ -60,22 +72,66 @@ function acts() {
     box.append(b);
   });
 }
-const act = alt => {
-  const a = W.foot.acts().find(a => !!a.alt === alt);
-  if (!a) return;
+// does the first of these things that is possible right now; false when none is
+const act = ok => {
+  const a = W.game.acts(W.foot.acts()).find(ok);
+  if (!a) return false;
   if (W.ride.auto) setAuto(false);
   a.run();
   acts();
 };
-// where the passenger wants to go, how far and which way
+// where the passenger wants to go, or the next stop of the job: how far and which way
 function trip() {
   const L = W.foot.lift,
-    r = W.ride;
-  if (!L) return;
-  const d = Math.max(0, Math.round(W.foot.left() / 10) * 10),
-    t = `${d} m · ${L.to.gu}`;
+    r = W.ride,
+    g = !L && W.game.target(),
+    way = W.game.path();
+  document.body.classList.toggle('lift', !!(L || g));
+  if (!L && !g) return;
+  const o = L ? { ...L.stop, gu: L.to.gu } : g,
+    d = o.foot ? Math.round(Math.hypot(o.x - r.x, o.y - r.y)) : Math.max(0, Math.round((way && !L ? way.left : L ? W.foot.left() : 0) / 10) * 10),
+    t = `${d} m · ${o.gu}`;
   if ($('tripT').textContent !== t) $('tripT').textContent = t;
-  $('tripA').style.transform = `rotate(${(r.ry - Math.atan2(L.stop.x - r.x, r.y - L.stop.y)).toFixed(2)}rad)`;
+  $('tripA').style.transform = `rotate(${(r.ry - Math.atan2(o.x - r.x, r.y - o.y)).toFixed(2)}rad)`;
+}
+// the purse, the milk on board, and how fast it may travel
+let pursed = '';
+function purse() {
+  const G = W.game;
+  if (!G.on) return;
+  const s = G.s,
+    milk = W.ride.mode !== 'walk' && G.milk,
+    k = milk ? `${milk.now.toFixed(1)} L` : W.live.rs(s.cash);
+  if (pursed !== k) $('cash').textContent = pursed = k;
+  document.body.classList.toggle('milk', !!milk);
+  $('purse').classList.toggle('low', G.sp > 0.3);
+  if (!milk) return;
+  $('pail').style.setProperty('--f', (milk.now / milk.all).toFixed(3));
+  const a = Math.min((G.calm() * 3.6) / dialMax, 1) * 260,
+    p = d => `${(60 + Math.sin((d * Math.PI) / 180) * 46).toFixed(1)} ${(60 - Math.cos((d * Math.PI) / 180) * 46).toFixed(1)}`,
+    arc = `M${p(-130)}A46 46 0 ${a > 180 ? 1 : 0} 1 ${p(a - 130)}`;
+  if ($('safe').getAttribute('d') !== arc) $('safe').setAttribute('d', arc);
+}
+// milking: two hands, the pail between them, and how long she will still stand quiet
+function hands() {
+  const d = W.game.doh,
+    e = $('doh');
+  document.body.classList.toggle('doh', !!d);
+  if (!d) return;
+  e.dataset.n = d.over ? '' : d.side === null ? 0 : 1 - d.side;
+  e.style.setProperty('--f', d.fill.toFixed(3));
+  e.style.setProperty('--t', Math.max(0, d.left / d.time).toFixed(3));
+}
+function pull(s) {
+  const d = W.game.doh,
+    k = d && d.press(s);
+  if (k === undefined || k === null) return;
+  const b = $(s ? 'dohR' : 'dohL');
+  $('doh').style.setProperty('--b', d.beat.toFixed(2) + 's');
+  b.classList.remove('good', 'bad');
+  void b.offsetWidth; // so that the flash begins again
+  b.classList.add(k < 0.5 ? 'bad' : 'good');
+  hands();
 }
 export function view(v) {
   W.ride.view = v;
@@ -102,6 +158,47 @@ function dial(m) {
   $('ticks').innerHTML = s;
 }
 
+// living here: a new game, or one that was kept
+export function live(s) {
+  W.play = true;
+  W.now = W.clock = $('run').checked = false;
+  W.sound.start();
+  document.body.classList.add('play', 'game');
+  $('intro').classList.add('gone');
+  setAuto(false);
+  if (!W.places.ghar) {
+    // your home in the game is on the map only while you live here
+    const { x, y } = W.game.home.b;
+    W.village.places.push((W.places.ghar = { id: 'ghar', gu: 'તમારું ઘર', en: 'Your home', x, y }));
+    placeList();
+  }
+  s ? W.game.enter(s) : W.game.begin();
+  W.ride.camInit = false;
+}
+// the button on the first screen
+function door(s = W.game.kept()) {
+  $('liveB').textContent = s ? 'આગળ વધો' : 'ગામમાં રહો';
+  $('liveS').textContent = s ? `Continue: ${W.live.month(s.day)[1]}, day ${s.day}, ${W.live.rs(s.cash)}` : 'Live here: work and earn';
+}
+// somebody opened the link that holds a game
+export async function got(t) {
+  const a = await W.live.unpack(t),
+    b = W.game.kept(),
+    tidy = () => history.replaceState(null, '', location.pathname + location.search);
+  if (!a) {
+    tidy();
+    $('liveS').textContent = 'The game in that link is broken. Send it again';
+    return;
+  }
+  const take = s => {
+    tidy();
+    if (!s) return;
+    if (s === a) store.set('game', a);
+    door(s);
+  };
+  if (!b || JSON.stringify(a) === JSON.stringify(b)) take(a);
+  else W.book.show('sent', { a, b, done: take });
+}
 function start(auto) {
   W.play = true;
   begin(W.from);
@@ -118,7 +215,7 @@ function start(auto) {
       s.gu,
       touch
         ? 'Right pedal to go, left pedal to brake. Slide the handlebar between them to steer'
-        : 'Arrow keys to ride. Swipe on the touchpad, or drag, to look around',
+        : 'Arrow keys to ride. Drag, or swipe on the touchpad, to look around. K shows all keys',
       6,
     );
 }
@@ -163,6 +260,8 @@ export function hud(dt) {
   me();
   acts();
   trip();
+  purse();
+  hands();
 }
 
 export function setHour(h) {
@@ -201,6 +300,18 @@ function buttons({ again, visit }) {
   for (const b of document.querySelectorAll('[data-m]')) if (b.dataset.m !== 'walk') b.innerHTML = photo(b.dataset.m);
   for (const b of document.querySelectorAll('[data-w]')) b.innerHTML = photo(b.dataset.w);
   for (const b of document.querySelectorAll('button[aria-label]')) b.title = b.getAttribute('aria-label');
+  for (const [b, k] of Object.entries({
+    horn: 'horn',
+    cam: 'cam',
+    mute: 'mute',
+    set: 'set',
+    help: 'keys',
+    mini: 'map',
+    goRide: 'there',
+    goJump: 'jump',
+    purse: 'book',
+  }))
+    $(b).title = `${$(b).getAttribute('aria-label') || ''} (${ROW[k].key})`;
   const tab = t => {
     for (const e of document.querySelectorAll('.tabs [data-t]')) e.setAttribute('aria-selected', e.dataset.t === t);
     for (const e of document.querySelectorAll('.c[data-t]')) e.classList.toggle('on', e.dataset.t === t);
@@ -215,6 +326,10 @@ function buttons({ again, visit }) {
   view(0);
   $('ride').onclick = () => start(false);
   $('tour').onclick = () => start(true);
+  $('live').hidden = !W.live;
+  $('live').onclick = () => live(W.game.kept());
+  $('purse').onclick = () => W.book.show('work');
+  if (W.live) door();
   $('auto').onclick = () => (W.ride.auto ? (setAuto(false), say('You are riding')) : autoTo('tour', ['સવારી', 'Sit back. Touch the pad to take over']));
   $('cam').onclick = () => {
     view((W.ride.view + 1) % 3);
@@ -222,7 +337,7 @@ function buttons({ again, visit }) {
   };
   $('mini').onclick = openMap;
   $('set').onclick = $('set0').onclick = () => sheet('setS');
-  for (const b of document.querySelectorAll('.sheet .x')) b.onclick = () => sheet(null);
+  for (const b of document.querySelectorAll('.sheet .x')) b.onclick = () => (b.id === 'bookX' ? W.book.shut() : sheet(null));
   for (const b of document.querySelectorAll('[data-at]')) b.onclick = () => visit(b.dataset.at);
   $('other').onclick = () => visit();
   $('horn').onclick = horn;
@@ -245,6 +360,13 @@ function buttons({ again, visit }) {
     W.talk.on = e.target.checked;
     store.set('guide', W.talk.on);
     if (!W.talk.on) W.talk.stop();
+  };
+  // the voices of people: what they say still shows as words
+  W.talk.folk = $('folk').checked = store.get('folk', true);
+  $('folk').onchange = e => {
+    W.talk.folk = e.target.checked;
+    store.set('folk', W.talk.folk);
+    if (!W.talk.folk && W.talk.now && W.talk.now.at) W.talk.hush();
   };
   $('tell').onclick = () => {
     sheet(null);
@@ -360,9 +482,17 @@ function pads() {
       e.classList.remove('dn');
     };
   }
+  for (const [s, b] of [$('dohL'), $('dohR')].entries()) {
+    b.onpointerdown = e => {
+      e.preventDefault();
+      pull(s);
+    };
+    b.onclick = e => e.detail === 0 && pull(s); // from a keyboard or a screen reader
+  }
 }
 // look around at any time: drag anywhere on the picture, or swipe with two fingers on a touchpad. In the view from above the tank two
 // fingers on the picture, or the wheel, bring the village closer
+let peek; // turns the view by so many pixels
 function looking() {
   const vw = $('view'),
     high = () => W.ride.up?.top,
@@ -371,15 +501,15 @@ function looking() {
       const [a, b] = [...on.values()];
       return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
     },
-    Lk = W.ride.look,
-    peek = (dx, dy) => {
-      const k = 3.2 / Math.min(innerWidth, 700),
-        r = W.ride;
-      if (r.mode === 'walk' && r.view === 1 && !r.auto && !high()) r.ry -= dx * k;
-      else Lk.x += dx * k;
-      Lk.y = Math.min(Math.max(Lk.y + dy * k * 0.7, r.view === 1 ? -1.4 : -0.95), 0.9);
-      Lk.t = r.view === 2 ? 4 : 2.5;
-    };
+    Lk = W.ride.look;
+  peek = (dx, dy) => {
+    const k = 3.2 / Math.min(innerWidth, 700),
+      r = W.ride;
+    if (r.mode === 'walk' && r.view === 1 && !r.auto && !high()) r.ry -= dx * k;
+    else Lk.x += dx * k;
+    Lk.y = Math.min(Math.max(Lk.y + dy * k * 0.7, r.view === 1 ? -1.4 : -0.95), 0.9);
+    Lk.t = r.view === 2 ? 4 : 2.5;
+  };
   let lid = null,
     lx,
     ly;
@@ -428,7 +558,95 @@ function looking() {
     { passive: false },
   );
 }
+/* ---------- the keyboard, and the page with all actions ---------- */
 function keyboard() {
+  const open = () => document.querySelector('.sheet.on'),
+    flip = (s, f) => () => (open() === $(s) ? sheet(null) : f ? f() : sheet(s)),
+    does = (...ids) => act(a => ids.includes(a.id)),
+    rides = m => () => {
+      if (W.ride.up) return say('પહેલા નીચે ઊતરો', 'Climb down from the tank first');
+      if (!W.game.can(m)) return say('હજી તમારું નથી', 'You do not have this one yet. Work and save for it');
+      if (W.ride.mode === m) return;
+      mode(m);
+      say(ROW[{ scooter: 'v1', bullet: 'v2', tractor: 'v3', walk: 'v4' }[m]].name, '', 1.6);
+    },
+    tick = (id, a, b) => () => {
+      $(id).click();
+      say($(id).checked ? a : b, '', 1.8);
+    },
+    lights = [...document.querySelectorAll('[data-h]'), $('now')];
+  let light = -1;
+  // what the keys in keys.js do; false = not possible here, then it tells how
+  const RUN = {
+    horn,
+    auto: () => $('auto').click(),
+    v1: rides('scooter'),
+    v2: rides('bullet'),
+    v3: rides('tractor'),
+    v4: rides('walk'),
+    lift: () => does('lift'),
+    drop: () => does('drop'),
+    off: () => does('off', 'on'),
+    raise: () => does('raise'),
+    bell: () => does('bell'),
+    tank: () => does('climb', 'down'),
+    top: () => does('top'),
+    book: () => W.game.on && flip('bookS', () => W.book.show('work'))(),
+    yes: () => {
+      if (document.body.classList.contains('pick')) say('કયું?', 'Press the number on the right one');
+      else if (act(a => !a.alt) === false) say('અહીં કંઈ નથી', 'Nothing to do right here. Press K to see all you can do');
+    },
+    map: flip('mapS', openMap),
+    jump: () => open() === $('mapS') && !$('goJump').disabled && $('goJump').click(),
+    cam: () => $('cam').click(),
+    mute: () => $('mute').click(),
+    folk: tick('folk', 'People talk', 'People are silent'),
+    guide: tick('guide', 'The guide talks', 'The guide is silent'),
+    loud: e => {
+      const v = $('vol');
+      v.value = +v.value + (/Minus|Subtract/.test(e.code) ? -0.1 : 0.1);
+      v.dispatchEvent(new Event('input'));
+      say('Volume ' + Math.round(v.value * 100) + '%', '', 1.4);
+    },
+    light: () => {
+      const b = lights[(light = (light + 1) % lights.length)];
+      b.click();
+      say(b.textContent.trim(), '', 1.6);
+    },
+    who: () => {
+      const L = Object.keys(WHO);
+      who(L[(L.indexOf(W.ride.who) + 1) % L.length]);
+      say(WHO[W.ride.who], '', 1.6);
+    },
+    full: () => $('full') && $('full').click(),
+    set: flip('setS'),
+    keys: flip('keysS'),
+    shut: () => (open() === $('bookS') ? W.book.shut() : sheet(null)),
+  };
+  const ANY = ['mute', 'folk', 'guide', 'loud', 'light', 'who', 'full', 'set', 'keys', 'shut'], // also before the ride
+    OVER = [...ANY, 'map', 'book', 'jump']; // also while a page is open
+  // the page: touch a line, and it shows you the button
+  const AT = { go: 'gas', stop: 'brk', turn: 'pad', run: 'pad', horn: 'horn', auto: 'auto', map: 'mini', cam: 'cam', mute: 'mute', set: 'set', book: 'purse' };
+  let glow;
+  for (const [title, L] of DO) {
+    const s = document.createElement('section');
+    s.innerHTML = `<h3>${title}</h3>`;
+    for (const [id, icon, name, how, key] of L) {
+      const b = document.createElement('button');
+      b.innerHTML = `${art(icon)}<div><b>${name}</b><span>${how}</span></div><span class="k">${key.replace(/[^\s,]+/g, w => (/^(or|to|then|Drag|two|fingers|on|the|touchpad|arrows|\+)$/.test(w) && key !== '− +' ? w : `<kbd>${w}</kbd>`))}</span>`;
+      b.onclick = () => {
+        if (!W.play) return;
+        sheet(null);
+        say(name, how, 6);
+        clearTimeout(glow);
+        W.talk.point(AT[id]);
+        glow = setTimeout(() => W.talk.point(), 4500);
+      };
+      s.append(b);
+    }
+    $('keysL').append(s);
+  }
+  $('help').onclick = $('allK').onclick = () => sheet('keysS');
   const I = W.ride.in,
     K = {}, // the keys that are down
     keys = () => {
@@ -446,17 +664,31 @@ function keyboard() {
     };
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT' && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
-    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code) && W.play) e.preventDefault();
-    if (e.code === 'KeyN' && !e.repeat) $('mute').click();
-    if (e.repeat || !W.play) return;
-    K[e.code] = 1;
-    keys();
-    if (e.code === 'KeyC') $('cam').click();
-    if (e.code === 'KeyH') horn();
-    if (e.code === 'KeyE') act(false);
-    if (e.code === 'KeyF') act(true);
-    if (e.code === 'KeyM') $('mapS').classList.contains('on') ? sheet(null) : openMap();
-    if (e.code === 'Escape') sheet(null);
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // these belong to the browser
+    document.body.classList.add('keyed');
+    const s = open(),
+      up = W.ride.up,
+      way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.code];
+    if (!s && W.play) {
+      if (way || e.code === 'Space') e.preventDefault();
+      const hand = { ArrowLeft: 0, KeyA: 0, ArrowRight: 1, KeyD: 1 }[e.code];
+      if (W.game.doh && hand !== undefined) return e.repeat || pull(hand);
+      if (way && up) return up.top && way[1] ? W.foot.zoomTop(1 + way[1] * 0.07) : peek(way[0] * 22, way[1] * 22);
+      if (!e.repeat) {
+        K[e.code] = 1;
+        keys();
+      }
+      const n = +e.code.replace(/^(Digit|Numpad)/, ''),
+        G = document.body.classList.contains('pick') && goods(W.game.acts(W.foot.acts()));
+      if (G && n > 0) return !e.repeat && G[G.length - n] && act(a => a.id === G[G.length - n].id);
+    }
+    if (s === $('mapS') && /Enter$/.test(e.code) && !$('goRide').disabled) {
+      e.preventDefault();
+      return $('goRide').click();
+    }
+    const id = BY[e.code];
+    if (!id || (e.repeat && id !== 'loud') || !(W.play ? !s || OVER.includes(id) : ANY.includes(id))) return;
+    if (RUN[id](e) === false) say(ROW[id].name, ROW[id].how, 6);
   });
   addEventListener('keyup', e => {
     K[e.code] = 0;

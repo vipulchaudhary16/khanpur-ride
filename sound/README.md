@@ -48,7 +48,6 @@ It needs `numpy`, `scipy` and `ffmpeg`. The folder holds `esc/`, `steps/`, `bird
 
 | Clip | File |
 | --- | --- |
-| `sparrow` | House Sparrow.ogg |
 | `lapwing` | Redwattled Lapwing.ogg |
 | `peacock` | Indian Peafowl.ogg |
 

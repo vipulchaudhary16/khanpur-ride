@@ -16,6 +16,18 @@ export const onBridge = (r, s, m = 0) => !!r.br && r.br.some(b => s > b[0] - m &
 // the divided highway: true on the strip of earth down its middle
 export const onMedian = (r, s) => !!r.med && r.med.some(b => s >= b[0] && s <= b[1]);
 // the village road is tar at first and sand from the first houses on
+// how deep the sand lies on a road at s metres: 0 firm, 1 the wheels sink in
+export const deepAt = (r, s) => {
+  let d = 0;
+  for (const [a, b, k] of r.deep || []) {
+    const e = Math.min(1, Math.max(0, Math.min(s - a, b - s) / 6));
+    d = Math.max(d, k * e * e * (3 - 2 * e));
+  }
+  return d;
+};
+// the shape of deep sand across the road: two ruts, a ridge between them, sand pushed up at the sides
+const rut = u =>
+  0.055 * Math.exp(-((u / 0.3) ** 2)) - 0.085 * Math.exp(-(((Math.abs(u) - 0.74) / 0.27) ** 2)) + 0.06 * Math.exp(-(((Math.abs(u) - 1.32) / 0.3) ** 2));
 export const kindAt = (r, s) => (r.sand && s > r.sand ? 'dirt' : r.k);
 const RAISE = { hwy: 0.62, rural: 0.42, village: 0.17, cc: 0.11, lane: 0.075, dirt: 0.08 },
   KIND = { hwy: 0, rural: 1, village: 2, cc: 3, lane: 4, dirt: 5 };
@@ -280,6 +292,16 @@ export function groundMaterial(road, lite) {
     float fu=1.; if(id>5.5&&id<6.5){ fu=.12+.62*smoothstep(.22,.62,ns.b); ${lite ? '' : 'vec2 e_=mapUV(vec2(1.5,1.1))-mapUV(vec2(0.)); fu*=1.-.45*(step(.5,abs(floor(texture2D(tMask,mp+e_).r*255.+.5)-6.))+step(.5,abs(floor(texture2D(tMask,mp-e_).r*255.+.5)-6.)));'} }
     vec3 dt=det(P,l,mean); vec3 alb=mac*mix(vec3(1.),dt,.92*fu); alb*=.90+.22*nf.b; if(town){ alb=mix(alb,alb*vec3(.86,.88,.92),smoothstep(.35,.7,ns.g)); ${lite ? '' : 'alb*=mix(vec3(1.),texture(tSurf,vec3(P/1.7,13.)).rgb/vec3(.162,.153,.142),.42*(1.-smoothstep(12.,40.,D)));'} } gUV=P/2.7; gN=texture(tSurfN,vec3(gUV,l)).xyz; gRo=gN.z; gN=vec3(gN.x*2.-1.,1.-gN.y*2.,1.); float bs=town?.62:1.5*fu;
     ${
+      lite
+        ? ''
+        : `if(id>10.5&&id<11.5){ // open ground: the prints of feet and hooves, and bits of litter
+      float n_=1.-smoothstep(7.,32.,D); if(n_>0.){ float pr=0.; vec2 tl=vec2(0.);
+        for(int i=0;i<4;i++){ float f=float(i); vec2 g=P*mat2(.8,.6,-.6,.8)*(1.5+.55*f)+f*7.31+(ns.rg-.5)*1.4,c=mod(floor(g),97.); vec2 h=fract(sin(vec2(dot(c,vec2(12.9898,78.233)),dot(c,vec2(39.346,11.135)))+f*5.1)*437.585); vec2 q=fract(g)-.5-(h-.5)*.55; float a=h.x*6.28,ca=cos(a),sa=sin(a); vec2 w=vec2(q.x*ca+q.y*sa,q.y*ca-q.x*sa)/vec2(.15+.07*h.y,.24); float k=exp(-dot(w,w)*1.6)*(.35+.65*h.y); k*=1.-smoothstep(.3,.5,max(abs(q.x),abs(q.y))); pr+=k; tl+=q*k*(3.6-.4*f); }
+        alb*=1.+(.10-.20*pr)*n_; gN.xy+=tl*n_*vec2(1.,-1.)*.75;
+        float gr=smoothstep(.56,.74,texture2D(uNoise,P*.043).g*.6+ns.g*.4); alb=mix(alb,alb*vec3(.80,.84,.62),gr*.6);
+        vec2 g=P*1.3+3.7,c=mod(floor(g),89.); vec2 h=fract(sin(vec2(dot(c,vec2(26.65,9.373)),dot(c,vec2(17.41,61.17))))*437.585); if(h.x>.80-.25*smoothstep(.45,.7,ns.g)){ vec2 q=fract(g)-.5-(h.yx-.5)*.7; float a=h.y*40.,ca=cos(a),sa=sin(a); vec2 w=abs(vec2(q.x*ca+q.y*sa,q.y*ca-q.x*sa)); float t=step(w.x,.03+.07*h.y)*step(w.y,.02+.05*fract(h.y*7.)); float u=fract(h.y*13.); vec3 col=u<.55?vec3(.72,.69,.64):u<.68?vec3(.20,.36,.58):u<.78?vec3(.58,.16,.13):u<.86?vec3(.70,.55,.15):vec3(.22,.15,.10); alb=mix(alb,col,t*.85*n_); } } }`
+    }
+    ${
       road
         ? `{ float k=floor(vR.w+.5),u=vR.x,au=abs(u),hw=vR.z,v=vR.y; if(k<5.5){ float sh=(1.-smoothstep(hw+.5,hw+2.2,au))*smoothstep(.0,.12,vLift+(ns.a-.5)*.05); vec3 sm_=mix(vec3(.505,.355,.212),mac,k<.5?smoothstep(0.,.25,-vR.w):0.)*(.82+.36*ns.b); alb=mix(alb,sm_*mix(vec3(1.),${lite ? 'dt' : 'det(P,14.,vec3(.552,.392,.231))'},.92)*(.90+.22*nf.b),sh); } float rg=k<.5?.14:k<1.5?.55:k<2.5?.7:k<3.5?.30:1.1; float ba=k<.5?clamp(-vR.w/.45,0.,1.):0.; float on=1.-smoothstep(-.16-1.1*ba,.16+.5*ba,au-hw+((nf.r-.5)*.9+(ns.g-.5)*.9)*(rg+1.3*ba)); if(k>5.5) on=0.;
       vec2 ru=vec2(u,v); vec4 rn=texture2D(uNoise,ru*vec2(.11,.017)),rf=texture2D(uNoise,ru*.31); vec3 c; vec3 bn; vec3 sand=vec3(.56,.41,.26);
@@ -291,10 +313,13 @@ export function groundMaterial(road, lite) {
  vec3 cw=mix(vec3(.150,.140,.128),ta*.92,.62)*(.88+.24*wn.r); float th=wn.b+(wf.r-.5)*.34+(wn.g-.5)*.3; vec4 wg=texture2D(uNoise,P*1.9); cw=mix(cw,vec3(.385,.30,.213)*(.80+.40*wf.b)*(.86+.28*wg.r),clamp(.36+.34*smoothstep(.36,.80,th)-.30*gr,.05,.85)); cw*=1.+.20*gr; c=mix(c,cw,smoothstep(0.,.75,ba)); } }
         else if(k<1.5) c=mix(c,vec3(.70,.69,.64),step(au,.05)*step(mod(v,9.),3.)*smoothstep(.30,.62,rf.r+.2)*.36); }
       else if(k<3.5){ vec2 q=ru/1.16; c=texture(tSurf,vec3(q,12.)).rgb*(.92+.25*rn.g); bn=texture(tSurfN,vec3(q,12.)).xyz; c=mix(c,sand*(.85+.3*rf.b),clamp(.18+.75*smoothstep(.45,.75,rf.g)*.6+.5*smoothstep(hw-.6,hw+.1,au),0.,.85)); }
-      else { vec2 q=ru/2.6; c=texture(tSurf,vec3(q,14.)).rgb*(k<4.5?1.06:1.)*(.9+.2*rn.g); bn=texture(tSurfN,vec3(q,14.)).xyz; float tr=exp(-pow((au-.74)/.30,2.)); c*=mix(1.,1.10,tr); if(k>4.5){ float gs=(1.-smoothstep(.15,.42,au+(rf.r-.5)*.5)); c=mix(c,vec3(.36,.30,.15)*(.7+.6*rf.g),gs*.55); } bn=mix(bn,vec3(.5,.5,.9),tr*.7);
+      else { vec2 q=ru/2.6; c=texture(tSurf,vec3(q,14.)).rgb*(k<4.5?1.06:1.)*(.9+.2*rn.g); bn=texture(tSurfN,vec3(q,14.)).xyz; float tr=exp(-pow((au-.74)/.30,2.)); c*=mix(1.,1.10,tr); float dp=k>4.5?clamp((vR.w-5.)*2.5,0.,1.):0.; if(k>4.5){ float gs=(1.-smoothstep(.15,.42,au+(rf.r-.5)*.5)); c=mix(c,vec3(.36,.30,.15)*(.7+.6*rf.g),gs*.55*(1.-dp)); } bn=mix(bn,vec3(.5,.5,.9),tr*.7*(1.-dp));
+        if(dp>.01){ // deep and loose: pale, churned by wheels and hooves
+          vec2 q1=ru*vec2(.47,.33),q2=ru*vec2(1.31,1.07); vec2 e_=vec2(.012,0.); float h0=texture2D(uNoise,q1).r+.45*texture2D(uNoise,q2).g; vec2 g_=vec2(texture2D(uNoise,q1+e_.xy).r+.45*texture2D(uNoise,q2+e_.xy*2.).g-h0,texture2D(uNoise,q1+e_.yx).r+.45*texture2D(uNoise,q2+e_.yx*2.).g-h0);
+          c=mix(c,vec3(.625,.475,.315)*(.80+.34*h0),dp*.72); c*=1.-dp*(.13*exp(-pow((au-.74)/.20,2.))+.16*smoothstep(.95,.55,h0)); bn.xy=mix(bn.xy,clamp(vec2(.5)+g_*vec2(-2.6,2.6),0.,1.),dp*.8*(1.-smoothstep(14.,50.,D))); }
         // tyre marks: thin ones of motorbikes that wander, and a tractor's pair with its lugs
         float nr=1.-smoothstep(9.,42.,D); if(nr>0.){ float fw=max(fwidth(u),.004),tk=0.; for(int i=0;i<4;i++){ float f=float(i); vec4 w=texture2D(uNoise,vec2(v*.0062+f*.37,f*.173+.05)); float o=(w.r-.5)*hw*2.6+(f-1.5)*hw*.34,d=abs(u-o); tk+=(1.-smoothstep(.030,.045+fw,d))*(.55+.45*smoothstep(.3,.7,abs(fract(v*11.+d*16.)-.5)*2.))*smoothstep(.36,.52,w.b)*.8; }
-          float o=(texture2D(uNoise,vec2(v*.0035,.71)).g-.5)*hw*1.2,d=abs(abs(u-o)-.62),tw=1.-smoothstep(.12,.15+fw,d); float lg=smoothstep(.25,.6,abs(fract(v*5.2+d*3.4)-.5)*2.); tk+=tw*(.35+.65*lg)*smoothstep(.40,.58,texture2D(uNoise,vec2(v*.011,.33)).a)*.9; tk*=nr*(.55+.6*rf.b); c*=1.-.30*min(tk,1.); bn.xy=mix(bn.xy,vec2(.5+.18*sign(fract(v*5.2)-.5),.5),min(tk,1.)*.5); } }
+          float o=(texture2D(uNoise,vec2(v*.0035,.71)).g-.5)*hw*1.2,d=abs(abs(u-o)-.62),tw=1.-smoothstep(.12,.15+fw,d); float lg=smoothstep(.25,.6,abs(fract(v*5.2+d*3.4)-.5)*2.); tk+=tw*(.35+.65*lg)*smoothstep(.40,.58,texture2D(uNoise,vec2(v*.011,.33)).a)*.9; tk*=nr*(.55+.6*rf.b)*(1.-.45*dp); c*=1.-.30*min(tk,1.); bn.xy=mix(bn.xy,vec2(.5+.18*sign(fract(v*5.2)-.5),.5),min(tk,1.)*.5); } }
       alb=mix(alb,c,on); gN=mix(gN,vec3(bn.x*2.-1.,1.-bn.y*2.,1.),on); gUV=mix(gUV,ru/3.,step(.5,on)); }`
         : ''
     }
@@ -504,7 +529,7 @@ export function buildRoads(scene, roads, canals, lite) {
             q = Math.hypot(du, dh);
           P.push(c[0], c[1], c[2]);
           N.push((-dh / q) * nx * 127, (du / q) * 127, (dh / q) * ny * 127, 0);
-          R.push(c[3], p[3], p[5] ?? hw, p[6] ?? k);
+          R.push(c[3], p[3], p[5] ?? hw, (p[6] ?? k) + (p[7] || 0) * 0.4);
         });
       });
       for (let i = 0; i < seg.length - 1; i++)
@@ -536,7 +561,16 @@ export function buildRoads(scene, roads, canals, lite) {
       look = s => (k ? k : worn(r, s) ? -0.45 * worn(r, s) : r.med && s > r.med[0][0] - 1 && s < r.med[r.med.length - 1][1] + 1 ? 0.25 : 0),
       // roads widen where they run into an open crossing
       line = r.p
-        .map((p, i) => [p[0], p[1], r.y[i] + lift, r.s[i], onBridge(r, r.s[i]), half + (r.loop ? 0 : 4 * worn(r, r.s[i], 55) ** 2), look(r.s[i])])
+        .map((p, i) => [
+          p[0],
+          p[1],
+          r.y[i] + lift,
+          r.s[i],
+          onBridge(r, r.s[i]),
+          half + (r.loop ? 0 : 4 * worn(r, r.s[i], 55) ** 2),
+          look(r.s[i]),
+          deepAt(r, r.s[i]),
+        ])
         .slice(i0, i1 + 1);
     // where nothing as big goes on, the road runs out in a round, ragged end
     for (const e of [0, 1]) {
@@ -585,10 +619,12 @@ export function buildRoads(scene, roads, canals, lite) {
             [hw + 0.9, 1],
             [e, 0],
           ];
+        if (r.deep) Q.splice(2, 3, ...[-1.3, -0.96, -0.74, -0.5, -0.24, 0, 0.24, 0.5, 0.74, 0.96, 1.3].map(u => [u, 1]));
+        const dp = p[7] ? p[7] * (0.85 + 0.3 * Math.sin(p[3] * 0.41) * Math.sin(p[3] * 0.17 + 1)) : 0;
         return Q.map(([u, t]) => [
           u,
           t
-            ? Math.max(p[2] - cam * Math.pow(Math.abs(u) / hw, 2) * (Math.abs(u) > hw ? 1.6 : 1), g(u) + 0.03)
+            ? dp * rut(u) + Math.max(p[2] - cam * Math.pow(Math.abs(u) / hw, 2) * (Math.abs(u) > hw ? 1.6 : 1), g(u) + 0.03)
             : g(u) - (depth(p[0] + nx * u * 2, p[1] + ny * u * 2) > 0 ? 0.9 : 0.22),
         ]);
       },
@@ -893,7 +929,8 @@ export function buildCrops(scene, data, q) {
   const sideM = patch(new THREE.MeshLambertMaterial(A2C), {
     ...base,
     key: 'crop-s',
-    fmap: `float lay_=floor(vT.z+.5); vec4 na=texture2D(uNoise,vec2(vT.x*.043+vW.y*.02,.3+vW.x*.011)),nb=texture2D(uNoise,vec2(vT.x*.21,vW.z*.013)); float vy=vT.y/(.80+.30*na.r); vec4 t_=texture(tCrop,vec3(vT.x,1.-clamp(vy,.004,.996),lay_),-.7); float D=distance(vW,cameraPosition); float near_=vT.w<1.5?smoothstep(8.,18.,D):1.; float a_=t_.a*(1.+min(D*.010,.8))*step(vy,.998); float cv=edge(a_,.42,near_); if(cv<.03) discard; vec3 c_=t_.rgb*(.74+.55*nb.g); c_=mix(c_,c_*vec3(1.12,1.0,.72),na.g*.7); diffuseColor=vec4(c_,cv);`,
+    // leaves and crops that come right up to the camera melt away
+    fmap: `float lay_=floor(vT.z+.5); vec4 na=texture2D(uNoise,vec2(vT.x*.043+vW.y*.02,.3+vW.x*.011)),nb=texture2D(uNoise,vec2(vT.x*.21,vW.z*.013)); float vy=vT.y/(.80+.30*na.r); vec4 t_=texture(tCrop,vec3(vT.x,1.-clamp(vy,.004,.996),lay_),-.7); float D=distance(vW,cameraPosition); float near_=vT.w<1.5?smoothstep(8.,18.,D):1.; float a_=t_.a*(1.+min(D*.010,.8))*step(vy,.998); float cv=edge(a_,.42,near_); cv*=smoothstep(.7,2.4,D); if(cv<.03) discard; vec3 c_=t_.rgb*(.74+.55*nb.g); c_=mix(c_,c_*vec3(1.12,1.0,.72),na.g*.7); diffuseColor=vec4(c_,cv);`,
     fnormal: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);' + LEAFY('.75'),
     flight: 'reflectedLight.indirectDiffuse*=.72+.28*vT.y; reflectedLight.directDiffuse*=.62+.38*vT.y;' + GLOW,
   });
@@ -949,8 +986,9 @@ export function buildCrops(scene, data, q) {
     key: 'tuft',
     vpars: tv,
     vbegin: tb,
-    fpars: `precision highp sampler2DArray; uniform sampler2DArray tCrop; varying vec4 vT; ${EDGE}`,
-    fmap: `vec4 t_=texture(tCrop,vec3(vT.x,1.-clamp(vT.y,.004,.996),floor(vT.z+.5)),-.8); float D=distance(vW,cameraPosition); float ex=abs(vT.x*2.-1.); float cv=edge(t_.a*(1.+min(D*.016,.5))*(1.-smoothstep(.72,1.,ex+.22*(vT.y-.35))),.42,1.); if(cv<.03) discard; diffuseColor=vec4(t_.rgb*(.78+.44*vT.w),cv);`,
+    fpars: `precision highp sampler2DArray; uniform sampler2DArray tCrop; uniform sampler2D uNoise; varying vec4 vT; ${EDGE}`,
+    // every plant gets its own ragged outline, or it looks like cut cardboard
+    fmap: `vec4 t_=texture(tCrop,vec3(vT.x,1.-clamp(vT.y,.004,.996),floor(vT.z+.5)),-.8); float D=distance(vW,cameraPosition); vec2 o_=vT.xy+vT.w*vec2(17.3,9.1); float ex=abs(vT.x*2.-1.); ex+=(texture2D(uNoise,o_*.055).r-.5)*.9+(texture2D(uNoise,o_*.19).g-.5)*.55+.28*smoothstep(.55,1.,vT.y)*ex; float cv=edge(t_.a*(1.+min(D*.016,.5))*(1.-smoothstep(.60,.86,ex+.22*(vT.y-.35))),.42,1.); cv*=smoothstep(.7,2.4,D); if(cv<.03) discard; diffuseColor=vec4(t_.rgb*(.78+.44*vT.w),cv);`,
     fnormal: 'normal=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);' + LEAFY('.75'),
     flight: 'reflectedLight.indirectDiffuse*=.50+.50*vT.y; reflectedLight.directDiffuse*=.42+.58*vT.y;' + GLOW,
   };
@@ -1227,7 +1265,7 @@ export function buildPlants(scene, data, meta, leafT, farT, q, roads) {
       vnormal: '',
       vbegin: `vU=uv; vA=aS; { vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vec3 o=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz; vD=distance(o.xz,cameraPosition.xz); transformed+=wind(w.xyz,min(position.y*.16,1.6))+vec3(sin(uTime*3.1+w.x*2.1+w.y*1.7),sin(uTime*2.7+w.z*2.3),0.)*.018; }`,
       fpars: `uniform sampler2D tLeaf; varying vec2 vU; varying float vA,vD; ${EDGE} ${LEAFC}`,
-      fmap: `vec4 t_=texture2D(tLeaf,vU,-.8); vec3 V_=vW-cameraPosition; float D=length(V_); float fc=abs(dot(normalize(cross(dFdx(vW),dFdy(vW))),V_/D)); float cv=edge(t_.a*(1.+min(D*.010,.6)),.42,1.-smoothstep(${(N0 - 3.5).toFixed(1)},${N0.toFixed(1)},vD))*smoothstep(.10,.34,fc); if(cv<.03) discard; diffuseColor=vec4(dusty(t_.rgb)*(.74+.42*vA),cv);`,
+      fmap: `vec4 t_=texture2D(tLeaf,vU,-.8); vec3 V_=vW-cameraPosition; float D=length(V_); float fc=abs(dot(normalize(cross(dFdx(vW),dFdy(vW))),V_/D)); float cv=edge(t_.a*(1.+min(D*.010,.6)),.42,1.-smoothstep(${(N0 - 3.5).toFixed(1)},${N0.toFixed(1)},vD))*smoothstep(.10,.34,fc); cv*=smoothstep(.7,2.4,D); if(cv<.03) discard; diffuseColor=vec4(dusty(t_.rgb)*(.74+.42*vA),cv);`,
       fnormal: 'if(!gl_FrontFacing) normal=-normal;' + LEAFY('.34'),
       flight:
         'reflectedLight.indirectDiffuse*=mix(vec3(.46,.52,.36),vec3(1.),vA); reflectedLight.directDiffuse*=mix(.6,1.,vA);' + GLOW + THROUGH('(.35+.65*vA)'),
@@ -1510,7 +1548,16 @@ export function buildPoles(data, V, roads) {
 function pole(m, k, lamp) {
   const big = k === 0,
     h = big ? 8.6 : 7.4;
-  m.box(-0.075, 0.075, 0, h, -0.11, 0.11, L.concrete, POLE, { ao0: 0.7 });
+  if (big) m.box(-0.075, 0.075, 0, h, -0.11, 0.11, L.concrete, POLE, { ao0: 0.7 });
+  else {
+    // the street poles look like a ladder: two legs with holes between them
+    const C = [214, 204, 192];
+    m.box(-0.13, 0.13, 0, 1.9, -0.07, 0.07, L.concrete, C, { ao0: 0.7 });
+    for (const s of [-1, 1]) m.box(s * 0.1 - 0.035, s * 0.1 + 0.035, 1.9, h, -0.06, 0.06, L.concrete, C, { ao0: 1, skip: 'u' });
+    m.fine(() => {
+      for (let y = 2.35; y < h; y += 0.66) m.box(-0.07, 0.07, y, y + 0.2, -0.05, 0.05, L.concrete, C, { ao0: 0.9, skip: 'lr' });
+    });
+  }
   const knob = (X, Y) =>
     m.fine(() =>
       m.lathe(

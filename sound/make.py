@@ -161,7 +161,6 @@ if __name__ == '__main__':
     save('goat', fade(level(clean(band(esc('5-200329-A', 0, 3.3), 220))), 0.02, 0.15))
     save('crow', fade(level(clean(band(esc('4-188287-A', 0, 3.75), 400)))))
     # birds, recorded in India
-    save('sparrow', grid(hits(clean(band(load('birds/House_Sparrow.ogg'), 1300)), 8, 0.4, 0.05, 0.34), 0.45))
     save('lapwing', calls(clean(band(load('birds/Redwattled_Lapwing.ogg'), 700)), [(0.32, 4.25), (11.3, 14.75)]))
     save('peacock', calls(clean(band(load('birds/Indian_Peafowl.ogg'), 520)), [(1.95, 3.55), (7.15, 8.95), (12.6, 16.3)]))
     # night, fire, water

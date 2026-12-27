@@ -1,5 +1,5 @@
 // Everything that moves by itself: villagers, animals, traffic, birds, flags.
-import { THREE, H, U, C, EXT, keyOf, patch, depthMat, b64, WATER_Y, inside, rnd, pick } from './core.js';
+import { THREE, H, U, C, EXT, keyOf, patch, depthMat, b64, WATER_Y, inside, into, rnd, pick } from './core.js';
 import { BODY, Contact } from './look.js';
 import { rng } from './mesher.js';
 import { paint } from './street.js';
@@ -293,6 +293,19 @@ export function vehicleGeo(m) {
       c = v.m,
       a = b64(c, Uint8Array);
     g.setAttribute('aM', new THREE.BufferAttribute(a, 3));
+    if (m.name === 'tractor' && k === 'body') {
+      // the steering wheel was drawn along its column; here it is turned square to it
+      const P = g.attributes.position,
+        N = g.attributes.normal;
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i),
+          y = P.getY(i) - 1.41,
+          z = P.getZ(i) - 0.01;
+        if (Math.abs(x) < 0.019 || Math.hypot(x, y, z) > 0.23 || Math.abs(y + z) > 0.09) continue;
+        P.setXYZ(i, x, 1.41 + z, 0.01 - y);
+        N.setXYZ(i, N.getX(i), N.getZ(i), -N.getY(i));
+      }
+    }
     G[k] = g;
   }
   return G;
@@ -476,6 +489,20 @@ const needs = (kind, bazaar) =>
   kindOfRoad = r => (r.k === 'hwy' ? 'hwy' : r.k === 'rural' || r.k === 'dirt' ? 'rural' : r.k === 'lane' ? 'lane' : 'street'),
   HOME = new Set(['ghar', 'juno', 'pucca', 'tiled', 'tall', 'kuti', 'flats']);
 
+// half the width and half the length that a parked vehicle, a person and an animal take
+const ROOM = { bike: [0.36, 1.02], scooter: [0.34, 0.92], car: [0.86, 2.05], jeep: [0.92, 2.05], tractor: [1.0, 1.75], trolley: [1.0, 1.9] },
+  SIZE = {
+    man: [0.27, 0.24],
+    dada: [0.27, 0.24],
+    woman: [0.27, 0.26],
+    kid: [0.2, 0.2],
+    dog: [0.16, 0.42],
+    goat: [0.18, 0.44],
+    cow: [0.36, 1.08],
+    buffalo: [0.42, 1.2],
+    mor: [0.2, 0.45],
+  },
+  d0_ = (a, e) => Math.abs(a.x - e.x) + Math.abs(a.y - e.y);
 export class Life {
   // from place.js of the village: zone(x, y) = what kind of place that is, people(life, data) puts everybody at its landmarks
   constructor(scene, data, models, roads, town, env, q, { zone, people, ALWAYS }) {
@@ -547,11 +574,12 @@ export class Life {
     for (const pg of bl('panchayat')) {
       for (let i = 0; i < 4; i++) this.put(i === 1 ? 'man' : 'dada', ...loc(pg, -1.25 + i * 0.85, pg.d / 2 + 0.72), pg.r + rnd(-0.35, 0.35), 'sit');
       this.put('man', ...loc(pg, -2.6, pg.d / 2 + 1.8), pg.r + 0.6, 'stand');
-      this.park('bike', ...loc(pg, 7.4, pg.d / 2 + 1.4), pg.r + 1.3, 1);
+      this.park('bike', ...loc(pg, 7.2, pg.d / 2 + 0.9), pg.r + 1.3, 1);
     }
     for (const bs of bl('shelter')) {
-      for (let i = 0; i < 3; i++) this.put(i === 1 ? 'dada' : 'man', ...loc(bs, -3.2 + i * 1.3, -bs.d / 2 + 0.75), bs.r, 'sit', { up: 0.32 });
-      this.put('woman', ...loc(bs, 2, bs.d / 2 + 1.4), bs.r, 'stand');
+      for (let i = 0; i < 3; i++) this.put(i === 1 ? 'dada' : 'man', ...loc(bs, -2.9 + i * 1.2, -bs.d / 2 + 0.75), bs.r, 'sit', { up: 0.32 });
+      this.put('woman', ...loc(bs, -0.6, bs.d / 2 + 1.6), bs.r, 'stand');
+      this.put('dada', ...loc(bs, 0.95, bs.d / 2 + 4.2), bs.r - 0.35, 'sit', { up: 0.2 }); // on the bench under the tree
     }
     for (const [k, x, y] of data.herd || []) {
       if (k === 'wade') {
@@ -559,11 +587,22 @@ export class Life {
         this.put('buffalo', x, y, rnd(0, 6.28), 'stand', { up: 0.01, s: rnd(0.92, 1.05), rate: 0.06 }).h = WATER_Y - rnd(0.72, 1.02);
         continue;
       }
-      this.put(k === 'buff' ? 'buffalo' : k, x, y, rnd(0, 6.28), Math.random() < 0.6 ? 'stand' : 'graze', { s: rnd(0.9, 1.05) });
+      const n = k === 'buff' ? 'buffalo' : k,
+        grazes = (n === 'cow' || n === 'buffalo') && Math.random() < 0.4;
+      this.put(n, x, y, rnd(0, 6.28), grazes ? 'graze' : 'stand', { s: rnd(0.9, 1.05) });
     }
-    this.town.cattle
-      .slice(0, 60)
-      .forEach(([x, y], i) => this.put(i % 5 < 3 ? 'buffalo' : 'cow', x, y, rnd(0, 6.28), i % 2 ? 'stand' : 'graze', { s: rnd(0.86, 1.03) }));
+    // cattle in the sheds: side by side, heads to the open front
+    this.town.cattle.slice(0, 90).forEach(([x, y, ry, shed], i) => {
+      for (let k = 0; k < 1 + (i % 3 === 0); k++)
+        this.put(
+          i % 5 < 3 ? 'buffalo' : 'cow',
+          x + Math.cos(ry) * (k * 1.45 - 0.4),
+          y + Math.sin(ry) * (k * 1.45 - 0.4),
+          ry + rnd(-0.16, 0.16),
+          i % 2 ? 'stand' : 'graze',
+          { s: rnd(0.86, 1.0), in: shed },
+        );
+    });
   }
   // somebody with goats, s metres along a road
   shepherd(road, s, goats) {
@@ -580,9 +619,9 @@ export class Life {
   peacock(x, y) {
     this.put('mor', x, y, rnd(0, 6.28), pick(['graze', 'stand', 'walk']), { mor: 1, roam: 1 });
   }
-  // people who wait at a building: [who, right, forward, turned by, how they stand, how high]
+  // people who wait at a building: [who, right, forward, turned by, how they stand, how high, 1 = belongs inside]
   wait(b, list) {
-    for (const [k, x, z, a, clip = 'stand', up = 0] of list) this.put(k, ...this.loc(b, x, z), b.r + a, clip, { up });
+    for (const [k, x, z, a, clip = 'stand', up = 0, inside] of list) this.put(k, ...this.loc(b, x, z), b.r + a, clip, { up, in: inside });
   }
   loc = (b, lx, lz) => [b.x + Math.cos(b.r) * lx + Math.sin(b.r) * lz, b.y + Math.sin(b.r) * lx - Math.cos(b.r) * lz];
   park(kind, x, y, ry, p, list = this.parked) {
@@ -731,10 +770,19 @@ export class Life {
       } else if ((b.t === 'patra' || b.t === 'shed') && farm) {
         for (let j = 0; j < 2; j++)
           if (r() < 0.5)
-            put(r() < 0.65 ? 'buffalo' : 'cow', b, (j - 0.5) * w, b.t === 'shed' ? -0.1 : d + 1.4, r() * 6.28, r() < 0.5 ? 'stand' : 'graze', undefined, {
-              rate: 0.09,
-              s: 0.85 + r() * 0.2,
-            });
+            put(
+              r() < 0.65 ? 'buffalo' : 'cow',
+              b,
+              (j - 0.5) * w,
+              b.t === 'shed' ? -0.1 : d + 1.4,
+              b.t === 'shed' ? (r() - 0.5) * 0.32 : r() * 6.28,
+              r() < 0.5 ? 'stand' : 'graze',
+              undefined,
+              {
+                rate: 0.09,
+                s: 0.85 + r() * 0.2,
+              },
+            );
       }
     }
     for (const t of this.stuff.get(k) || []) this.busy(t, put, clear, o.p);
@@ -891,13 +939,61 @@ export class Life {
     return [x + h.dy * n, y - h.dx * n];
   }
   put(k, x, y, ry, clip, o = {}) {
-    if (!o.up && !o.roam && clip !== 'sit') [x, y] = this.beside(x, y);
+    if (!o.up && !o.in && !o.roam && clip !== 'sit') [x, y] = this.beside(x, y);
     const a = this.agent(k, { x, y, ry, clip, rate: clip === 'graze' ? 0.09 : 0.16, ...o });
     a.h = this.roads.ground(x, y).y + (o.up || 0);
     a.fix = 1;
     if (k === 'mor' && clip === 'walk') a.rate = 0.7;
     this.A.push(a);
     return a;
+  }
+  // nothing stands inside something else: parked vehicles, people and animals step aside to the nearest free place.
+  // `in` = somebody who belongs inside (the shopkeeper, cattle in their shed)
+  settle(S) {
+    this.solids = S;
+    const box = (o, [w, d]) => ({ x: o.x, z: -o.y, c: Math.cos(o.ry), s: Math.sin(o.ry), w, d }),
+      done = [],
+      lane = (o, l) => {
+        // how far the middle line of a vehicle reaches over the edge of a road
+        let m = 0;
+        for (const q of [-l, 0, l]) {
+          const h = this.roads.at(o.x + Math.sin(o.ry) * q, o.y - Math.cos(o.ry) * q);
+          if (h) m = Math.max(m, -h.e);
+        }
+        return m;
+      },
+      place = (o, size, foot, turns) => {
+        const e0 = lane(o, size[1]),
+          x = o.x,
+          y = o.y,
+          ry = o.ry;
+        for (let r = 0; r < 4.5; r += 0.3)
+          for (let i = 0; i < (r ? 14 : 1); i++)
+            for (const t of turns) {
+              const a = i * 0.449 + r;
+              Object.assign(o, { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r, ry: ry + t });
+              if (S.depth({ ...o, w: size[0], d: size[1] }, foot) > 0.01) continue;
+              if (r && lane(o, size[1]) > Math.max(0, e0) + 0.05) continue;
+              const b = box(o, size);
+              if (done.some(q => Math.abs(q.x - b.x) + Math.abs(q.z - b.z) < 7 && into(q, b) > 0)) continue;
+              o.h += this.roads.ground(o.x, o.y).y - this.roads.ground(x, y).y;
+              done.push(b);
+              return true;
+            }
+        Object.assign(o, { x, y, ry });
+        return false;
+      };
+    this.parked = this.parked.filter(p => place(p, ROOM[p.kind] || ROOM.bike, 0, [0, 0.25, -0.25]));
+    const sat = a => a.up || a.in || a.clip === 'sit';
+    for (const a of this.A) if (a.fix && sat(a)) done.push(box(a, SIZE[a.k] || SIZE.man));
+    this.A = this.A.filter(a => !a.fix || sat(a) || place(a, SIZE[a.k] || SIZE.man, 1, a.k === 'cow' || a.k === 'buffalo' ? [0, 0.5, -0.5, 1, -1, 1.57] : [0]));
+  }
+  // a vehicle that is on no road; `move` puts it where it belongs, 'day' = not at night
+  free(kind, o) {
+    const v = { kind, v: 0, s: 0, dir: 1, ...tint(kind, o.p), roll_: 0, x: 0, y: 0, h: 0, ry: 0, d: 999, ...o };
+    if (kind === 'tractor') v.man = this.agent('dada', { clip: 'drive' });
+    this.V.push(v);
+    return v;
   }
   pace(k) {
     return k === 'kid'
@@ -1172,6 +1268,7 @@ export class Life {
     });
     n = 0;
     this.V.forEach((v, i) => {
+      if (v.move) return; // has work of its own, see free()
       const big = v.road && (v.road.k === 'hwy' || v.road.k === 'rural'),
         d = v.off ? 1e9 : Math.hypot(v.x - e.x, v.y - e.y);
       if (d < (big ? q.carFar * 1.08 : 330) && !v.jump) return;
@@ -1386,6 +1483,7 @@ export class Life {
         }
         a.x = q.x + nx * l + (a.ex || 0);
         a.y = q.y + ny * l + (a.ey || 0);
+        if (d0 < 90 && this.solids) this.solids.push(a, 0.3, 1); // round walls and parked vehicles
         a.h = this.roads.ground(a.x, a.y).y;
         const t = Math.atan2(q.dx * a.dir, -q.dy * a.dir);
         a.ry = a.seen ? a.ry + Math.atan2(Math.sin(t - a.ry), Math.cos(t - a.ry)) * Math.min(1, dt * 3) : t;
@@ -1403,10 +1501,11 @@ export class Life {
         a.x += Math.sin(a.ry) * 0.38 * dt;
         a.y -= Math.cos(a.ry) * 0.38 * dt;
         a.ry += Math.sin(U.uTime.value * 0.21 + a.ph * 9) * dt * 0.4;
+        if (d0_(a, eye) < 90 && this.solids) this.solids.push(a, 0.3, 1);
         a.h = this.roads.ground(a.x, a.y).y;
       }
       const d = Math.hypot(a.x - eye.x, a.y - eye.y);
-      if (late && !this.awake(a)) continue;
+      if (late && (a.day || !this.awake(a))) continue;
       if (d < (a.statue ? R2 * 1.6 : R2)) {
         show(a, d);
         if (d < 26 && !a.statue) this.near.push(a);
@@ -1414,7 +1513,20 @@ export class Life {
     }
     for (const v of this.V) {
       const r = v.road;
-      if (v.off || !r) continue;
+      if (!r) {
+        if (!v.move) continue;
+        v.d = 999;
+        if (late) continue;
+        v.move(v, dt, me);
+        v.light = lamp;
+        v.d = Math.hypot(v.x - eye.x, v.y - eye.y);
+        if (v.d > 420) continue;
+        this.fleet.add(v.kind, v, v.d);
+        Object.assign(v.man, { up_: 1, x: v.x - Math.sin(v.ry) * 0.52, y: v.y + Math.cos(v.ry) * 0.52, h: v.h + 1.1, ry: v.ry });
+        if (v.d < 260) show(v.man, v.d);
+        continue;
+      }
+      if (v.off) continue;
       let off = v.dir * lane(r),
         want = this.want(v);
       if (me && me.road === r && r.w < 6) {

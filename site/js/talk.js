@@ -4,13 +4,16 @@ const clamp = (v, a, b) => Math.min(Math.max(v, a), b);
 // what the guide tells at the start: line, button it points at, words on the screen. Each village adds its own (TELL in place.js)
 const TELL = {
   go_touch: ['gas', 'પેડલ દબાવો', 'Right pedal to go, left pedal to brake. Slide the handlebar between them to turn'],
-  go_keys: ['gas', 'ચાલો જઈએ', 'Arrow keys to ride. Drag, or swipe on the touchpad, to look around'],
+  go_keys: ['gas', 'ચાલો જઈએ', 'Arrow keys to ride. Drag, or swipe on the touchpad, to look around. K shows all keys'],
   walk_touch: ['pad', 'ચાલતા ફરો', 'Push the round knob up to walk'],
-  walk_keys: ['pad', 'ચાલતા ફરો', 'Arrow keys to walk. Drag, or swipe on the touchpad, to look around'],
+  walk_keys: ['pad', 'ચાલતા ફરો', 'Arrow keys to walk. Drag, or swipe on the touchpad, to look around. K shows all keys'],
   can_lift: ['', 'લિફ્ટ આપો', 'If someone raises a hand, stop and give them a lift'],
   can_temple: ['', 'દર્શન કરો', 'At a temple, get down, go in and ring the bell'],
   can_map: ['mini', 'નકશો', 'Touch the round map to pick a place'],
   enjoy: ['', 'શાંતિથી ફરો', 'Enjoy your ride'],
+  // the sandy road (sand.js)
+  sand: ['', 'ઊંડી રેતી', 'Deep sand ahead. Go slow, turn gently and stay in the wheel tracks'],
+  fell: ['', 'વાગ્યું તો નથી ને?', 'Not hurt? Come, pick up the bike'],
 };
 
 export class Talk {
@@ -23,6 +26,7 @@ export class Talk {
       lines: { ...TELL, ...own },
       bell: BELLS || [],
       on: true,
+      folk: true,
       list: {},
       buf: {},
       q: [],
@@ -107,7 +111,7 @@ export class Talk {
   // someone in the village speaks; calling for a lift waits until nobody else talks
   person(a, id, wait) {
     const who = a.k;
-    if (!this.able || !this.has(who, id)) return false;
+    if (!this.folk || !this.able || !this.has(who, id)) return false;
     if (wait && (this.now || this.q.length)) return false;
     const n = this.now;
     if (n) {

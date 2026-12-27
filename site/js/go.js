@@ -33,6 +33,18 @@ export function autoTo(ids, text) {
   if (W.ride.up) return say('પહેલા નીચે ઊતરો', 'Climb down from the tank first');
   const L = W.foot.lift || W.foot.board;
   const tour = ids === 'tour';
+  if (!L && tour && W.game.on) {
+    // living here: to the next stop of the job
+    const t = W.game.target();
+    if (W.game.doh) return say('વારાફરતી', 'Milk her yourself: left hand, right hand, left hand');
+    if (!t) return W.book.show('work');
+    if (t.foot) {
+      // in the yard, round the walls and posts
+      if (!W.ride.goBy(t, () => setAuto(false))) return say(t.gu, t.en);
+    } else W.ride.goTo([{ x: t.x, y: t.y }], () => setAuto(false));
+    setAuto(true);
+    return say(t.gu, t.en);
+  }
   if (tour) ids = W.place.tourFrom(W.ride.x);
   if (L && tour) {
     // with somebody on the back seat, or just getting on, take them where they want to go

@@ -145,9 +145,9 @@ export const TANK = { look: [32, -104], gu: 'ટાંકી ઉપરથી આ
 export const SHARP_SIGNS = true; // there is a larger picture of the signboards for computers, signs_hd.webp
 // the icon of each place in the list under the map; the others are temples
 export const KIND = {
-  cow: 'cow',
-  harigau: 'cow',
-  jalgau: 'cow',
+  cow: 'gay',
+  harigau: 'gay',
+  jalgau: 'gay',
   nagar: 'office',
   panch: 'office',
   adarsh: 'school',
@@ -157,7 +157,7 @@ export const KIND = {
   vidya: 'school',
   chc: 'care',
   eye: 'care',
-  library: 'book',
+  library: 'library',
   post: 'post',
   tank: 'tank',
   station: 'train',

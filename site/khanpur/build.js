@@ -32,9 +32,19 @@ import {
   floor,
   stop,
   bell,
+  barLeaf,
+  shrineRoom,
+  mala,
+  sanctum,
 } from '../js/parts.js';
 import { T, SOLID, steps, walled } from '../js/buildings.js';
 import { beside, onPosts, milestone } from '../js/roadside.js';
+// more builders: the road to Vipul's house, that house, the temple yards, the home in the game
+import { buildSides } from './farm.js';
+import './vado.js';
+import './yards.js';
+import './ghar.js';
+import { buildDrains } from './drain.js';
 
 // the school's front gate, from a photo: pink posts and wing walls, leaves in orange, white and green,
 // and the name on an arch. One leaf stands open.
@@ -1571,7 +1581,11 @@ T.parlour = (m, b, r, S) => {
   });
   const zz = d + 0.7,
     y = 2.75;
-  for (const s of [-1, 1]) m.pole([s * (w + 0.1), 0, zz], [s * (w + 0.1), y + 1.6, zz], 0.055, L.flat, I, 6);
+  for (const s of [-1, 1]) {
+    m.pole([s * (w + 0.1), 0, zz], [s * (w + 0.1), y + 1.6, zz], 0.055, L.flat, I, 6);
+    m.box(s * (w + 0.1) - 0.09, s * (w + 0.1) + 0.09, 0, y, zz - 0.26, zz - 0.08, L.plaster, [226, 190, 178], { ao0: 0.7, skip: 'tu' });
+    stop(m, s * (w + 0.1) - 0.12, s * (w + 0.1) + 0.12, zz - 0.28, zz + 0.08, { thin: 1 });
+  }
   m.box(-w - 0.1, w + 0.1, y, y + 1.3, zz - 0.02, zz + 0.05, L.flat, [226, 236, 240]);
   S('dukan', 0, y + 0.65, zz + 0.07, b.w * 0.98, b.w * 0.98 * 0.1875 * 1.25, m);
   m.quad([-w - 0.1, y, zz], [w + 0.1, y, zz], [w + 0.1, h, z], [-w - 0.1, h, z], L.tin, [190, 200, 206], 1);
@@ -1606,112 +1620,416 @@ T.barn = (m, b, r, S, F, G) => {
   m.box(-w * 0.92, w * 0.92, 0, 0.7, -0.5, 0.5, L.concrete, [236, 228, 214], { lt: L.hay, ao0: 0.6 });
   for (let i = 0; i < n; i++) G.push([-w + (2 * w * (i + 0.5)) / n, 2.1], [-w + (2 * w * (i + 0.3)) / n, -2.1]);
 };
-T.home = (m, b, r, S, F, G) => {
-  // the family's 42 x 60 ft plan: garden west, road south, cattle yard east, stairs north
-  const w = 6.4,
-    d = 9.15,
-    wall = [250, 244, 230],
-    band = [150, 70, 44],
-    col = [104, 66, 40],
-    p = 0.5,
-    h = p + 3.2,
-    c = { wall, col },
-    cap = [176, 96, 60];
-  // open court (aangan) on the entry (west) side, rooms wrap it; osari with the swing looks onto the court
-  m.box(-w, w, 0, 0.12, -d, d, L.pavers, WHITE, { skip: 'u' });
-  const X0 = -w + 4.3;
-  m.box(X0, w, 0.12, p, -d, d, L.floor, [238, 232, 222], { ao0: 0.6 });
-  const room = (x0, x1, z0, z1, f) => {
-    m.sub(0, 0, 0, 0, () => {
-      m.wall(x0, x1, p, h, z1, L.plaster, wall, f.f || [], { band: p + 0.85, bt: band, bl: L.plaster, u: r() });
-      (f.f || []).forEach(q =>
-        q.dr
-          ? doorAt(m, (q.x0 + q.x1) / 2, q.y0, q.x1 - q.x0, q.y1 - q.y0, z1, r, { ...c, open: false })
-          : windowAt(m, (q.x0 + q.x1) / 2, q.y0, q.x1 - q.x0, q.y1 - q.y0, z1, r, c),
-      );
-    });
-    const face = (ax, az, ry, len, q = []) =>
-      m.sub(ax, 0, az, ry, () => {
-        m.wall(-len, len, p, h, 0, L.plaster, wall, q, { band: p + 0.85, bt: band, bl: L.plaster, u: r() });
-        q.forEach(k =>
-          k.dr
-            ? doorAt(m, (k.x0 + k.x1) / 2, k.y0, k.x1 - k.x0, k.y1 - k.y0, 0, r, { ...c, open: false })
-            : windowAt(m, (k.x0 + k.x1) / 2, k.y0, k.x1 - k.x0, k.y1 - k.y0, 0, r, c),
-        );
+/* ---------- the lane opposite Vijay store: the Chamunda temple in its yard ---------- */
+T.chamunda = (m, b, r, S, F) => {
+  // low cream building: the shrine on the right behind an iron grill, under a painted roof wall and a tin porch; a store room
+  // with yellow doors on the left. The outside is from the pictures, the inside and the bell are guesses
+  const w = b.w / 2,
+    zb = -b.d / 2,
+    zf = 1.0,
+    xc = w - 2.15,
+    C = [242, 206, 186],
+    s0 = 2.15,
+    p = 0.3,
+    h = 2.75;
+  // store room
+  m.box(-w, xc - s0, 0, 2.42, zb, zf, L.plaster, C, { ao0: 0.6, skip: 'rt' });
+  m.quad([-w - 0.12, 2.42, zf + 0.22], [xc - s0, 2.42, zf + 0.22], [xc - s0, 2.62, zb - 0.1], [-w - 0.12, 2.62, zb - 0.1], L.sheet, [214, 206, 198], 1);
+  m.box(-w - 0.12, xc - s0, 2.36, 2.42, zf, zf + 0.22, L.sheet, [196, 188, 180], { ao0: 0.6 });
+  m.sub(-w * 0.645, 0.1, zf + 0.012, 0, () => {
+    const Y = [228, 166, 66],
+      B = [120, 66, 34];
+    m.box(-0.68, 0.68, 0, 2.06, -0.01, 0.025, L.planks, [206, 146, 58], { rot: true });
+    for (const q of [-1, 1])
+      for (const y of [0.1, 1.06]) {
+        const x0 = q < 0 ? -0.62 : 0.03,
+          x = x0 + 0.295,
+          Y1 = y + 0.45;
+        m.box(x0, x0 + 0.59, y, y + 0.9, 0.025, 0.04, L.planks, Y, { rot: true });
+        m.fine(() => {
+          for (const [k, c, z] of [
+            [1, B, 0.044],
+            [0.68, Y, 0.048],
+            [0.3, B, 0.052],
+          ])
+            m.quad([x - 0.19 * k, Y1, z], [x, Y1 - 0.31 * k, z], [x + 0.19 * k, Y1, z], [x, Y1 + 0.31 * k, z], L.flat, c);
+        });
+      }
+    m.box(-0.012, 0.012, 0.06, 2.0, 0.03, 0.055, L.flat, B);
+  });
+  // the shrine room, open in front, with the grill
+  m.box(xc - s0, w, 0, p, zb, zf, L.plaster, [206, 176, 160], { ao0: 0.6, lt: L.floor, tt: [240, 232, 220] });
+  m.sub(xc, 0, 0, 0, () => {
+    const a = 1.72,
+      G = [240, 220, 180],
+      K = [146, 96, 72],
+      z = zf - 0.1;
+    shrineRoom(m, s0, p, h, zf - s0, a, 2.32, L.plaster, C, [248, 226, 206]);
+    sanctum(m, 'chamunda', p, zb + 0.2, s0 - 0.2, 2.6);
+    for (const q of [-1, 1]) {
+      m.box(q * (a + 0.2) - 0.2, q * (a + 0.2) + 0.2, 0, 2.62, zf, zf + 0.05, L.oldplaster, [226, 190, 172], { skip: 'b' });
+      const x0 = q < 0 ? -a : 0.62,
+        x1 = q < 0 ? -0.62 : a;
+      for (const x of [x0 + 0.03, x1 - 0.03]) m.box(x - 0.04, x + 0.04, p, 2.32, z - 0.03, z + 0.03, L.flat, G);
+      for (const y of [p, p + 0.95, 2.24]) m.box(x0, x1, y, y + 0.08, z - 0.03, z + 0.03, L.flat, G);
+      for (let i = 1; i < 9; i++)
+        m.box(x0 + ((x1 - x0) * i) / 9 - 0.011, x0 + ((x1 - x0) * i) / 9 + 0.011, p, 2.3, z - 0.012, z + 0.012, L.flat, K, { skip: 'tu' });
+      stop(m, x0, x1, z - 0.06, z + 0.06, { thin: 1 });
+      // the two leaves of the door stand open, inwards
+      m.sub(q * 0.6, 0, z - 0.02, q * 1.45, () => {
+        for (const x of [0.03, 0.54]) m.box(-q * x - 0.03, -q * x + 0.03, p + 0.04, 2.22, -0.02, 0.02, L.flat, G);
+        for (const y of [p + 0.04, p + 1.0, 2.14]) m.box(Math.min(0, -q * 0.57), Math.max(0, -q * 0.57), y, y + 0.07, -0.02, 0.02, L.flat, G);
+        for (let i = 1; i < 5; i++)
+          m.box(-q * (0.03 + i * 0.105) - 0.01, -q * (0.03 + i * 0.105) + 0.01, p + 0.05, 2.2, -0.01, 0.01, L.flat, K, { skip: 'tu' });
       });
-    face((x0 + x1) / 2, z0, Math.PI, (x1 - x0) / 2, f.b);
-    face(x1, (z0 + z1) / 2, Math.PI / 2, (z1 - z0) / 2, f.r);
-    face(x0, (z0 + z1) / 2, -Math.PI / 2, (z1 - z0) / 2, f.l);
-  };
-  const D = (x, W = 1.1, Hh = 2.15) => ({ ...hole(x, p, W, Hh), dr: 1 }),
-    Wn = (x, W = 1.3) => hole(x, p + 0.95, W, 1.25),
-    xo = X0 + 2.5;
-  room(xo, w, -d, d, { f: [Wn(3)], b: [Wn(-3)], r: [Wn(-6), Wn(6), Wn(0, 1)], l: [D(0, 1.3), Wn(-3.2), Wn(3.2), Wn(-7), D(7)] });
-  m.box(X0 - 0.35, w + 0.2, h, h + 0.16, -d - 0.2, d + 0.2, L.concrete, [250, 246, 238], { ao0: 0.85 });
-  m.box(X0 - 0.38, X0 - 0.35, h - 0.05, h + 0.22, -d - 0.2, d + 0.2, L.plaster, band, { skip: 'r' });
-  for (let i = 0; i < 6; i++) pillar(m, X0 + 0.22, -d + 0.3 + (i * (2 * d - 0.6)) / 5, p, h, [250, 248, 240], cap, true);
-  parapet(m, X0 - 0.3, w + 0.1, -d - 0.1, d + 0.1, h + 0.16, 0.8, wall, cap, r);
-  tankOn(m, w - 1.4, h + 0.16, -d + 2.4, r);
-  dish(m, w - 1.2, h + 0.9, 2, 1);
-  for (const [a, e, f, g] of [
-    [-w, -d, -w, -1.4],
-    [-w, 1.4, -w, d],
+    }
+    m.box(-0.8, 0.8, 0.14, p, zf, zf + 0.36, L.floor, [250, 246, 240]);
+    floor(m, -s0 + 0.2, s0 - 0.2, zb + 0.2, zf, p, p, 2.6);
+    floor(m, -0.8, 0.8, zf, zf + 0.5, p, 0.14);
+    // garland over the door
+    mala(m, [-0.62, 2.2, zf + 0.08], [0.62, 2.2, zf + 0.08], 0.16, 14);
+  });
+  // painted roof wall
+  const y0 = h,
+    y1 = h + 0.94,
+    e = 0.14;
+  m.box(xc - s0 - e, w + e, y0 - 0.02, y1, zb - e, zf + e, L.plaster, C, { ao0: 0.8, skip: 'u', lt: L.concrete, tt: [226, 214, 202] });
+  m.box(xc - s0 - e - 0.03, w + e + 0.03, y1, y1 + 0.05, zb - e - 0.03, zf + e + 0.03, L.plaster, [246, 214, 198]);
+  S('chamunda', xc, (y0 + y1) / 2, zf + e + 0.012, 4.3, 0.94, m);
+  for (const [x, a] of [
+    [w + e + 0.012, Math.PI / 2],
+    [xc - s0 - e - 0.012, -Math.PI / 2],
   ])
-    wallRun(m, a, e, f, g, 1.7, L.plaster, wall, { cap, cl: L.plaster });
-  wallRun(m, X0, -d, -w, -d, 1.7, L.plaster, wall, { cap, cl: L.plaster });
-  wallRun(m, -w, d + 0.1, w, d + 0.1, 3.05, L.plaster, wall, { cap, cl: L.plaster });
-  m.sub(-w, 0, 0, -Math.PI / 2, () => gatePosts(m, 0, 0, 2.4, 2.3, wall, cap, [58, 44, 38]));
-  stairs(m, xo + 0.6, -d - 0.75, -1, 0, 0.1, 1, CEM);
-  m.sub(xo, 0, -d - 0.75, Math.PI / 2, () => stairs(m, 0, 0.2, 1, h, 1.0, 18, CEM)); // against the north wall
-  const hx = X0 + 1.25,
-    hz = 4.6;
-  m.box(hx - 0.05, hx + 0.05, h - 0.06, h, hz - 1.1, hz + 1.1, L.planks, WOOD);
-  for (const z of [-0.75, 0.75]) for (const x of [-0.28, 0.28]) m.pole([hx, h - 0.05, hz + z], [hx + x, p + 0.52, hz + z], 0.012, L.flat, [196, 160, 80], 4);
-  m.box(hx - 0.36, hx + 0.36, p + 0.46, p + 0.53, hz - 0.85, hz + 0.85, L.planks, [168, 104, 58]);
-  m.box(hx + 0.32, hx + 0.37, p + 0.53, p + 1.0, hz - 0.85, hz + 0.85, L.planks, [168, 104, 58]);
+    m.sub(x, 0, (zb + zf) / 2, a, () => S('chambaj', 0, (y0 + y1) / 2, 0, 4.3, 0.94, m));
+  // tin porch on thin posts, a low wall on its right
+  const P0 = xc - s0 - 0.35,
+    P1 = w + 0.75,
+    z1 = b.d / 2 + 0.1,
+    I = [140, 140, 144];
+  m.box(P0, P1, 0, 0.14, zf, z1 - 0.15, L.concrete, [222, 200, 176], { ao0: 0.6 });
+  m.quad([P0 - 0.1, 2.4, z1], [P1 + 0.1, 2.4, z1], [P1 + 0.1, 2.68, zf + 0.1], [P0 - 0.1, 2.68, zf + 0.1], L.tin, [206, 200, 194], 1);
+  m.quad([P1 + 0.1, 2.37, z1], [P0 - 0.1, 2.37, z1], [P0 - 0.1, 2.65, zf + 0.1], [P1 + 0.1, 2.65, zf + 0.1], L.tin, [150, 140, 132], 0.5);
+  for (const x of [P0 + 0.1, P1 - 0.1]) {
+    m.pole([x, 0.1, z1 - 0.25], [x, 2.4, z1 - 0.25], 0.035, L.flat, I, 6);
+    m.pole([x, 0.1, zf + 0.25], [x, 2.62, zf + 0.25], 0.03, L.flat, I, 5);
+    m.pole([x, 2.38, z1 - 0.1], [x, 2.62, zf + 0.12], 0.022, L.flat, I, 4);
+    stop(m, x - 0.06, x + 0.06, z1 - 0.31, z1 - 0.19, { thin: 1 });
+  }
+  m.pole([P0, 2.36, z1 - 0.25], [P1, 2.36, z1 - 0.25], 0.025, L.flat, I, 4);
+  m.pole([P0, 2.5, zf + 1.1], [P1, 2.5, zf + 1.1], 0.022, L.flat, I, 4);
+  m.box(P1 - 0.32, P1 - 0.14, 0, 0.92, zf, z1 - 0.4, L.oldplaster, [214, 194, 178], { ao0: 0.6 });
+  stop(m, P1 - 0.34, P1 - 0.12, zf, z1 - 0.4, { thin: 1 });
+  stop(m, -w, xc - s0, zb, zf);
+  floor(m, P0, P1, zf, z1 - 0.15, 0.14, 0.14, 2.4);
+  floor(m, P0, P1, z1 - 0.15, z1 + 0.35, 0.14, 0);
+  bell(m, xc, 2.49, zf + 1.1, 2.06, 0.85);
+};
+T.dwar = (m, b, r) => {
+  // the yard's gate: two white posts with pink tops and painted zigzags, both leaves open
+  const X = b.w / 2 - 0.32,
+    W = [246, 240, 232];
+  for (const q of [-1, 1]) {
+    const x = q * X;
+    m.box(x - 0.32, x + 0.32, 0, 2.1, -0.26, 0.26, L.plaster, W, { ao0: 0.6 });
+    m.box(x - 0.4, x + 0.4, 2.1, 2.24, -0.34, 0.34, L.plaster, [236, 160, 152]);
+    m.box(x - 0.36, x + 0.36, 2.24, 2.36, -0.3, 0.3, L.plaster, [226, 142, 136]);
+    for (const s of [0, Math.PI])
+      m.sub(x, 0, 0, s, () => {
+        for (const e of [-0.25, 0.25]) m.box(e - 0.018, e + 0.018, 0.1, 2.08, 0.26, 0.266, L.flat, [160, 142, 70], { skip: 'b' });
+        for (let i = 0; i < 9; i++) {
+          const y = 0.22 + i * 0.2;
+          for (const g of [-1, 1]) {
+            const A = [g * 0.2, y + 0.16, 0.268],
+              B = [0, y, 0.268],
+              C_ = [0, y + 0.05, 0.268],
+              D = [g * 0.2, y + 0.21, 0.268];
+            g > 0
+              ? m.quad(B, A, D, C_, L.flat, i % 3 === 1 ? [226, 142, 136] : [150, 140, 138])
+              : m.quad(A, B, C_, D, L.flat, i % 3 === 1 ? [226, 142, 136] : [150, 140, 138]);
+          }
+        }
+      });
+    m.sub(q * (X - 0.34), 0.05, -0.05, q > 0 ? Math.PI / 2 + 0.12 : Math.PI / 2 - 0.12, () => barLeaf(m, X - 0.36, 1.9, [214, 210, 204]));
+  }
+};
+T.bench = (m, b, r) => {
+  // moulded cement bench; name plates are left out
+  const w = b.w / 2,
+    C = [244, 230, 212],
+    P = [232, 150, 140];
+  for (const s of [-1, 1]) {
+    m.box(s * (w - 0.28) - 0.09, s * (w - 0.28) + 0.09, 0, 0.4, -0.2, 0.2, L.plaster, C, { ao0: 0.6 });
+    m.box(s * (w - 0.05) - 0.05, s * (w - 0.05) + 0.05, 0.38, 0.66, -0.26, 0.24, L.plaster, C);
+  }
+  m.box(-w, w, 0.38, 0.45, -0.26, 0.26, L.plaster, C, { ao0: 0.8 });
+  m.quad([-w, 0.45, -0.2], [w, 0.45, -0.2], [w, 0.98, -0.36], [-w, 0.98, -0.36], L.plaster, C);
+  m.quad([w, 0.38, -0.27], [-w, 0.38, -0.27], [-w, 0.98, -0.43], [w, 0.98, -0.43], L.plaster, C, 0.85);
+  m.quad([-w, 0.98, -0.36], [w, 0.98, -0.36], [w, 0.98, -0.43], [-w, 0.98, -0.43], L.plaster, C);
+  for (const s of [-1, 1]) {
+    const a = [s * w, 0.4, -0.2],
+      c = [s * w, 0.98, -0.36],
+      d = [s * w, 0.98, -0.43],
+      e = [s * w, 0.4, -0.27];
+    s > 0 ? m.quad(a, e, d, c, L.plaster, C, 0.8) : m.quad(e, a, c, d, L.plaster, C, 0.8);
+  }
+  m.fine(() => m.quad([w * 0.7, 0.55, -0.322], [-w * 0.7, 0.55, -0.322], [-w * 0.7, 0.86, -0.405], [w * 0.7, 0.86, -0.405], L.flat, P));
+};
+T.kothar = (m, b, r) => {
+  // small shed of bare cement, its end walls higher than the tin roof between them
+  const w = b.w / 2,
+    d = b.d / 2,
+    G = [190, 182, 174],
+    h = 2.15,
+    t = 3.0;
+  m.wall(-w, w, 0, h, d, L.concrete, G, [hole(0.2, 1.45, 0.95, 0.24)]);
+  m.quad([-0.3, 1.43, d - 0.12], [0.7, 1.43, d - 0.12], [0.7, 1.72, d - 0.12], [-0.3, 1.72, d - 0.12], L.flat, [34, 30, 30], 0.6);
+  m.sub(0, 0, -d, Math.PI, () => m.wall(-w, w, 0, h, 0, L.concrete, G));
+  for (const s of [1, -1])
+    m.sub(s * w, 0, 0, (s * Math.PI) / 2, () => {
+      for (const [z, a] of [
+        [0.06, 0],
+        [-0.16, Math.PI],
+      ])
+        m.sub(0, 0, z, a, () => {
+          m.wall(-d, d, 0, h, 0, L.concrete, [204, 194, 184]);
+          m.quad([-d, h, 0], [d, h, 0], [0.25, t + 0.18, 0], [-0.25, t + 0.18, 0], L.concrete, [204, 194, 184]);
+        });
+      m.quad([d, h, 0.06], [d, h, -0.16], [0.25, t + 0.18, -0.16], [0.25, t + 0.18, 0.06], L.concrete, [214, 204, 194]);
+      m.quad([-d, h, -0.16], [-d, h, 0.06], [-0.25, t + 0.18, 0.06], [-0.25, t + 0.18, -0.16], L.concrete, [214, 204, 194]);
+      m.quad([-0.25, t + 0.18, 0.06], [0.25, t + 0.18, 0.06], [0.25, t + 0.18, -0.16], [-0.25, t + 0.18, -0.16], L.concrete, [214, 204, 194]);
+    });
+  m.quad([-w, h - 0.06, d + 0.3], [w, h - 0.06, d + 0.3], [w, t, 0], [-w, t, 0], L.tin, [222, 220, 220]);
+  m.quad([w, h - 0.06, -d - 0.3], [-w, h - 0.06, -d - 0.3], [-w, t, 0], [w, t, 0], L.tin, [222, 220, 220]);
+  m.quad([w, h - 0.09, d + 0.3], [-w, h - 0.09, d + 0.3], [-w, h + 0.06, d], [w, h + 0.06, d], L.tin, [120, 112, 106], 0.45);
+};
+T.thambh = m => {
+  // old tiled post with a stepped top and a lotus on its side
+  const C = [246, 224, 200], // cement, not plaster: no bricks may show through the tiles
+    D = [176, 156, 136];
+  m.box(-0.3, 0.3, 0, 1.5, -0.3, 0.3, L.concrete, C, { ao0: 0.55 });
+  m.fine(() => {
+    for (const a of [0, 1, 2, 3])
+      m.sub(0, 0, 0, (a * Math.PI) / 2, () => {
+        for (let i = 1; i < 9; i++) m.box(-0.3, 0.3, i * 0.165, i * 0.165 + 0.012, 0.3, 0.304, L.flat, D, { skip: 'b' });
+        for (let i = -1; i < 2; i++) m.box(i * 0.15 - 0.006, i * 0.15 + 0.006, 0.02, 1.48, 0.3, 0.304, L.flat, D, { skip: 'b' });
+      });
+    m.sub(0.31, 0.95, 0, Math.PI / 2, () => {
+      for (let i = -2; i < 3; i++)
+        m.quad(
+          [-0.02 + i * 0.02, 0, 0.004],
+          [0.02 + i * 0.02, 0, 0.004],
+          [i * 0.075 + 0.02, 0.2 - Math.abs(i) * 0.035, 0.004],
+          [i * 0.075 - 0.02, 0.2 - Math.abs(i) * 0.035, 0.004],
+          L.flat,
+          [196, 160, 96],
+        );
+    });
+  });
+  for (const [a, y0, y1] of [
+    [0.37, 1.5, 1.6],
+    [0.3, 1.6, 1.69],
+    [0.23, 1.69, 1.77],
+  ])
+    m.box(-a, a, y0, y1, -a, a, L.concrete, C);
   m.lathe(
     [
-      [0.3, 0.12],
-      [0.34, 0.3],
-      [0.26, 0.62],
-      [0.36, 0.8],
-      [0.34, 0.84],
-      [0, 0.8],
+      [0.2, 1.77],
+      [0.19, 1.83],
+      [0.12, 1.88],
+      [0, 1.9],
     ],
-    -w + 2.0,
-    -3.4,
-    4,
-    L.plaster,
-    SAFFRON,
-    { turn: Math.PI / 4 },
-  );
-  m.lathe(
-    [
-      [0.02, 0.8],
-      [0.12, 0.95],
-      [0.2, 1.15],
-      [0.13, 1.35],
-      [0, 1.45],
-    ],
-    -w + 2.0,
-    -3.4,
+    0,
+    0,
     8,
-    L.flat,
-    [70, 116, 52],
-  ); // tulsi
-  // cattle yard on the east, low wall at window-sill height
-  const e1 = w + 13;
-  for (const [a, z0, f, z1] of [
-    [w + 0.9, d, e1, d],
-    [e1, d, e1, -d],
-    [e1, -d, w + 0.9, -d],
-    [w + 0.9, -d, w + 0.9, d],
-  ])
-    wallRun(m, a, z0, f, z1, 1.35, L.brick, WHITE);
-  m.sub(w + 7.4, 0, -d + 2.7, 0, () => T.shed(m, { w: 9.5, d: 4.6 }, r));
-  G.push([w + 5, 3], [w + 8.5, 1.5], [w + 11, 5]);
-  // garden on the west
-  for (let i = 0; i < 9; i++) m.box(-w - 9.5, -w - 0.6, 0, 0.16, -d + 1 + i * 1.95, -d + 1.12 + i * 1.95, L.brick, WHITE, { skip: 'u' });
+    L.concrete,
+    C,
+  );
+};
+T.dhag = (m, b, r) => {
+  // a low heap: 0 = earth and stones with dry grass, 1 = dung and ash, 2 = broken blocks and bricks
+  const k = b.c || 0,
+    T_ = [
+      [224, 190, 166],
+      [176, 138, 112],
+      [214, 194, 176],
+    ][k],
+    top = [0.42, 0.7, 0.4][k] + 0.04 * Math.min(b.w, 8),
+    A = [...Array(5)].map(() => r() * 6.28),
+    hgt = (x, z) => {
+      const e = Math.hypot(x / (b.w / 2), z / (b.d / 2)) * (1 + 0.1 * Math.sin(Math.atan2(z, x) * 3 + A[4]));
+      if (e >= 1) return -0.05;
+      return (
+        -0.05 +
+        top *
+          (1 - e * e) ** 1.3 *
+          (0.86 +
+            0.13 * Math.sin(x * 1.1 + A[0]) * Math.sin(z * 1.3 + A[1]) +
+            0.06 * Math.sin(x * 2.9 + z * 2.1 + A[2]) +
+            0.035 * Math.sin(x * 6.1 - z * 5.3 + A[3]))
+      );
+    },
+    R = 9,
+    N = 26,
+    I = [];
+  for (let i = 0; i <= R; i++)
+    for (let j = 0; j <= N; j++) {
+      const e = i / R,
+        a = (j / N) * 6.2832,
+        x = (Math.cos(a) * e * b.w) / 2,
+        z = (Math.sin(a) * e * b.d) / 2,
+        n = [hgt(x - 0.15, z) - hgt(x + 0.15, z), 0.3, hgt(x, z - 0.15) - hgt(x, z + 0.15)],
+        q = Math.hypot(...n);
+      I.push(
+        m.v(
+          [x, hgt(x, z), z],
+          n.map(v => v / q),
+          x / 2.2,
+          z / 2.2,
+          T_.map(v => v * (0.9 + 0.14 * Math.sin(x * 2.3 + z * 3.1 + A[2]))),
+          0.94,
+          k === 1 ? L.soil : L.sand,
+        ),
+      );
+    }
+  const G = (i, j) => I[i * (N + 1) + j];
+  for (let i = 0; i < R; i++) for (let j = 0; j < N; j++) m.J.push(G(i, j), G(i + 1, j + 1), G(i + 1, j), G(i, j), G(i, j + 1), G(i + 1, j + 1));
+  const at = q => {
+    const a = r() * 6.28,
+      e = Math.sqrt(r()) * q,
+      x = (Math.cos(a) * e * b.w) / 2,
+      z = (Math.sin(a) * e * b.d) / 2;
+    return [x, Math.max(0, hgt(x, z)), z];
+  };
+  // dry grass and a few weeds grow on it
+  const tuft = (n, big) => {
+    for (let i = 0; i < n; i++) {
+      const [x, y, z] = at(1.12),
+        green = r() < 0.22,
+        c = pick(
+          r,
+          green
+            ? [
+                [112, 132, 58],
+                [132, 146, 70],
+              ]
+            : [
+                [214, 158, 84],
+                [196, 138, 72],
+                [222, 178, 108],
+              ],
+        ),
+        h = (big ? 0.24 : 0.14) + r() * 0.2;
+      for (let j = 0; j < (big ? 7 : 5); j++) {
+        const g = r() * 6.28,
+          s = 0.012 + r() * 0.016,
+          l = h * (0.25 + r() * 0.6),
+          p = [x + (r() - 0.5) * 0.16, y - 0.02, z + (r() - 0.5) * 0.16],
+          a = [p[0] - Math.sin(g) * s, p[1], p[2] + Math.cos(g) * s],
+          d = [p[0] + Math.sin(g) * s, p[1], p[2] - Math.cos(g) * s],
+          o = [p[0] + Math.cos(g) * l, p[1] + h * (0.7 + r() * 0.5), p[2] + Math.sin(g) * l];
+        m.tri(a, d, o, L.flat, c, 0.95);
+        m.tri(d, a, o, L.flat, c, 0.8);
+      }
+    }
+  };
+  if (k !== 1) tuft(26, 1);
+  m.fine(() => {
+    if (k !== 1) tuft(Math.round(b.w * 13), 0);
+    for (let i = 0; i < [60, 40, 90][k]; i++) {
+      const [x, y, z] = at(1.1);
+      if (k === 1) {
+        const l = 0.12 + r() * 0.24,
+          g = r() * 6.28;
+        m.pole(
+          [x, y + 0.01, z],
+          [x + Math.cos(g) * l, y + 0.03 + r() * 0.05, z + Math.sin(g) * l],
+          0.006,
+          L.flat,
+          pick(r, [
+            [204, 160, 96],
+            [176, 128, 78],
+            [150, 96, 60],
+          ]),
+          3,
+        );
+      } else {
+        const g = k === 2 ? 0.06 + r() * 0.12 : 0.025 + r() * 0.06;
+        m.sub(x, y - 0.02, z, r() * 6.28, () =>
+          m.box(
+            -g,
+            g,
+            0,
+            g * (0.5 + r() * 0.6),
+            -g * 0.6,
+            g * 0.6,
+            k === 2 ? L.concrete : L.flat,
+            pick(
+              r,
+              k === 2
+                ? [
+                    [204, 190, 178],
+                    [186, 172, 164],
+                    [196, 132, 104],
+                  ]
+                : [
+                    [168, 144, 122],
+                    [186, 162, 138],
+                    [146, 122, 102],
+                  ],
+            ),
+            { skip: 'u' },
+          ),
+        );
+      }
+    }
+  });
+};
+T.kanta = (m, b, r) => {
+  // cut baval lying dry: thin grey limbs, a low tangle of twigs, brown leaves
+  const w = b.w / 2,
+    d = b.d / 2,
+    seg = (x, y, z, g, l, h, t, c, n) => {
+      // one bent branch with side twigs
+      let q = [x, y, z],
+        a = g;
+      for (let i = 1; i <= n; i++) {
+        a += (r() - 0.5) * 0.7;
+        const e = [q[0] + (Math.cos(a) * l) / n, Math.max(0.04, y + h * Math.sin((i / n) * 2.7) + (r() - 0.5) * 0.08), q[2] + (Math.sin(a) * l) / n];
+        m.pole(q, e, t * (1.1 - i / n), t > 0.03 ? L.bark : L.flat, c, t > 0.03 ? 5 : 3);
+        if (t > 0.012)
+          for (let k = 0; k < 2; k++) seg(e[0], e[1], e[2], a + (k ? 1 : -1) * (0.5 + r() * 0.6), l * (0.28 + r() * 0.22), 0.1 + r() * 0.3, t * 0.42, c, 2);
+        q = e;
+      }
+    },
+    C = () =>
+      pick(r, [
+        [168, 136, 108],
+        [190, 156, 124],
+        [146, 112, 86],
+      ]);
+  for (let i = 0; i < 9; i++)
+    seg((r() - 0.5) * w * 1.3, 0.05, (r() - 0.5) * d * 1.3, r() * 6.28, 1.6 + r() * 1.6, 0.25 + r() * 0.5, 0.03 + r() * 0.018, C(), 4);
+  m.fine(() => {
+    for (let i = 0; i < 520; i++) {
+      const a = r() * 6.28,
+        e = Math.sqrt(r()),
+        x = Math.cos(a) * e * w,
+        z = Math.sin(a) * e * d,
+        y = 0.03 + r() * 0.75 * (1 - e * e * 0.9),
+        s = 0.02 + r() * 0.03,
+        g = r() * 6.28,
+        p = [x - Math.cos(g) * s, y, z - Math.sin(g) * s],
+        q = [x + Math.cos(g) * s, y + (r() - 0.5) * 0.05, z + Math.sin(g) * s],
+        o = [x + (r() - 0.5) * 0.05, y + s * 2.2, z + (r() - 0.5) * 0.05],
+        c = pick(r, [
+          [190, 126, 66],
+          [164, 106, 58],
+          [206, 150, 86],
+        ]);
+      m.tri(p, q, o, L.flat, c, 0.9);
+      m.tri(q, p, o, L.flat, c, 0.7);
+    }
+  });
 };
 
 /* ---------- the banyan's foot, trough, pipe, hand pump ---------- */
@@ -1776,7 +2094,7 @@ T.handpump = m => {
 };
 
 /* ---------- what blocks the way ---------- */
-SOLID.goga = SOLID.sikotar = SOLID.samadhi = steps;
+SOLID.goga = SOLID.sikotar = SOLID.samadhi = SOLID.chamunda = steps;
 SOLID.banyan = () => {};
 SOLID.barn = (b, solid) => solid(b.w, 1.2);
 SOLID.parlour = (b, solid) => solid(b.w, b.d - 1.4, 0, -0.7);
@@ -1799,10 +2117,14 @@ SOLID.school = (b, solid) => {
   solid(18.4, 9.4, -8, 1.5);
   solid(18.4, 8.4, -6, -b.d / 2 + 5.2);
 };
-SOLID.home = (b, solid) => {
-  solid(13.2, 18.8);
-  solid(12.6, 18.6, 13.4);
+SOLID.dwar = (b, solid) => {
+  const X = b.w / 2 - 0.32;
+  for (const s of [-1, 1]) {
+    solid(0.68, 0.56, s * X);
+    solid(0.12, X - 0.4, s * (X - 0.22), -0.1 - (X - 0.4) / 2);
+  }
 };
+SOLID.dhag = SOLID.kanta = (b, solid) => solid(b.w * 0.72, b.d * 0.72);
 
 /* ---------- boards and milestones ---------- */
 export function roadside(data, roads, add) {
@@ -1818,7 +2140,7 @@ export function roadside(data, roads, add) {
     };
   board('road1', 'main', turn - 70, 1, 4.6, 1, 2.6, 1.07);
   board('road0', 'main', turn + 75, -1, 4.6, 0, 2.6, 1.07);
-  board('name', 'app', 9, 1, 4.4, 1, 1.7, 0.65);
+  board('name', 'main', turn + 13, -1, 3.8, 1, 1.7, 0.65); // at the corner, between the main road and the pan parlour
   board('name', 'main', 27, 1, 5.2, 1, 1.9, 0.73);
   board('kh08', 'main', turn + 40, -1, 4.8, 0, 2.2, 0.56);
   board('slogan0', 'app', 330, -1, 4.0, 1, 2.6, 0.49, 1.2);
@@ -1837,9 +2159,15 @@ export function roadside(data, roads, add) {
   }
 }
 
+// earth banks, wire nets and water channels: long things that are built once. V.get(x, y) = the mesher for that spot
+export function sides(scene, V, data, roads) {
+  buildSides(scene, V, data, roads);
+  buildDrains(V, data);
+}
+
 /* ---------- from far away ---------- */
 // these can be seen from a long way off, so they are always there in full
-export const ALWAYS = ['mandir', 'temple', 'goga', 'sikotar', 'toran', 'banyan', 'tank', 'mast', 'minar', 'chhatri'];
+export const ALWAYS = ['mandir', 'temple', 'goga', 'sikotar', 'toran', 'banyan', 'tank', 'mast', 'minar', 'chhatri', 'chamunda', 'home', 'maru'];
 // the others are plain blocks then: height of one floor, height of what is on top, kind of front (see Shapes in town.js)
 export const FAR = {
   shelter: [3, 1, 4],
@@ -1850,6 +2178,15 @@ export const FAR = {
   anganwadi: [3.2, 0.6, 0],
   vijay: [3.3, 0.6, 0],
   haveli: [3.4, 0.8, 0],
-  home: [3.3, 0.8, 0],
+  padoshi: [3.2, 0.6, 0],
+  angan: [3.2, 0.6, 0],
+  varando: [3, 0.5, 4],
+  athkon: [3.2, 0.6, 0],
+  vahan: [2.8, 0.4, 4],
+  kothar: [2.6, 0.4, 0],
+  bor: [2.4, 0.4, 0],
 };
-export const OPEN = ['toran', 'banyan', 'trough', 'pipe', 'handpump', 'niche']; // no buildings: left out of the map
+export const OPEN = [
+  ...['toran', 'banyan', 'trough', 'pipe', 'handpump', 'niche', 'dwar', 'bench', 'thambh', 'kanta', 'dhag', 'thor', 'aakdo', 'thunth'],
+  ...['falka', 'jhampo', 'khetar', 'vado', 'kaman', 'kundi', 'kuvo', 'home', 'maru', 'angan', 'vahan'],
+]; // no buildings, or yards: left out of the map // no buildings: left out of the map

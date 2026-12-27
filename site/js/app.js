@@ -37,8 +37,8 @@ export function say(big, small = '', t = 3.4) {
   hide = setTimeout(() => box.classList.remove('on'), t * 1000);
 }
 
-// opens the map or the settings; null closes both
+// opens one of the pages: map, settings, account book, all actions; null closes it
 export function sheet(id) {
-  for (const s of ['mapS', 'setS']) $(s).classList.toggle('on', s === id);
+  for (const s of ['mapS', 'setS', 'bookS', 'keysS']) $(s).classList.toggle('on', s === id);
   W.ride.in.go = W.ride.in.stop = W.ride.in.turn = 0;
 }

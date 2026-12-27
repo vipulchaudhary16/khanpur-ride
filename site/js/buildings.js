@@ -2,7 +2,7 @@
 // T holds one builder per type: T.type(mesher, building, random, sign, flag, cattle). SOLID says what of it blocks the way.
 // What only one village has is in its own folder (khanpur/build.js, bhabhar/build.js), shops and town houses are in street.js.
 import { H } from './core.js';
-import { L, WHITE, Mesher, rng, pick } from './mesher.js';
+import { L, WHITE, Mesher, rng, pick, dim } from './mesher.js';
 import {
   PAINT,
   BAND,
@@ -27,6 +27,7 @@ import {
   chhana,
   wallRun,
   metalGate,
+  barLeaf,
   pillar,
   pickets,
   kalash,
@@ -52,7 +53,8 @@ T.pucca = (m, b, r) => {
     p = 0.42,
     oz = d - (1.7 + r() * 0.5),
     h = p + 3.05,
-    wall = b.own?.wall || pick(r, PAINT),
+    guess = b.own?.wall || pick(r, PAINT),
+    wall = b.pw || guess, // pw = a wall colour chosen by hand
     band = pick(r, BAND),
     col = pick(r, DOOR),
     cap = r() < 0.5 ? band : [240, 238, 230],
@@ -103,7 +105,8 @@ T.tall = (m, b, r) => {
     f = 3.15,
     h1 = p + f,
     h2 = h1 + f,
-    wall = b.own?.wall || pick(r, PAINT),
+    guess = b.own?.wall || pick(r, PAINT),
+    wall = b.pw || guess, // pw = a wall colour chosen by hand
     band = pick(r, BAND),
     col = pick(r, DOOR),
     oz = d - 1.7,
@@ -333,26 +336,31 @@ const around = (s, z, e, half) => [
   [half, s, z + s, z + s + e],
 ];
 T.temple = (m, b, r, S, F) => {
+  // open = without its own little court: it stands free in a big walled yard (Naklang)
   const w = b.w / 2,
     d = b.d / 2;
-  for (const [a, c, e, f] of [
-    [-w, d, -2.2, d],
-    [2.2, d, w, d],
-    [w, d, w, -d],
-    [w, -d, -w, -d],
-    [-w, -d, -w, d],
-  ])
+  for (const [a, c, e, f] of b.open
+    ? []
+    : [
+        [-w, d, -2.2, d],
+        [2.2, d, w, d],
+        [w, d, w, -d],
+        [w, -d, -w, -d],
+        [-w, -d, -w, d],
+      ])
     wallRun(m, a, c, e, f, 1.05, L.plaster, [250, 226, 190], { cap: RED, cl: L.plaster });
-  for (const s of [-1, 1]) {
+  for (const s of b.open ? [] : [-1, 1]) {
     m.box(s * 2.4 - 0.32, s * 2.4 + 0.32, 0, 3.6, d - 0.32, d + 0.32, L.plaster, CREAM);
     m.box(s * 2.4 - 0.4, s * 2.4 + 0.4, 3.5, 3.7, d - 0.4, d + 0.4, L.plaster, SAFFRON);
     m.box(s * 2.4 - 0.4, s * 2.4 + 0.4, 0, 0.5, d - 0.4, d + 0.4, L.plaster, RED);
   }
-  m.box(-2.9, 2.9, 3.7, 4.6, d - 0.26, d + 0.26, L.plaster, CREAM);
-  m.box(-3.05, 3.05, 4.6, 4.76, d - 0.36, d + 0.36, L.plaster, SAFFRON);
-  for (const x of [-2.4, 0, 2.4]) kalash(m, x, d, 4.76, 0.8);
-  S(b.sg || 'temple', 0, 4.15, d + 0.28, b.sg ? 4.4 : 3.6, b.sg ? 0.645 : 0.77, m);
-  m.box(-w + 0.2, w - 0.2, 0, 0.06, -d + 0.2, d - 0.2, L.pavers, WHITE, { skip: 'u' });
+  if (!b.open) {
+    m.box(-2.9, 2.9, 3.7, 4.6, d - 0.26, d + 0.26, L.plaster, CREAM);
+    m.box(-3.05, 3.05, 4.6, 4.76, d - 0.36, d + 0.36, L.plaster, SAFFRON);
+    for (const x of [-2.4, 0, 2.4]) kalash(m, x, d, 4.76, 0.8);
+    S(b.sg || 'temple', 0, 4.15, d + 0.28, b.sg ? 4.4 : 3.6, b.sg ? 0.645 : 0.77, m);
+    m.box(-w + 0.2, w - 0.2, 0, 0.06, -d + 0.2, d - 0.2, L.pavers, WHITE, { skip: 'u' });
+  }
   const X = 4.6,
     zf = 4.6,
     zb = -9.6,
@@ -845,8 +853,73 @@ T.shelter = (m, b, r, S) => {
   }
   m.box(-w + 0.4, w * 0.25, 0.3, 0.75, -d + 0.25, -d + 0.75, L.concrete, [200, 184, 150]);
   // bench under the tree
-  m.box(w + 0.6, w + 2.6, 0.62, 0.68, d + 0.9, d + 1.3, L.planks, [206, 176, 132]);
-  for (const x of [w + 0.7, w + 2.5]) for (const z of [d + 0.95, d + 1.25]) m.pole([x, 0, z], [x, 0.62, z], 0.02, L.flat, [150, 74, 50], 4);
+  m.sub(1.3, 0, d + 4.3, -0.35, () => {
+    m.box(-1.0, 1.0, 0.58, 0.63, -0.2, 0.2, L.planks, [206, 176, 132]);
+    for (const x of [-0.92, 0.92]) for (const z of [-0.16, 0.16]) m.pole([x, 0, z], [x, 0.58, z], 0.02, L.flat, [150, 74, 50], 4);
+    for (const x of [-0.92, 0.92]) m.pole([x, 0.2, -0.16], [x, 0.2, 0.16], 0.016, L.flat, [150, 74, 50], 4);
+    stop(m, -1.05, 1.05, -0.25, 0.25, { thin: 1 });
+  });
+  // young tree in a fence of thorns, a table with water pots, a crate, iron rail towards the shop
+  m.sub(w + 0.05, 0, d + 1.9, 0, () => {
+    m.lathe(
+      [
+        [0.3, 0],
+        [0.33, 0.5],
+        [0.3, 1.0],
+        [0.24, 1.25],
+      ],
+      0,
+      0,
+      9,
+      L.hay,
+      [128, 104, 84],
+      { ribs: [9, 0.12] },
+    );
+    m.fine(() => {
+      for (let i = 0; i < 26; i++) {
+        const a = r() * 6.28,
+          y = 0.1 + r() * 1.1;
+        m.pole(
+          [Math.cos(a) * 0.3, y, Math.sin(a) * 0.3],
+          [Math.cos(a + 0.5) * 0.42, y + (r() - 0.3) * 0.5, Math.sin(a + 0.5) * 0.42],
+          0.008,
+          L.flat,
+          [128, 104, 84],
+          3,
+        );
+      }
+    });
+    m.pole([0, 0.6, 0], [0.05, 1.9, 0.03], 0.02, L.flat, [110, 88, 68], 4);
+    for (let i = 0; i < 14; i++) {
+      const a = r() * 6.28,
+        y = 1.45 + r() * 0.6,
+        q = 0.1 + r() * 0.2;
+      m.tri([0.04, y, 0.02], [Math.cos(a) * q, y + 0.12, Math.sin(a) * q], [Math.cos(a + 0.7) * q, y + 0.02, Math.sin(a + 0.7) * q], L.flat, [96, 128, 58]);
+      m.tri([0.04, y, 0.02], [Math.cos(a + 0.7) * q, y + 0.02, Math.sin(a + 0.7) * q], [Math.cos(a) * q, y + 0.12, Math.sin(a) * q], L.flat, [82, 112, 50]);
+    }
+  });
+  m.fine(() => {
+    m.box(w * 0.42, w * 0.62, 0.98, 1.02, d + 0.1, d + 0.5, L.planks, [128, 84, 62]);
+    for (const x of [w * 0.44, w * 0.6]) for (const z of [d + 0.14, d + 0.46]) m.pole([x, 0, z], [x, 0.98, z], 0.02, L.flat, [112, 72, 54], 4);
+    for (const x of [w * 0.47, w * 0.57])
+      m.lathe(
+        [
+          [0.07, 1.02],
+          [0.13, 1.1],
+          [0.13, 1.2],
+          [0.07, 1.27],
+          [0.09, 1.3],
+        ],
+        x,
+        d + 0.3,
+        10,
+        L.flat,
+        [186, 96, 62],
+      );
+    m.box(-w * 0.62, -w * 0.5, 0, 0.32, d + 0.15, d + 0.5, L.flat, [190, 44, 40]);
+    m.pole([-w - 0.75, 0.95, d - 0.1], [-w + 0.1, 0.85, d - 0.1], 0.045, L.flat, [150, 92, 70], 6);
+    m.pole([-w - 0.7, 0, d - 0.1], [-w - 0.7, 0.95, d - 0.1], 0.04, L.flat, [150, 92, 70], 6);
+  });
 };
 
 /* ---------- what blocks the way ---------- */
@@ -863,7 +936,7 @@ export const walled = ({ w, d }, solid, g, off = 0) => {
   solid(w, 0.3, 0, -d / 2);
 };
 SOLID.temple = (b, solid) => {
-  walled(b, solid, 4.4);
+  if (!b.open) walled(b, solid, 4.4);
   solid(9.4, 14.4, 0, -2.5, 1);
 };
 
@@ -922,14 +995,54 @@ export function drawLandmark(m, b, sign) {
   m.at(b.x, baseOf(b), -b.y, b.r);
   T[b.t](m, b, rng(b.s), sign, () => {}, []);
 }
-const LOOK = { brick: L.brick, block: L.sandstone, old: L.oldplaster };
-export function drawWall(m, { x, y, a, q, dy, h, c, k, sg, N }, sign) {
+const LOOK = { brick: L.brick, block: L.sandstone, iron: L.sandstone, rough: L.sandstone, old: L.oldplaster, mud: L.oldplaster };
+export function drawWall(m, { x, y, a, q, dy, h, c, k, sg, j }, sign) {
   m.at(x, dy, -y, a);
   if (k === 'gate') metalGate(m, q, h, c);
-  else {
-    wallRun(m, 0, 0, q, 0, h, LOOK[k] ?? L.plaster, c, { cap: c.map(v => v * 0.86), cl: L.plaster, s: k === 'block' ? 1.05 : 0 });
+  else if (k === 'bars') {
+    for (const g of [0, q]) m.box(g - 0.2, g + 0.2, 0, h + 0.2, -0.2, 0.2, L.concrete, [176, 164, 154], { ao0: 0.6 });
+    for (const g of [0.22, q / 2 + 0.02]) m.sub(g, 0, 0, 0, () => barLeaf(m, q / 2 - 0.24, h, c, h * 0.34));
+  } else {
+    const bare = k === 'iron' || k === 'rough'; // cement blocks all over, no plaster anywhere
+    wallRun(m, 0, 0, q, 0, h, LOOK[k] ?? L.plaster, c, {
+      cap: c.map(v => v * 0.86),
+      cl: bare ? L.sandstone : L.plaster,
+      s: ['block', 'iron', 'rough'].includes(k) ? 1.05 : 0,
+    });
+    if (k === 'mud')
+      m.fine(() => {
+        // the top has crumbled
+        for (let i = 0, g = rng(x * 31 + y); i < q / 0.24; i++)
+          m.box(i * 0.24, i * 0.24 + 0.16 + g() * 0.08, h, h + 0.05 + g() * 0.09, -0.12, 0.12, L.concrete, dim(c, 0.82 + g() * 0.22), {
+            skip: 'u',
+            u: g(),
+          });
+      });
+    if (bare)
+      m.fine(() => {
+        // the last row is uneven
+        for (let u = 0.1, g = rng(x * 17 + y * 5); u < q - 0.5; u += 0.42 + g() * 0.5)
+          m.box(u, u + 0.3 + g() * 0.12, h, h + 0.05 + g() * 0.055, -0.1, 0.1, L.sandstone, dim(c, 0.86 + g() * 0.2), { skip: 'u', u: g(), s: 1.05 });
+      });
+    if (k === 'iron') {
+      // brown angle irons stand up out of the wall, waiting for a fence
+      m.box(-0.03, 0.03, h, h + 0.85, -0.03, 0.03, L.flat, [104, 54, 44], { skip: 'u' });
+      if (j % 2 === 0) m.fine(() => m.box(-0.17, 0.19, h - 0.13, h + 0.1, -0.15, 0.15, L.brick, [220, 200, 190], { skip: 'u' }));
+    }
     const e = k === 'posts' ? 0.16 : 0.1;
-    m.box(-e, e, 0, h + 0.06, -0.14, 0.14, L.plaster, k === 'block' || k === 'old' ? c.map(v => v * 0.9) : [190, 104, 84]);
+    if (bare)
+      m.box(
+        -0.15,
+        0.15,
+        0,
+        h + 0.03,
+        -0.12,
+        0.12,
+        L.sandstone,
+        c.map(v => v * 0.94),
+        { s: 1.05, ao0: 0.6, skip: 'lr' },
+      );
+    else m.box(-e, e, 0, h + 0.06, -0.14, 0.14, L.plaster, ['block', 'old', 'mud'].includes(k) ? c.map(v => v * 0.9) : [190, 104, 84]);
   }
   // boards read from the right-hand side of the wall, walking from its first point to its last
   if (sg) sign(sg, q / 2, h * 0.5, 0.105, q - 0.4, h - 0.12, m);
@@ -955,10 +1068,10 @@ export function survey(data) {
     T[b.t](m, b, rng(b.s), nothing, (m, x, y, z, w, h) => flags.push([...m.w(x, y, z), w, h]), extra);
     extra.forEach(p => {
       const q = m.w(p[0], 0, p[1]);
-      cattle.push([q[0], -q[2]]);
+      cattle.push([q[0], -q[2], b.r, 0]);
     });
     if (SOLID[b.t]) SOLID[b.t](b, solid);
-    else solid();
+    else if (!T[b.t].own) solid(); // own = it has set its own blocks with stop()
   }
   const walls = [];
   for (const { p, h, c, k, sg } of data.walls || [])
@@ -967,12 +1080,12 @@ export function survey(data) {
         [bx, by] = p[i + 1],
         n = Math.hypot(bx - ax, by - ay),
         a = Math.atan2(by - ay, bx - ax),
-        N = k === 'gate' || sg ? 1 : Math.max(1, Math.round(n / (k === 'posts' ? 3.8 : 9)));
+        N = k === 'gate' || sg ? 1 : Math.max(1, Math.round(n / ({ posts: 3.8, iron: 3.3 }[k] || 9)));
       for (let j = 0; j < N; j++) {
         const x = ax + ((bx - ax) * j) / N,
           y = ay + ((by - ay) * j) / N,
           q = n / N;
-        walls.push({ x, y, a, q, h, c, k, sg, dy: Math.min(H(x, y), H(x + (bx - ax) / N, y + (by - ay) / N)) - 0.05 });
+        walls.push({ x, y, a, q, h, c, k, sg, j, dy: Math.min(H(x, y), H(x + (bx - ax) / N, y + (by - ay) / N)) - 0.05 });
         solids.push({ x: x + (Math.cos(a) * q) / 2, z: -(y + (Math.sin(a) * q) / 2), c: Math.cos(a), s: Math.sin(a), w: q / 2, d: 0.15 });
       }
     }

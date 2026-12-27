@@ -118,8 +118,25 @@ export function mini() {
       }
       c.restore();
     };
-  if (r.mode !== 'walk' && !W.foot.lift) for (const s of W.foot.spots) s.a && mark(s.x, s.y, '#fff3dc', S * 0.03);
+  const way = W.game.path(),
+    goal = !W.foot.lift && W.game.target();
+  if (way) {
+    c.beginPath();
+    way.p.forEach((p, i) => c[i ? 'lineTo' : 'moveTo']((p.x - r.x) * f, (r.y - p.y) * f));
+    c.lineJoin = c.lineCap = 'round';
+    for (const [w, col] of [
+      [0.05, '#2a1408'],
+      [0.03, '#ffb31a'],
+    ]) {
+      c.lineWidth = S * w;
+      c.strokeStyle = col;
+      c.stroke();
+    }
+  }
+  if (r.mode !== 'walk' && !W.foot.lift && !(W.game.on && W.game.s.job && W.game.s.job.k !== 'taxi'))
+    for (const s of W.foot.spots) s.a && mark(s.x, s.y, '#fff3dc', S * 0.03);
   if (W.foot.lift) mark(W.foot.lift.stop.x, W.foot.lift.stop.y, '#ff5a36', S * 0.045, 1);
+  if (goal) mark(goal.x, goal.y, '#ff5a36', S * 0.045, 1);
   if (r.park) mark(r.park.x, r.park.y, '#fff3dc', S * 0.075, ICON[r.park.m]);
   c.restore();
   badge(c, S / 2, S / 2, S * 0.115);
@@ -158,6 +175,31 @@ export function map() {
     g.lineCap = g.lineJoin = 'round';
     g.stroke(new Path2D(ICON[p.m]));
     g.restore();
+  }
+  {
+    // the way to the next stop of the job
+    const w = W.game.path(),
+      t = w && (W.foot.lift ? W.foot.lift.stop : W.game.target());
+    if (t) {
+      g.lineJoin = g.lineCap = 'round';
+      g.beginPath();
+      w.p.forEach((p, i) => g[i ? 'lineTo' : 'moveTo'](px(p.x), py(p.y)));
+      for (const [l, col] of [
+        [8, '#2a1408'],
+        [4.5, '#ffb31a'],
+      ]) {
+        g.lineWidth = l;
+        g.strokeStyle = col;
+        g.stroke();
+      }
+      g.beginPath();
+      g.arc(px(t.x), py(t.y), 8, 0, 7);
+      g.fillStyle = '#ff5a36';
+      g.fill();
+      g.lineWidth = 2.5;
+      g.strokeStyle = '#2a1408';
+      g.stroke();
+    }
   }
   // markers, each with its name where there is room for it
   const box = $('pins');
@@ -219,6 +261,7 @@ export function zoom(z) {
 export function placeList() {
   const box = $('list'),
     { RANK, WINDOWS, KIND } = W.place;
+  box.innerHTML = $('zoom').innerHTML = '';
   for (const [k, { t }] of Object.entries(WINDOWS)) {
     const b = document.createElement('button');
     b.textContent = t;

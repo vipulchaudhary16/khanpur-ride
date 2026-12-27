@@ -26,11 +26,21 @@
     <script>
       // a weak signal can drop one of the files: open the page again, three times at most
       function lost() {
-        const n = +new URLSearchParams(location.hash.slice(1)).get('try') || 0;
+        const p = new URLSearchParams(location.hash.slice(1)),
+          n = +p.get('try') || 0;
         if (n > 2) return (document.getElementById('say').textContent = 'Some files did not arrive. Check your signal, then open the page again.');
-        history.replaceState(null, '', '#try=' + (n + 1));
+        history.replaceState(null, '', '#try=' + (n + 1) + (p.get('game') ? '&game=' + p.get('game') : ''));
         setTimeout(() => location.reload(), 500 + n * 1500);
       }
+      // after an update the browser can mix old saved scripts with new ones, and then nothing starts: fetch them all again
+      addEventListener('error', e => {
+        if (window.KH || !(e.error instanceof SyntaxError)) return;
+        const all = performance
+          .getEntriesByType('resource')
+          .map(r => r.name.split('?')[0])
+          .filter(u => u.startsWith(location.origin) && u.endsWith('.js'));
+        Promise.allSettled([...new Set(all)].map(u => fetch(u, { cache: 'reload' }))).then(lost);
+      });
     </script>
     <link rel="preload" as="font" type="font/woff2" href="./fonts/baloo-gujarati.woff2" crossorigin />
     <link rel="stylesheet" href="./style.css" onerror="lost()" />
@@ -66,7 +76,7 @@
         document.getElementById('name').textContent = card.querySelector('b').textContent;
         document.getElementById('load').style.setProperty('--picture', `url(${card.querySelector('img').src})`);
       }
-      opening(new URLSearchParams(location.search).get('at'));
+      opening(new URLSearchParams(location.search).get('at') || (location.hash.includes('game=') && 'khanpur')); // a sent game is always in Khanpur
     </script>
 
     <section id="intro">
@@ -94,11 +104,15 @@
         </div>
         <div class="go2">
           <div class="pics" role="group" aria-label="Who are you?">
-            <button data-w="boy" aria-label="Boy" aria-pressed="true"></button><button data-w="girl" aria-label="Girl" aria-pressed="false"></button>
+            <button data-w="boy" aria-label="Boy" aria-pressed="true"></button><button data-w="girl" aria-label="Girl" aria-pressed="false"></button
+            ><button data-w="uncle" aria-label="Uncle" aria-pressed="false"></button>
           </div>
           <button class="big" id="ride">Start</button
           ><button class="big alt" id="tour" aria-label="Ride for me"><svg viewBox="0 0 24 24" data-i="auto"></svg><span>Auto</span></button>
         </div>
+        <button id="live">
+          <svg viewBox="0 0 24 24" data-i="book"></svg><span><b id="liveB">ગામમાં રહો</b><span id="liveS">Live here: work and earn</span></span>
+        </button>
       </div>
     </section>
 
@@ -106,6 +120,9 @@
       <span id="gu"></span><span id="en"></span><span id="trip"><i id="tripA"></i><span id="tripT"></span></span>
     </div>
     <button class="hud ic" id="auto" aria-label="Ride for me" aria-pressed="false"><svg viewBox="0 0 24 24" data-i="auto"></svg></button>
+    <button class="hud cloth" id="purse" aria-label="Account book">
+      <svg viewBox="0 0 24 24" data-i="book"></svg><i id="pail"></i><span id="cash"></span>
+    </button>
     <canvas class="hud" id="mini" width="240" height="240" role="button" tabindex="0" aria-label="Open the map"></canvas>
     <span class="hud ic" id="mapI" aria-hidden="true"><svg viewBox="0 0 24 24" data-i="map"></svg></span>
     <div class="hud" id="side">
@@ -118,6 +135,7 @@
         </svg>
       </button>
       <button id="set" class="ic" aria-label="Settings"><svg viewBox="0 0 24 24" data-i="gear"></svg></button>
+      <button id="help" class="ic" aria-label="All you can do"><svg viewBox="0 0 24 24" data-i="help"></svg></button>
     </div>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
       <defs>
@@ -178,6 +196,7 @@
         <circle cx="60" cy="60" r="58" fill="url(#gM)" />
         <circle cx="60" cy="60" r="52" fill="#0b0908" />
         <circle cx="60" cy="60" r="50.5" fill="url(#gF)" />
+        <path id="safe" fill="none" stroke="#5fc46a" stroke-width="5" />
         <g id="ticks"></g>
         <text id="kmh" x="60" y="93" text-anchor="middle">0</text>
         <text x="60" y="104" text-anchor="middle" fill="#fff3dc" fill-opacity=".7" font-size="8.5" font-weight="700">km/h</text>
@@ -217,6 +236,23 @@
           <path d="m22 53 13-13 13 13M22 67l13-13 13 13" fill="none" stroke="#ffb31a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" />
         </svg>
       </button>
+    </div>
+    <div class="hud" id="doh" role="group" aria-label="Milking">
+      <button id="dohL" aria-label="Left hand"><svg viewBox="0 0 24 24" data-i="doh"></svg></button>
+      <div>
+        <svg viewBox="0 0 80 84" aria-hidden="true">
+          <clipPath id="dohC"><path d="M11 22h58l-8 57H19z" /></clipPath>
+          <path d="M12 22a28 18 0 0 1 56 0" fill="none" stroke="#cfd3d6" stroke-width="3" />
+          <path d="M9 20h62l-9 62H18z" fill="url(#gM)" stroke="#55524e" />
+          <g clip-path="url(#dohC)">
+            <rect width="80" height="84" fill="#3a3734" />
+            <rect id="dohM" y="22" width="80" height="60" fill="#fffdf6" />
+          </g>
+          <path d="M9 20h62" stroke="#f4f4f1" stroke-width="4" stroke-linecap="round" />
+        </svg>
+        <i></i>
+      </div>
+      <button id="dohR" aria-label="Right hand"><svg viewBox="0 0 24 24" data-i="doh"></svg></button>
     </div>
     <div class="hud" id="acts"></div>
     <div id="msg" role="status"></div>
@@ -265,7 +301,10 @@
           </div>
           <div>
             <h3>Rider</h3>
-            <div class="pics two" role="group"><button data-w="boy" aria-label="Boy"></button><button data-w="girl" aria-label="Girl"></button></div>
+            <div class="pics few" role="group">
+              <button data-w="boy" aria-label="Boy"></button><button data-w="girl" aria-label="Girl"></button
+              ><button data-w="uncle" aria-label="Uncle"></button>
+            </div>
           </div>
           <div>
             <h3>Travel by</h3>
@@ -315,31 +354,58 @@
           <label><span>Mute all sound</span><input type="checkbox" id="snd" /></label>
           <div id="talkS" hidden>
             <label><span>Guide tells you about the village</span><input type="checkbox" id="guide" checked /></label>
-            <button id="tell" class="wide"><svg viewBox="0 0 24 24" data-i="sound"></svg>What can I do here?</button>
+            <label><span>People talk and ask for a lift</span><input type="checkbox" id="folk" checked /></label>
+            <button id="tell" class="wide"><svg viewBox="0 0 24 24" data-i="sound"></svg>Tell me again what I can do</button>
           </div>
         </div>
         <div class="c last">
+          <button id="allK" class="wide"><svg viewBox="0 0 24 24" data-i="help"></svg><span>See all you can do</span></button>
           <details>
             <summary>What is real here, and credits</summary>
             <div id="about"></div>
             <p>
-              Sounds: real recordings, but none was made in these villages. Sparrow, lapwing and peacock were recorded in India by Gypsypkd (public domain,
-              Wikimedia Commons). Other animals, engines, horns, steps, water, fire and the train were given to the public domain (CC0) on freesound.org by
-              felix.blume, lolamadeus, rickyjezz, zwier, pepv, Sclolex, sagetyrtle, DSPena, Ryding, lmbubec, ibirdfilm, ReadeOnly, genel, guitarguy1985,
-              worthahep88, mypantsfelldown and Yuval. The talk in the bazaar is mixed from Gujarati readings in Google’s
+              Sounds: real recordings, but none was made in these villages. Lapwing and peacock were recorded in India by Gypsypkd (public domain, Wikimedia
+              Commons). Other animals, engines, horns, steps, water, fire and the train were given to the public domain (CC0) on freesound.org by felix.blume,
+              lolamadeus, rickyjezz, zwier, pepv, Sclolex, sagetyrtle, DSPena, Ryding, lmbubec, ibirdfilm, ReadeOnly, genel, guitarguy1985, worthahep88,
+              mypantsfelldown and Yuval. The talk in the bazaar is mixed from Gujarati readings in Google’s
               <a href="https://huggingface.co/datasets/google/fleurs" target="_blank" rel="noopener">FLEURS</a> collection (CC BY 4.0) until no word can be made
               out. The Bullet, temple bells, wind and train horn are made by the browser.
             </p>
             <p>
               Clouds, stars, the moon and the light before 8.45 am and at night, reflections in the water, tyre marks, stones and the wear on the walls are made
               by the page itself. Walls, soil, leaves and skies are photo scans from Poly Haven, and people start from MakeHuman; both are public domain (CC0).
-              3D library: three.js (MIT). The ride began as Vipul’s
+              3D library: three.js (MIT). The voices are not real people: they are made with the speech model OmniVoice by k2-fsa (CC BY-NC, not for business
+              use). The ride began as Vipul’s
               <a href="https://github.com/vipulchaudhary16/khanpur-ride" target="_blank" rel="noopener">Khanpur village ride</a>.
             </p>
           </details>
         </div>
       </div>
     </section>
+    <section class="sheet" id="keysS" aria-label="All you can do">
+      <div>
+        <header>
+          <h2>What you can do</h2>
+          <button class="x" aria-label="Close this page">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </header>
+        <div id="keysL"></div>
+      </div>
+    </section>
+    <section class="sheet" id="bookS" aria-label="Account book">
+      <div class="cloth">
+        <header class="cloth">
+          <div><span id="bookM"></span><span id="bookD"></span></div>
+          <span id="bookC"></span>
+          <button class="x" id="bookX" aria-label="Close the book">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </header>
+        <div id="bookP"></div>
+      </div>
+    </section>
+    <div id="night" role="status"><svg viewBox="0 0 24 24" data-i="moon"></svg><b id="nightM"></b><span id="nightE"></span></div>
     <noscript>This page needs JavaScript to draw the village.</noscript>
     <script type="module" src="./js/main.js" onerror="lost()"></script>
   </body>

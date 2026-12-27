@@ -1,10 +1,10 @@
 // The rider: scooter, Bullet, tractor or on foot; steering, collisions, cameras and the self-riding tour.
 import { riderMaterial } from './look.js';
-import { THREE, H, U, b64, depth } from './core.js';
+import { THREE, H, U, b64, depth, into } from './core.js';
 import { vehicleGeo } from './life.js';
 import { onBridge, onMedian, kindAt } from './world.js';
 import { BULLET, bulletGeo } from './bullet.js';
-import { hero } from './hero.js';
+import { hero, holding } from './hero.js';
 import { seatSkirt } from './pose.js';
 const { Vector3: V3 } = THREE;
 const PEOPLE = new Set(['man', 'woman', 'dada', 'kid', 'panihari']);
@@ -16,16 +16,17 @@ const clamp = (v, a, b) => Math.min(Math.max(v, a), b),
   };
 
 export const SPEC = {
-  scooter: { max: 16.7, acc: 2.7, brake: 6.5, base: 1.24, turn: 0.62, rad: 0.48, off: 5.5, cam: [4.1, 1.95, 1.05], eye: [0, 1.6, -0.27] },
-  bullet: { max: 22.2, acc: 2.9, brake: 6.2, base: 1.37, turn: 0.6, rad: 0.5, off: 6.5, cam: [4.4, 2.0, 1.1], eye: [0, 1.6, -0.3] },
-  tractor: { max: 8.0, acc: 1.4, brake: 4.5, base: 1.67, turn: 0.66, rad: 1.15, off: 6.0, cam: [6.6, 3.3, 1.5], eye: [0, 2.08, -0.86] },
+  // deep = fastest in deep sand
+  scooter: { max: 16.7, deep: 6.6, acc: 2.7, brake: 6.5, base: 1.24, turn: 0.62, rad: 0.48, off: 5.5, cam: [4.1, 1.95, 1.05], eye: [0, 1.6, -0.27] },
+  bullet: { max: 22.2, deep: 7.4, acc: 2.9, brake: 6.2, base: 1.37, turn: 0.6, rad: 0.5, off: 6.5, cam: [4.4, 2.0, 1.1], eye: [0, 1.6, -0.3] },
+  tractor: { max: 8.0, deep: 6.4, acc: 1.4, brake: 4.5, base: 1.67, turn: 0.66, rad: 1.15, off: 6.0, cam: [6.6, 3.3, 1.5], eye: [0, 2.08, -0.86] },
   walk: { max: 1.75, run: 4.2, acc: 5, brake: 8, rad: 0.34, off: 4.2, cam: [3.1, 1.85, 1.35], eye: [0, 1.6, 0.05] },
 };
 // turns one frame of a jointed body into a plain mesh for the seat
 // eyes: for the driver's view, without head and trunk. On the tractor the eyes are behind the shoulders, so there the arms end at the
 // elbow and lead out of the picture
 export function bakePose(m, clip, colours, eyes) {
-  const on = m.seat && (clip === 'ride' || clip === 'drive') ? { ...m, ...m.seat } : m, // cloth lies differently on a seat
+  const on = m.seat && clip !== 'pillion' ? { ...m, ...m.seat } : m, // cloth lies differently on a seat, and the hands are closed
     p = b64(on.p, Int16Array),
     n = b64(on.n, Int8Array),
     c = b64(m.c, Uint8Array),
@@ -76,10 +77,19 @@ export function bakePose(m, clip, colours, eyes) {
       u = t ? colours[t - 1] : [1, 1, 1];
     for (let r = 0; r < 3; r++) C[i * 3 + r] = Math.pow(c[i * 4 + r] / 255, 2.2) * u[r];
   }
-  let J = I;
+  let J = I,
+    ends = new Map(); // corner -> its visible neighbours
+  const out = elbows ? [0, -0.3, -0.35] : [0, 0, 0],
+    tuck = A => {
+      for (const [v, s] of ends)
+        for (let r = 0; r < 3; r++) {
+          let a = 0;
+          for (const u of s) a += A[u * 3 + r];
+          A[v * 3 + r] = a / s.length + out[r];
+        }
+    };
   if (eyes) {
     // sleeves and trousers get a soft end: corners that hang over it are pulled back to their visible neighbours
-    const M = new Float32Array(N * 4);
     J = [];
     for (let i = 0; i < I.length; i += 3) {
       const t = [I[i], I[i + 1], I[i + 2]],
@@ -87,16 +97,15 @@ export function bakePose(m, clip, colours, eyes) {
       if (!seen.length) continue;
       J.push(...t);
       for (const v of t)
-        if (hide[v])
-          for (const u of seen) {
-            for (let r = 0; r < 3; r++) M[v * 4 + r] += P[u * 3 + r];
-            M[v * 4 + 3]++;
-          }
+        if (hide[v]) {
+          ends.has(v) || ends.set(v, []);
+          ends.get(v).push(...seen);
+        }
     }
-    const out = elbows ? [0, -0.3, -0.35] : [0, 0, 0];
-    for (let i = 0; i < N; i++) if (M[i * 4 + 3]) for (let r = 0; r < 3; r++) P[i * 3 + r] = M[i * 4 + r] / M[i * 4 + 3] + out[r];
+    tuck(P);
   }
   const g = new THREE.BufferGeometry();
+  g.userData = { ends, tuck };
   g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(R, 3));
   g.setAttribute('color', new THREE.BufferAttribute(C, 3));
@@ -104,7 +113,59 @@ export function bakePose(m, clip, colours, eyes) {
   return g;
 }
 
+// keeps the hands of a baked rider on the bars: returns a function that moves the arms to an angle of the bars
+function follow(m, clip, geo, bars) {
+  const on = { ...m, ...m.seat },
+    { p, n, k, w, s } = on,
+    at = holding(on, clip, bars),
+    N = p.length / 3,
+    pos = geo.attributes.position,
+    nor = geo.attributes.normal,
+    { ends, tuck } = geo.userData,
+    arm = b => b > 3 && b < 10,
+    V = [],
+    runs = []; // the parts of the buffers that change
+  for (let i = 0; i < N; i++)
+    if (ends.has(i) || [0, 1, 2].some(j => w[i * 3 + j] && arm(k[i * 3 + j]))) {
+      V.push(i);
+      const r = runs[runs.length - 1];
+      if (r && i - r[1] < 60) r[1] = i;
+      else runs.push([i, i]);
+    }
+  let was = null;
+  return a => {
+    if (was !== null && Math.abs(a - was) < 0.003) return;
+    was = a;
+    const F = at(a);
+    for (const i of V)
+      for (let r = 0; r < 3; r++) {
+        let x = 0,
+          y = 0;
+        for (let j = i * 3; j < i * 3 + 3; j++)
+          if (w[j]) {
+            const e = k[j] * 12 + r * 4,
+              g = w[j] / 255;
+            x += g * ((F[e] * p[i * 3] + F[e + 1] * p[i * 3 + 1] + F[e + 2] * p[i * 3 + 2]) * s + F[e + 3]);
+            y += (g * (F[e] * n[i * 3] + F[e + 1] * n[i * 3 + 1] + F[e + 2] * n[i * 3 + 2])) / 127;
+          }
+        pos.array[i * 3 + r] = x;
+        nor.array[i * 3 + r] = y;
+      }
+    tuck(pos.array);
+    for (const t of [pos, nor]) {
+      if (!t.updateRanges.length) for (const [c, d] of runs) t.addUpdateRange(c * 3, (d - c + 1) * 3);
+      t.needsUpdate = true;
+    }
+  };
+}
+
 /* ---------- walls, trunks and vehicles you cannot pass through ---------- */
+// where the left hand holds on, see holding in hero.js
+export const GRIP = {
+  scooter: { at: [0.3, 1.037, 0.197], up: [-0.12, -0.006, 0.037], f: [0, 0, 1], on: [0, 0.56, 0.49], ax: [0, 0.93, -0.36] },
+  bullet: { at: [0.302, 1.025, 0.306], up: [-0.133, 0.017, 0.051], f: [0, 0, 1], on: [0, ...BULLET.pivot], ax: BULLET.ax },
+  tractor: { at: [0.2, 0.3, 0.52], up: [0, 1, 1], f: [0.5, -0.6, 0.6], on: [0, 0.31, 0.53], ax: [0, 1, -1] },
+};
 const YARD = { w: 0.01, k: 'lane' }; // stands in for a road on the way out of a yard
 // where a path comes nearest to x, y, looking from its piece k to piece m: [piece, metres along it]
 const along = (P, k, m, x, y) => {
@@ -125,15 +186,29 @@ export class Solids {
   constructor(list, trunks) {
     this.t = trunks;
     this.c = new Map();
-    list.forEach(s => {
-      const r = Math.hypot(s.w, s.d) + 1.5;
-      for (let X = Math.floor((s.x - r) / 14); X <= Math.floor((s.x + r) / 14); X++)
-        for (let Z = Math.floor((s.z - r) / 14); Z <= Math.floor((s.z + r) / 14); Z++) {
-          const k = X * 4096 + Z;
-          this.c.has(k) || this.c.set(k, []);
-          this.c.get(k).push(s);
-        }
-    });
+    list.forEach(s => this.add(s));
+  }
+  add(s) {
+    const r = Math.hypot(s.w, s.d) + 1.5;
+    for (let X = Math.floor((s.x - r) / 14); X <= Math.floor((s.x + r) / 14); X++)
+      for (let Z = Math.floor((s.z - r) / 14); Z <= Math.floor((s.z + r) / 14); Z++) {
+        const k = X * 4096 + Z;
+        this.c.has(k) || this.c.set(k, []);
+        this.c.get(k).push(s);
+      }
+  }
+  // how deep a rectangle b (half width w, half length d, turned by ry) stands in the solid things and trees here
+  depth(b, foot) {
+    let m = 0;
+    const c = Math.cos(b.ry),
+      s = Math.sin(b.ry),
+      A = { x: b.x, z: -b.y, c, s, w: b.w, d: b.d };
+    for (const o of this.c.get(Math.floor(b.x / 14) * 4096 + Math.floor(-b.y / 14)) || []) if (!(foot ? o.ride : o.foot)) m = Math.max(m, into(A, o));
+    for (let i = -1; i < 2; i++)
+      for (let j = -1; j < 2; j++)
+        for (const t of this.t.get((Math.floor(b.x / 12) + i) * 4096 + Math.floor(b.y / 12) + j) || [])
+          m = Math.max(m, into(A, { x: t.x, z: -t.y, c: 1, s: 0, w: t.r, d: t.r }));
+    return m;
   }
   // what stands at one spot: everything built there, and the vehicles parked about (life.still)
   near(x, z) {
@@ -459,7 +534,29 @@ export class Rider {
         G = vehicleGeo(by.tractor),
         a = lin(0xb3201a),
         b = a;
+      // the steering wheel turns by itself: everything round the head of its column
+      const P = G.body.attributes.position,
+        wheel = [],
+        rest = [],
+        ix = G.body.index.array;
+      for (let i = 0; i < ix.length; i += 3) {
+        const t = [ix[i], ix[i + 1], ix[i + 2]],
+          x = t.map(j => Math.abs(P.getX(j))),
+          y = t.map(j => P.getY(j) - 1.41),
+          z = t.map(j => P.getZ(j) - 0.01);
+        (Math.max(...x) > 0.019 && t.every((_, j) => Math.hypot(x[j], y[j], z[j]) < 0.23) ? wheel : rest).push(...t);
+      }
+      const rim = G.body.clone();
+      rim.setIndex(wheel);
+      G.body.setIndex(rest);
       s.add(mk(G.body, a, b));
+      s.wheel = new THREE.Group();
+      s.wheel.position.set(0, 1.41, 0.01);
+      const r = mk(rim, a, b);
+      r.position.set(0, -1.41, -0.01);
+      s.wheel.add(r);
+      s.add(s.wheel);
+      s.ax = new V3(0, 1, -1).normalize();
       s.w = {};
       for (const [k, [x, y, z]] of Object.entries({
         fl: [0.56, 0.36, 1.12],
@@ -490,26 +587,29 @@ export class Rider {
     this.crowd = models.crowd;
     this.setWho('boy');
   }
-  // who rides and walks: 'boy' or 'girl'
+  // who rides and walks: 'boy', 'girl' or 'uncle'
   setWho(who) {
     if (this.who === who) return;
     this.who = who;
     const m = (this.hero = hero(who, this.crowd)),
       w = [1, 1, 1];
     this.life.cast(m);
-    for (const [s, clip] of [
-      [this.sc, 'ride'],
-      [this.bu, 'ride'],
-      [this.tr, 'drive'],
-    ])
+    for (const [s, clip, grip] of [
+      [this.sc, 'ride', GRIP.scooter],
+      [this.bu, 'bullet', GRIP.bullet],
+      [this.tr, 'drive', GRIP.tractor],
+    ]) {
       for (const [b, eyes] of [
         [s.man, false],
         [s.arms, true],
       ]) {
         b.geometry.dispose();
         b.geometry = bakePose(m, clip, [w, w, w], eyes);
-        if (eyes) b.material = this.armMat;
+        b.hold = follow(m, clip, b.geometry, grip);
+        b.hold(0);
       }
+      s.arms.material = this.armMat;
+    }
     this.me = this.life.agent(who, { c1: w, c2: w, c3: w, s: 1, ph: 0 });
   }
   place(x, y, ry) {
@@ -520,7 +620,7 @@ export class Rider {
     this.h = this.roads.ground(x, y).y;
     this.look.x = this.look.y = 0;
     this.camInit = false;
-    this.up = null;
+    this.up = this.sit = null;
     this.halt = 0;
   }
   toRoad(id, s, dir = 1, lane = 1) {
@@ -533,7 +633,7 @@ export class Rider {
     this.mode = m;
     this.v = 0;
     this.camInit = false;
-    this.park = null;
+    this.park = this.sit = null;
     this.halt = 0;
   }
   canalAt(x, y) {
@@ -876,6 +976,7 @@ export class Rider {
       Math.min(lim, this.mode === 'walk' ? this.hero.pace * 1.1 : S.max * 0.92) *
       (1 - (walk && !yard ? 0.2 : 0.62) * Math.min(Math.abs(b) / 0.9, 1)) *
       (1 - 0.5 * Math.min(Math.abs(a) / 0.8, 1));
+    if (this.sand.deep > 0.15 && this.mode !== 'walk') want = Math.min(want, this.mode === 'tractor' ? 5.2 : 6.2 - 2.6 * Math.min(1, this.sand.deep * 1.6));
     if (A.i === A.list.length - 1 || A.list[A.i].wait) want = Math.min(want, 0.8 + left * 0.45);
     const s = Math.sin(this.ry),
       c = -Math.cos(this.ry),
@@ -911,6 +1012,17 @@ export class Rider {
       else if (A.t > 3.5) {
         A.t = 0;
         A.path = null;
+        return { go: 0, stop: 0, turn: 0 };
+      }
+    }
+    if (this.mode !== 'walk') {
+      // shut in, among a crowd or in a corner: after a while, back on the road
+      if (!A.at0 || Math.hypot(this.x - A.at0.x, this.y - A.at0.y) > 5) A.at0 = { x: this.x, y: this.y, t: 0 };
+      else if ((A.at0.t += dt) > 13) {
+        const h = this.roads.near(P[k].r, this.x, this.y),
+          e = P[Math.min(k + 1, n - 1)];
+        this.toRoad(h.r.id, h.s, h.dx * (e.x - P[Math.max(k, 0)].x) + h.dy * (e.y - P[Math.max(k, 0)].y) >= 0 ? 1 : -1);
+        A.at0 = A.path = null;
         return { go: 0, stop: 0, turn: 0 };
       }
     }
@@ -1028,14 +1140,27 @@ export class Rider {
   }
   update(dt) {
     if (this.up) return this.foot.aloft(dt);
+    if (this.sit) {
+      // milking: nothing moves but the hands
+      this.v = this.st = 0;
+      return this.pose(dt);
+    }
+    if (this.sand.fall) this.sand.step(dt);
+    if (this.sand.fall) return;
     const S = SPEC[this.mode],
       I = this.halt ? { go: 0, stop: Math.abs(this.v) > 0.15 ? 1 : 0, turn: this.in.turn } : this.auto ? this.steerAuto(dt) : this.in,
       walk = this.mode === 'walk';
     const g0 = this.land(this.x, this.y),
-      on = g0.on;
-    const top = walk ? (this.auto ? S.max : this.in.run ? S.run : this.hero.pace) : on ? S.max : S.off;
+      on = g0.on,
+      soft = this.sand.under();
+    const top = walk
+      ? (this.auto ? S.max : this.in.run ? S.run : this.hero.pace) * (1 - 0.3 * soft)
+      : on
+        ? S.max + (S.deep - S.max) * Math.min(1, soft * 1.6)
+        : S.off;
     let a = I.go * S.acc * (1 - Math.pow(clamp(this.v / top, 0, 1), 2));
     if (this.v > top) a -= 3.2;
+    if (soft && !walk && this.v > 0) a -= (soft * (this.mode === 'tractor' ? 0.4 : 1.35) * this.v) / (this.v + 1.2); // the wheels plough
     if (I.stop > 0) a -= (this.v > 0.15 ? S.brake : S.acc * 0.7) * I.stop;
     else if (I.rev) a = this.v > -1.3 ? -2.2 : 0;
     else if (!I.go) a -= Math.sign(this.v) * Math.min(Math.abs(this.v) * (walk ? 6 : 0.35) + 0.35, Math.abs(this.v) / dt);
@@ -1043,6 +1168,7 @@ export class Rider {
     if (this.v < 0) this.v = (I.stop > 0 && !this.auto) || I.rev ? Math.max(this.v, -1.7) : Math.min(0, this.v + 2 * dt);
     const lim = walk ? 1 : S.turn / (1 + Math.pow(Math.abs(this.v) / 5.2, 1.55));
     this.st += (I.turn * lim - this.st) * Math.min(1, dt * (walk ? 12 : 5.5));
+    const sway = walk ? 0 : this.sand.shake(dt, I);
     const yaw = walk ? this.st * 2.4 : (this.v * Math.tan(this.st)) / S.base;
     this.ry += -yaw * dt * 1;
     this.yaw = yaw;
@@ -1104,11 +1230,11 @@ export class Rider {
     const t = this.odo,
       amp = Math.min(Math.abs(this.v) / 7, 1) * rough,
       bob = amp * (0.012 * Math.sin(t * 3.7) + 0.009 * Math.sin(t * 8.3 + 1) + 0.005 * Math.sin(t * 17));
-    const ty = Math.max(g.y, (gf + gb) / 2) + bob;
+    const ty = Math.max(g.y, (gf + gb) / 2) + bob - (walk ? 0.03 : 0.055) * soft; // sinks in
     this.h += (ty - this.h) * Math.min(1, dt * (walk ? 14 : 18));
     this.pit += (Math.atan2(gb - gf, ex * 2) + (walk ? 0 : -a * 0.006) + amp * 0.006 * Math.sin(t * 6.1) - this.pit) * Math.min(1, dt * 9);
     if (this.halt && this.v < 0) this.v = 0;
-    const lt = this.mode === 'scooter' || this.mode === 'bullet' ? clamp(Math.atan((this.v * yaw) / 9.81) * 0.95, -0.62, 0.62) : 0;
+    const lt = this.mode === 'scooter' || this.mode === 'bullet' ? clamp(Math.atan((this.v * yaw) / 9.81) * 0.95, -0.62, 0.62) + sway : 0;
     this.lean += (lt - this.lean) * Math.min(1, dt * 7);
     this.rol += (Math.atan2(gr - gl, 1) + amp * 0.008 * Math.sin(t * 4.3) - this.rol) * Math.min(1, dt * 6);
     this.acc = a;
@@ -1140,8 +1266,8 @@ export class Rider {
       g.position.set(pk.x, pk.h, -pk.y);
       g.rotation.set(pk.pit, pk.ry, on === 'tractor' ? pk.rol : 0, 'YXZ');
       if (g.lean) {
-        g.lean.rotation.z = -0.13;
-        g.lean.position.y = 0;
+        g.lean.rotation.z = pk.down ?? -0.13; // down = it fell over
+        g.lean.position.y = pk.lift || 0;
         g.steer.quaternion.setFromAxisAngle(g.ax, pk.st);
       }
       g.man.visible = g.arms.visible = false;
@@ -1151,10 +1277,11 @@ export class Rider {
       sc.rotation.set(this.pit, this.ry, 0, 'YXZ');
       sc.lean.rotation.z = this.lean;
       // a standing Bullet shakes with every beat of its engine
-      sc.lean.position.y = m === 'bullet' ? (0.0016 / (1 + Math.abs(this.v))) * Math.sin(U.uTime.value * 44) : 0;
+      sc.lean.position.y = this.sand.fall ? this.sand.lift : m === 'bullet' ? (0.0016 / (1 + Math.abs(this.v))) * Math.sin(U.uTime.value * 44) : 0;
       sc.rear.rotation.x = this.odo / sc.R[0];
       sc.front.rotation.x = this.odo / sc.R[1];
       sc.steer.quaternion.setFromAxisAngle(sc.ax, -this.st * 0.9);
+      (eye ? sc.arms : sc.man).hold(-this.st * 0.9);
       sc.man.visible = !eye;
       sc.arms.visible = eye;
     }
@@ -1166,13 +1293,16 @@ export class Rider {
         if (k[0] === 'f') o.rotation.y = -this.st;
         i.rotation.x = this.odo / (k[0] === 'f' ? 0.36 : 0.7);
       }
+      tr.wheel.quaternion.setFromAxisAngle(tr.ax, -this.st * 0.9);
+      (eye ? tr.arms : tr.man).hold(-this.st * 0.9);
       tr.man.visible = !eye;
       tr.arms.visible = eye;
     }
-    if (m === 'walk' && (!eye || (this.up && this.up.on !== 'roof'))) {
+    if (m === 'walk' && (!eye || this.sit || (this.up && this.up.on !== 'roof'))) {
       const w = Math.abs(this.v) > 0.12;
       Object.assign(this.me, { x: this.x, y: this.y, h: this.h, ry: this.ry, clip: this.arm > 0 && !w ? 'bell' : w ? 'walk' : 'stand', rate: 0 });
       this.me.ph = w ? ((this.step % 1) + 1) % 1 : (U.uTime.value * 0.2) % 1;
+      Object.assign(this.me, this.sand.clip, this.sit && { clip: 'doh', ph: this.sit.ph });
       this.avatar = this.me;
     } else this.avatar = null;
     if (this.lampA) {
@@ -1230,6 +1360,27 @@ export class Rider {
       this.camL.lerp(new V3(mx, h0, -my), this.camInit ? e : 1);
       this.camInit = true;
       cam.fov += ((portrait ? 66 : 54) - cam.fov) * e;
+      cam.position.copy(this.camP);
+      cam.up.set(0, 1, 0);
+      cam.lookAt(this.camL);
+      cam.updateProjectionMatrix();
+      return;
+    }
+    if (this.sit) {
+      // low beside the buffalo, looking at the hands and the pail
+      const { from: f, look: q, h, up = 1.25, to = 0.62 } = this.sit,
+        dx = f.x - q.x,
+        dy = f.y - q.y,
+        cs = Math.cos(L.x),
+        sn = Math.sin(L.x),
+        k = portrait ? 1.25 : 1,
+        P = new V3(q.x + (dx * cs - dy * sn) * k, h + up + L.y * 1.5, -(q.y + (dx * sn + dy * cs) * k)),
+        e = this.camInit ? Math.min(1, dt * 5) : 1;
+      P.y = Math.max(P.y, h + 0.4);
+      this.camP.lerp(P, e);
+      this.camL.lerp(new V3(q.x, h + to, -q.y), e);
+      this.camInit = true;
+      cam.fov += ((portrait ? 62 : 48) - cam.fov) * e;
       cam.position.copy(this.camP);
       cam.up.set(0, 1, 0);
       cam.lookAt(this.camL);
